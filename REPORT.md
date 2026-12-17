@@ -43,7 +43,7 @@ pnpm --filter @tycoon/web e2e        # Playwright smoke test
 
 ## Part 1 — economy formulas
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built** (`packages/economy`, pure and deterministic: no I/O, no clock, randomness only through an injected seeded `Rng`)
 
@@ -76,4 +76,44 @@ Required properties (`test/properties.test.ts`): costs never negative; more satu
 pnpm install
 pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/economy test     # with coverage table
+```
+
+## Part 2 — game state and time
+
+**Status:** waiting for approval
+
+**What was built** (`packages/game-core`, depends only on `@tycoon/economy`)
+
+- `types.ts`: serialisable `GameState` — company, cash (bigint kuruş), districts, plots, projects, buildings, units, reputation (bp), inbox, game clock (`nowMs`, `msPerGameDay`, default 60,000 = 1 game day per real minute, configurable per game), seeded RNG state and id counter.
+- `game.config.ts` + `newGame.ts`: the five Istanbul districts (Kadıköy, Üsküdar, Beşiktaş, Ataşehir, Esenyurt) with land prices, unit prices and monthly demand per unit type; 6 seeded market plots per district plus 2 small starter plots in Esenyurt so a ₺10M company can afford its first project; ₺10M start cash.
+- `reducers.ts` (pure, never mutate, throw `GameError` with a code):
+  `buyPlot` (asking price + buyer tapu fee), `commissionSurvey` (cost now, result rolled with the state RNG, revealed on completion), `startProject` (mix must fit buildable area; cost incl. foundation for the reported soil; units created), `sellUnit` (presale if under construction, completion sale if built; price with saturation, VAT, seller tapu fee and commission from packages/economy; closing time from time-to-sell), `rentUnit`, `collectIncome`, plus `markRead`.
+- `advance.ts`: `advance(state, elapsedMs)` collects every event already scheduled in the window (survey done, construction finished, sale closed, payment due) and applies them in a total order (time, kind, entity, index). No per-day loop. Rent is a rate: accrued rent is computed from each lease's start on collection, so collecting often or rarely gives the same total.
+- `selectors.ts`: pending income, monthly income rate, receivables, unread messages. `market.ts`: units on sale, unit value.
+- `save.ts`: `saveGame` / `loadGame` to JSON (bigints encoded as `{"$bigint": "…"}`), `schemaVersion` 1, `migrate()` hook with an injectable migration registry, shape check on load.
+- Balance change: `BASE_CONSTRUCTION_COST_PER_M2` in economy.config.ts lowered from ₺26,000 to ₺22,000 per gross m² so district land prices leave a ~20% margin on a reference project.
+
+**Tests:** packages/game-core 54 tests (10 files); packages/economy 98; apps/web 1. All pass.
+
+- Property: `advance(s, a + b)` deep-equals `advance(advance(s, a), b)` for 300 random reachable states (seeded new game + up to 60 random buy / survey / build / sell / rent / collect / wait actions; both 1 s and 60 s day lengths) and random splits up to 400 game days each; a second property splits one window into up to 12 parts.
+- Property: save → load round-trips 100 random states exactly.
+- Benchmark: a 5,000-unit company (1,250 rented, 1,800 presale listings, 6 projects under construction) advanced by 30 real days (43,200 game days): **median 6–9 ms** over 5 runs (limit 50 ms). `collectIncome` on the same company: ~3.5 ms.
+
+**Coverage:** packages/economy 100% (all metrics); packages/game-core 100% statements, branches, functions, lines.
+
+**Screenshots:** none (no UI change).
+
+**Known limits**
+
+- Construction cost is paid in full at start (phased payments and site events come in Part 5). A wrong cheap survey has no cost effect yet; the surprise is Part 5.
+- Corporate tax is not charged yet (periodic statements arrive in Part 11); VAT, tapu fees and commission are deducted per sale.
+- Each reducer copies the units record (O(n)); one action on a 5,000-unit company takes about 2 ms, but setting up thousands of actions one by one is slow (the benchmark setup takes ~7 s). Bulk actions in Part 8 will batch.
+- Hidden values (true soil, pending survey result) live in the state; they become server-only in Part 9.
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/game-core test   # includes the benchmark output
 ```

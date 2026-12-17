@@ -2,7 +2,20 @@ import { describe, expect, it } from 'vitest';
 import * as entry from '../src/index';
 
 describe('@tycoon/game-core entry', () => {
-  it('loads and exposes no public symbols before its part is built', () => {
-    expect(Object.keys(entry)).toEqual([]);
+  it('exposes the public API', () => {
+    for (const name of [
+      'newGame',
+      'advance',
+      'buyPlot',
+      'commissionSurvey',
+      'startProject',
+      'sellUnit',
+      'rentUnit',
+      'collectIncome',
+      'saveGame',
+      'loadGame',
+    ]) {
+      expect(entry).toHaveProperty(name);
+    }
   });
 });

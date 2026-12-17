@@ -1,0 +1,141 @@
+import * as fc from 'fast-check';
+import {
+  QUALITY_LEVELS,
+  SUBCONTRACTOR_TIERS,
+  UNIT_TYPES,
+  buildableAreaM2,
+  unitNetM2,
+} from '@tycoon/economy';
+import {
+  GameError,
+  advance,
+  buyPlot,
+  collectIncome,
+  commissionSurvey,
+  newGame,
+  rentUnit,
+  sellUnit,
+  startProject,
+  type GameState,
+} from '../src/index';
+
+type Action =
+  | { t: 'buy'; i: number }
+  | { t: 'survey'; i: number; detailed: boolean }
+  | { t: 'start'; i: number; type: number; fill: number; q: number; s: number }
+  | { t: 'sell'; i: number; n: number; premium: number }
+  | { t: 'rent'; i: number; n: number }
+  | { t: 'collect' }
+  | { t: 'wait'; days: number; extraMs: number };
+
+const actionArb: fc.Arbitrary<Action> = fc.oneof(
+  fc.record({ t: fc.constant('buy' as const), i: fc.nat(40) }),
+  fc.record({ t: fc.constant('survey' as const), i: fc.nat(40), detailed: fc.boolean() }),
+  fc.record({
+    t: fc.constant('start' as const),
+    i: fc.nat(40),
+    type: fc.nat(3),
+    fill: fc.integer({ min: 1, max: 30 }),
+    q: fc.nat(3),
+    s: fc.nat(2),
+  }),
+  fc.record({
+    t: fc.constant('sell' as const),
+    i: fc.nat(400),
+    n: fc.integer({ min: 1, max: 8 }),
+    premium: fc.integer({ min: -2_000, max: 2_000 }),
+  }),
+  fc.record({ t: fc.constant('rent' as const), i: fc.nat(400), n: fc.integer({ min: 1, max: 8 }) }),
+  fc.record({ t: fc.constant('collect' as const) }),
+  fc.record({ t: fc.constant('wait' as const), days: fc.nat(200), extraMs: fc.nat(59_999) }),
+);
+
+function pick<T>(items: T[], i: number): T | undefined {
+  return items.length === 0 ? undefined : items[i % items.length];
+}
+
+/** Applies `fn` to up to `n` units starting at index `i`, skipping units where it is not allowed. */
+function eachUnit(
+  state: GameState,
+  units: { id: string }[],
+  i: number,
+  n: number,
+  fn: (state: GameState, id: string) => GameState,
+): GameState {
+  let next = state;
+  for (let k = 0; k < Math.min(n, units.length); k++) {
+    try {
+      next = fn(next, pick(units, i + k)!.id);
+    } catch (e) {
+      if (!(e instanceof GameError)) throw e;
+    }
+  }
+  return next;
+}
+
+function apply(state: GameState, action: Action): GameState {
+  const plots = Object.values(state.plots);
+  const units = Object.values(state.units);
+  switch (action.t) {
+    case 'buy':
+      return buyPlot(state, pick(plots, action.i)!.id);
+    case 'survey':
+      return commissionSurvey(
+        state,
+        pick(plots, action.i)!.id,
+        action.detailed ? 'detailed' : 'cheap',
+      );
+    case 'start': {
+      let plot = pick(plots, action.i)!;
+      if (plot.owner === 'market') {
+        state = buyPlot(state, plot.id);
+        plot = state.plots[plot.id]!;
+      }
+      const type = UNIT_TYPES[action.type]!;
+      const max = Math.floor(buildableAreaM2(plot.spec) / Math.ceil(unitNetM2(type) * 1.25));
+      const count = Math.max(1, Math.floor((max * action.fill) / 100));
+      const mix = { '1+1': 0, '2+1': 0, '3+1': 0, luxury: 0, [type]: count };
+      return startProject(state, {
+        plotId: plot.id,
+        mix,
+        quality: QUALITY_LEVELS[action.q]!,
+        subcontractor: SUBCONTRACTOR_TIERS[action.s]!,
+        amenities: [],
+      });
+    }
+    case 'sell':
+      return eachUnit(state, units, action.i, action.n, (st, id) =>
+        sellUnit(st, id, action.premium),
+      );
+    case 'rent':
+      return eachUnit(state, units, action.i, action.n, rentUnit);
+    case 'collect':
+      return collectIncome(state);
+    case 'wait':
+      return advance(
+        state,
+        action.days * state.msPerGameDay + (action.extraMs % state.msPerGameDay),
+      );
+  }
+}
+
+/** Random reachable game states: a seed, a day length and a sequence of player actions. */
+export const stateArb: fc.Arbitrary<GameState> = fc
+  .record({
+    seed: fc.nat(),
+    msPerGameDay: fc.constantFrom(1_000, 60_000),
+    rich: fc.integer({ min: 0, max: 9 }).map((n) => n < 8),
+    actions: fc.array(actionArb, { maxLength: 60 }),
+  })
+  .map(({ seed, msPerGameDay, rich, actions }) => {
+    let state = newGame({ seed, companyName: 'Prop A.Ş.', msPerGameDay });
+    if (rich) state = { ...state, cash: 10n ** 13n };
+    for (const action of actions) {
+      try {
+        state = apply(state, action);
+      } catch (e) {
+        if (!(e instanceof GameError)) throw e;
+      }
+    }
+    return state;
+  });

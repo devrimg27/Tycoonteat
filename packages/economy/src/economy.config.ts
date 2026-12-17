@@ -69,8 +69,8 @@ export const DEMAND = {
 // Construction (construction.ts)
 // ---------------------------------------------------------------------------
 
-/** Default base construction cost per gross m² at standard quality (₺26,000). */
-export const BASE_CONSTRUCTION_COST_PER_M2 = 2_600_000n;
+/** Default base construction cost per gross m² at standard quality (₺22,000). */
+export const BASE_CONSTRUCTION_COST_PER_M2 = 2_200_000n;
 
 export const QUALITY_LEVELS = ['economy', 'standard', 'premium', 'luxury'] as const;
 

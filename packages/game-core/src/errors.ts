@@ -1,0 +1,32 @@
+/** Errors a reducer raises when an action is not allowed in the current state. */
+export type GameErrorCode =
+  | 'NOT_FOUND'
+  | 'NOT_FOR_SALE'
+  | 'NOT_OWNED'
+  | 'INSUFFICIENT_CASH'
+  | 'SURVEY_PENDING'
+  | 'PLOT_HAS_PROJECT'
+  | 'INVALID_MIX'
+  | 'MIX_TOO_LARGE'
+  | 'UNIT_NOT_AVAILABLE'
+  | 'UNIT_NOT_BUILT'
+  | 'INVALID_INPUT';
+
+export class GameError extends Error {
+  readonly code: GameErrorCode;
+
+  constructor(code: GameErrorCode, message: string) {
+    super(message);
+    this.name = 'GameError';
+    this.code = code;
+  }
+}
+
+/** Returns the value or throws NOT_FOUND. */
+export function mustFind<T>(record: Record<string, T>, id: string, what: string): T {
+  const value = record[id];
+  if (value === undefined) {
+    throw new GameError('NOT_FOUND', `${what} ${id} not found`);
+  }
+  return value;
+}
