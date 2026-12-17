@@ -2,7 +2,21 @@ import { describe, expect, it } from 'vitest';
 import * as entry from '../src/index';
 
 describe('@tycoon/economy entry', () => {
-  it('loads and exposes no public symbols before its part is built', () => {
-    expect(Object.keys(entry)).toEqual([]);
+  it('re-exports every module', () => {
+    for (const name of [
+      'tl',
+      'formatTL',
+      'createRng',
+      'plotPrice',
+      'unitMarketPrice',
+      'constructionCost',
+      'presale',
+      'corporateTax',
+      'runSurvey',
+      'assertInt',
+      'BP_ONE',
+    ]) {
+      expect(entry).toHaveProperty(name);
+    }
   });
 });
