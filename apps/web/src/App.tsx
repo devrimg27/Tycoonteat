@@ -1,8 +1,64 @@
-// Root component. The real game shell is built in Part 3.
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { markNavigationStart, recordScreenRendered } from './game/renderTiming';
+import { ErrorNotice } from './components/ErrorNotice';
+import { InboxPanel } from './components/InboxPanel';
+import { NavBar } from './components/NavBar';
+import { NewsTicker } from './components/NewsTicker';
+import { TopBar } from './components/TopBar';
+import { CityScreen } from './screens/CityScreen';
+import { CompanyScreen } from './screens/CompanyScreen';
+import { MarketScreen } from './screens/MarketScreen';
+import { PlotsScreen } from './screens/PlotsScreen';
+import { ProjectsScreen } from './screens/ProjectsScreen';
+import { RichListScreen } from './screens/RichListScreen';
+import { screenFromHash, type ScreenId } from './screens/routes';
+
+const SCREEN_COMPONENTS: Record<ScreenId, () => React.JSX.Element> = {
+  city: CityScreen,
+  plots: PlotsScreen,
+  projects: ProjectsScreen,
+  market: MarketScreen,
+  company: CompanyScreen,
+  rich: RichListScreen,
+};
+
+/** Records render timing once the screen is committed (see e2e/perf.spec.ts). */
+function ScreenTimer({ screen }: { screen: ScreenId }) {
+  useLayoutEffect(() => {
+    recordScreenRendered(screen);
+  }, [screen]);
+  return null;
+}
+
+function useHashScreen(): ScreenId {
+  const [screen, setScreen] = useState<ScreenId>(() => screenFromHash(window.location.hash));
+  useEffect(() => {
+    const onHash = () => {
+      markNavigationStart();
+      setScreen(screenFromHash(window.location.hash));
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  return screen;
+}
+
+/** The game shell: top bar, left nav, current screen, docked inbox and the news ticker. */
 export function App() {
+  const screen = useHashScreen();
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const Screen = SCREEN_COMPONENTS[screen];
   return (
-    <main>
-      <h1>Türkiye&apos;nin En Zenginleri</h1>
-    </main>
+    <div className={`app${inboxOpen ? ' with-inbox' : ''}`}>
+      <TopBar inboxOpen={inboxOpen} onToggleInbox={() => setInboxOpen((open) => !open)} />
+      <NavBar current={screen} />
+      <main className="content">
+        <ErrorNotice />
+        <Screen key={screen} />
+        <ScreenTimer screen={screen} />
+      </main>
+      {inboxOpen && <InboxPanel onClose={() => setInboxOpen(false)} />}
+      <NewsTicker />
+    </div>
   );
 }

@@ -10,3 +10,4 @@ export * from './reducers';
 export * from './advance';
 export * from './selectors';
 export * from './save';
+export * from './wealth';

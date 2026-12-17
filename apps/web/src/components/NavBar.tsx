@@ -1,0 +1,22 @@
+import { SCREENS, SCREEN_META, type ScreenId } from '../screens/routes';
+
+export function NavBar({ current }: { current: ScreenId }) {
+  return (
+    <nav className="nav" aria-label="Ana menü">
+      {SCREENS.map((id) => {
+        const meta = SCREEN_META[id];
+        return (
+          <a
+            key={id}
+            href={meta.hash}
+            className={`nav-item${id === current ? ' active' : ''}`}
+            aria-current={id === current ? 'page' : undefined}
+          >
+            <img src={meta.icon} alt="" width={22} height={22} />
+            <span>{meta.label}</span>
+          </a>
+        );
+      })}
+    </nav>
+  );
+}

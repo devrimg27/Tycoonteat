@@ -1,7 +1,7 @@
 /**
  * Money helpers. Money is always bigint kuruş; rates are integer basis points.
  */
-import { BP_ONE, KURUS_PER_TL } from './economy.config';
+import { BP_ONE, CENTS_PER_USD, KURUS_PER_TL } from './economy.config';
 import { assertInt } from './validate';
 
 export type Kurus = bigint;
@@ -91,53 +91,86 @@ export function groupThousands(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-/** Full tr-TR money string: "₺1.840.000" or "₺845,50" (kuruş shown only when non-zero). */
-export function formatTLFull(amount: Kurus): string {
+/** Full tr-TR string of an amount in minor units: "₺1.840.000", "₺845,50" (minor part only when non-zero). */
+export function formatMoneyFull(amount: bigint, symbol: string, minorPerMajor: bigint): string {
   const negative = amount < 0n;
   const abs = negative ? -amount : amount;
-  const lira = abs / KURUS_PER_TL;
-  const kurus = abs % KURUS_PER_TL;
-  const fraction = kurus === 0n ? '' : `,${kurus.toString().padStart(2, '0')}`;
-  return `${negative ? '-' : ''}₺${groupThousands(lira.toString())}${fraction}`;
+  const major = abs / minorPerMajor;
+  const minor = abs % minorPerMajor;
+  const fraction = minor === 0n ? '' : `,${minor.toString().padStart(2, '0')}`;
+  return `${negative ? '-' : ''}${symbol}${groupThousands(major.toString())}${fraction}`;
 }
 
-/** Compact units, largest first: trilyon, milyar, milyon (values in kuruş). */
-const COMPACT_UNITS: readonly { label: string; kurus: bigint }[] = [
-  { label: 'Tn', kurus: 10n ** 12n * KURUS_PER_TL },
-  { label: 'Mr', kurus: 10n ** 9n * KURUS_PER_TL },
-  { label: 'Mn', kurus: 10n ** 6n * KURUS_PER_TL },
+/** Full tr-TR lira string: "₺1.840.000" or "₺845,50". */
+export function formatTLFull(amount: Kurus): string {
+  return formatMoneyFull(amount, '₺', KURUS_PER_TL);
+}
+
+/** Compact unit labels, largest first, with their size in major units. */
+const COMPACT_UNITS: readonly { label: string; major: bigint }[] = [
+  { label: 'Tn', major: 10n ** 12n },
+  { label: 'Mr', major: 10n ** 9n },
+  { label: 'Mn', major: 10n ** 6n },
 ];
 
 /**
- * Compact tr-TR money string with three significant digits and trailing zeros trimmed:
- * "₺1,84 Mn", "₺3,2 Mr", "₺250 Mn". Amounts below ₺1 Mn use the full format.
+ * Compact tr-TR string with three significant digits and trailing zeros trimmed:
+ * "₺1,84 Mn", "₺3,2 Mr", "$250 Mn". Amounts below one million use the full format.
  */
-export function formatTL(amount: Kurus): string {
+export function formatMoneyCompact(amount: bigint, symbol: string, minorPerMajor: bigint): string {
   const negative = amount < 0n;
   const abs = negative ? -amount : amount;
   const sign = negative ? '-' : '';
-  const index = COMPACT_UNITS.findIndex((unit) => abs >= unit.kurus);
+  const index = COMPACT_UNITS.findIndex((unit) => abs >= unit.major * minorPerMajor);
   if (index === -1) {
-    return sign + formatTLFull(abs);
+    return sign + formatMoneyFull(abs, symbol, minorPerMajor);
   }
-  const first = formatInUnit(abs, index);
+  const first = formatInUnit(abs, index, symbol, minorPerMajor);
   // A rounding carry (999,6 Mn) moves up one unit and is shown as "1 Mr".
-  const text = first.carried && index > 0 ? formatInUnit(abs, index - 1).text : first.text;
+  const text =
+    first.carried && index > 0
+      ? formatInUnit(abs, index - 1, symbol, minorPerMajor).text
+      : first.text;
   return sign + text;
 }
 
 /** Formats a non-negative amount in COMPACT_UNITS[index] with three significant digits. */
-function formatInUnit(abs: Kurus, index: number): { text: string; carried: boolean } {
-  const unit = COMPACT_UNITS[index] as { label: string; kurus: bigint };
-  const intDigits = (abs / unit.kurus).toString().length;
+function formatInUnit(
+  abs: bigint,
+  index: number,
+  symbol: string,
+  minorPerMajor: bigint,
+): { text: string; carried: boolean } {
+  const unit = COMPACT_UNITS[index] as { label: string; major: bigint };
+  const unitMinor = unit.major * minorPerMajor;
+  const intDigits = (abs / unitMinor).toString().length;
   const fractionDigits = Math.max(0, 3 - intDigits);
   const scale = 10n ** BigInt(fractionDigits);
-  const rounded = divRound(abs * scale, unit.kurus);
+  const rounded = divRound(abs * scale, unitMinor);
   const intPart = rounded / scale;
   const fracPart = (rounded % scale).toString().padStart(fractionDigits, '0').replace(/0+$/, '');
   const fracText = fracPart === '' ? '' : `,${fracPart}`;
   return {
-    text: `₺${groupThousands(intPart.toString())}${fracText} ${unit.label}`,
+    // A no-break space keeps the amount and its unit on one line.
+    text: `${symbol}${groupThousands(intPart.toString())}${fracText}\u00a0${unit.label}`,
     carried: rounded >= 1000n * scale,
   };
+}
+
+/** Compact lira string: "₺1,84 Mn", "₺3,2 Mr". */
+export function formatTL(amount: Kurus): string {
+  return formatMoneyCompact(amount, '₺', KURUS_PER_TL);
+}
+
+/** US dollar cents from kuruş at a rate given in kuruş per dollar. */
+export function kurusToUsdCents(amount: Kurus, kurusPerUsd: bigint): bigint {
+  if (kurusPerUsd <= 0n) {
+    throw new RangeError(`kurusPerUsd must be positive, got ${kurusPerUsd}`);
+  }
+  return mulDiv(amount, CENTS_PER_USD, kurusPerUsd);
+}
+
+/** Compact dollar string: "$1,84 Mn", "$3,2 Mr". */
+export function formatUSD(cents: bigint): string {
+  return formatMoneyCompact(cents, '$', CENTS_PER_USD);
 }

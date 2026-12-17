@@ -14,6 +14,10 @@ import {
   sumMoney,
   tl,
   toWholeTL,
+  kurusToUsdCents,
+  formatUSD,
+  formatMoneyFull,
+  formatMoneyCompact,
 } from '../src/money';
 
 describe('tl / toWholeTL', () => {
@@ -107,6 +111,9 @@ describe('min / max / clamp / sum', () => {
 });
 
 describe('formatting', () => {
+  it('joins amount and unit with a no-break space', () => {
+    expect(formatTL(tl(1_840_000))).toBe('₺1,84\u00a0Mn');
+  });
   it('groups thousands with dots', () => {
     expect(groupThousands('1')).toBe('1');
     expect(groupThousands('1000')).toBe('1.000');
@@ -119,25 +126,40 @@ describe('formatting', () => {
     expect(formatTLFull(-tl(12_500))).toBe('-₺12.500');
   });
   it('formats compact amounts as in the spec', () => {
-    expect(formatTL(tl(1_840_000))).toBe('₺1,84 Mn');
-    expect(formatTL(tl(3_200_000_000))).toBe('₺3,2 Mr');
-    expect(formatTL(tl(10_000_000))).toBe('₺10 Mn');
-    expect(formatTL(tl(250_000_000))).toBe('₺250 Mn');
-    expect(formatTL(tl(1_000_000))).toBe('₺1 Mn');
-    expect(formatTL(tl(12_345_678))).toBe('₺12,3 Mn');
-    expect(formatTL(tl(1_845_000))).toBe('₺1,85 Mn');
-    expect(formatTL(tl(2_500_000_000_000))).toBe('₺2,5 Tn');
-    expect(formatTL(tl(4_560_000_000_000_000))).toBe('₺4.560 Tn');
+    expect(formatTL(tl(1_840_000))).toBe('₺1,84\u00a0Mn');
+    expect(formatTL(tl(3_200_000_000))).toBe('₺3,2\u00a0Mr');
+    expect(formatTL(tl(10_000_000))).toBe('₺10\u00a0Mn');
+    expect(formatTL(tl(250_000_000))).toBe('₺250\u00a0Mn');
+    expect(formatTL(tl(1_000_000))).toBe('₺1\u00a0Mn');
+    expect(formatTL(tl(12_345_678))).toBe('₺12,3\u00a0Mn');
+    expect(formatTL(tl(1_845_000))).toBe('₺1,85\u00a0Mn');
+    expect(formatTL(tl(2_500_000_000_000))).toBe('₺2,5\u00a0Tn');
+    expect(formatTL(tl(4_560_000_000_000_000))).toBe('₺4.560\u00a0Tn');
   });
   it('carries rounding into the next unit', () => {
-    expect(formatTL(tl(999_600_000))).toBe('₺1 Mr');
-    expect(formatTL(tl(999_999_999_999))).toBe('₺1 Tn');
-    expect(formatTL(tl(999_400_000))).toBe('₺999 Mn');
+    expect(formatTL(tl(999_600_000))).toBe('₺1\u00a0Mr');
+    expect(formatTL(tl(999_999_999_999))).toBe('₺1\u00a0Tn');
+    expect(formatTL(tl(999_400_000))).toBe('₺999\u00a0Mn');
   });
   it('uses the full format below one million and handles negatives', () => {
     expect(formatTL(tl(999_999))).toBe('₺999.999');
     expect(formatTL(0n)).toBe('₺0');
-    expect(formatTL(-tl(1_840_000))).toBe('-₺1,84 Mn');
+    expect(formatTL(-tl(1_840_000))).toBe('-₺1,84\u00a0Mn');
     expect(formatTL(-tl(500))).toBe('-₺500');
+  });
+});
+
+describe('USD', () => {
+  it('converts kuruş to cents at a rate', () => {
+    expect(kurusToUsdCents(tl(42_500), 4_250n)).toBe(100_000n);
+    expect(kurusToUsdCents(tl(10_000_000), 4_250n)).toBe(23_529_412n);
+    expect(() => kurusToUsdCents(1n, 0n)).toThrow(RangeError);
+  });
+  it('formats dollars compactly and fully', () => {
+    expect(formatUSD(184_000_000n)).toBe('$1,84\u00a0Mn');
+    expect(formatUSD(320_000_000_000n)).toBe('$3,2\u00a0Mr');
+    expect(formatUSD(23_529_412n)).toBe('$235.294,12');
+    expect(formatMoneyFull(-150n, '$', 100n)).toBe('-$1,50');
+    expect(formatMoneyCompact(-(10n ** 8n), '$', 100n)).toBe('-$1\u00a0Mn');
   });
 });

@@ -80,7 +80,7 @@ pnpm --filter @tycoon/economy test     # with coverage table
 
 ## Part 2 — game state and time
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built** (`packages/game-core`, depends only on `@tycoon/economy`)
 
@@ -116,4 +116,59 @@ pnpm --filter @tycoon/economy test     # with coverage table
 pnpm install
 pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/game-core test   # includes the benchmark output
+```
+
+## Part 3 — web shell
+
+**Status:** waiting for approval
+
+**What was built** (`apps/web`, React 19 + Vite 7)
+
+- Landscape-first shell (default layout targets 844×390; a media query scales it up from 1024 px wide): top bar, left nav, content, docked inbox column, bottom news ticker. Safe-area padding for notched phones.
+- Left nav: Şehrim, Arsalar, Projeler, Piyasa, Şirketim, Zenginler (hash routes `#/sehrim` …).
+- Top bar: cash, net worth in USD, rich-list rank, game day, inbox button with unread badge.
+- Inbox: one docked side panel with every notification (newest first, mark one / all read). It narrows the content column instead of covering it; refused actions show an inline, dismissible notice. No blocking popups.
+- News ticker built only from real state: latest company news, the reference USD/TRY rate, each district's 2+1 price, demand and open listings.
+- Screens (read-only in this part; actions arrive with Parts 4–6): Şehrim (placeholder skyline, container office, per-district counts), Arsalar (plot table with district filter, survey status), Projeler (progress, unit status counts, cost), Piyasa (district prices per unit type, demand, listings), Şirketim (net worth breakdown, rent rate, pending rent with a working "Kirayı tahsil et" button), Zenginler (rich list, opens scrolled to the player).
+- State: game-core state held in a React context, restored from IndexedDB and advanced with `advance()` by the real time since the save was written; the clock then ticks every second; autosave every 10 s, on hide and after every action.
+- Design: light, high contrast, Rubik (self-hosted via @fontsource), yellow #FFC21A, blue #1F6FB2, terracotta #D9542B. All art is placeholder SVG in `apps/web/src/assets/placeholder/` (sizes in its README).
+- packages/economy: `formatUSD`, `kurusToUsdCents`, generic `formatMoneyCompact` / `formatMoneyFull`; compact amounts now use a no-break space ("₺1,84 Mn") so a value never wraps; `REFERENCE_USD_TRY_KURUS` (₺42,50) until the shared FX market in Part 10.
+- packages/game-core: `netWorth` (cash + receivables + land + work in progress + finished units, nothing counted twice), `netWorthUsdCents`, `richList`, `playerRank`; 20 fictional NPC holdings from $3,2 Mr down to $390.000 (no real names).
+
+**Tests**
+
+- packages/economy 101, packages/game-core 62, apps/web 13 Vitest tests — all pass.
+- Playwright (16 runs = 8 tests × desktop 1280×720 and phone 844×390): new game on first visit, nav to every screen, docked inbox keeps the screen usable, IndexedDB persistence across reload, save advanced on open (a construction finishes while away and is reported in the inbox), rent collection, screenshots, render-time measurement.
+
+**Coverage:** packages/economy and packages/game-core 100% statements, branches, functions and lines.
+
+**Render time with 5,000 units** (`e2e/perf.spec.ts`; company with 5,000 units, 3,000 rented, 1,000 listed; worst of 3 navigations per screen; "frame" = navigation start → next animation frame after React commit; production build, headless Chromium, no CPU throttling):
+
+| Screen    | 1280×720 | 844×390 |
+| --------- | -------- | ------- |
+| Şehrim    | 10,2 ms  | 16,6 ms |
+| Arsalar   | 18,0 ms  | 18,6 ms |
+| Projeler  | 18,6 ms  | 16,8 ms |
+| Piyasa    | 13,8 ms  | 12,5 ms |
+| Şirketim  | 22,5 ms  | 20,0 ms |
+| Zenginler | 15,6 ms  | 13,4 ms |
+
+All under the 100 ms limit (raw numbers in `reports/part-3/perf-*.json`).
+
+**Screenshots** (`reports/part-3/`, checked visually at both sizes): `sehrim-*.png`, `arsalar-*.png`, `projeler-*.png`, `piyasa-*.png`, `sirketim-*.png`, `zenginler-*.png`, `inbox-*.png` — each in `1280x720` and `844x390`.
+
+**Known limits**
+
+- Screens are read-only except rent collection and inbox; buying plots, surveys and projects get their UI in Parts 4–5.
+- Rich-list NPC wealth is static until rivals act in Part 11; net worth uses a fixed reference USD/TRY rate until Part 10.
+- Long tables scroll inside the content area on a phone (Arsalar shows ~9 rows at 844×390).
+- Portrait orientation is not designed for; Part 12 locks the app to landscape.
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web dev                 # http://localhost:5173
+pnpm --filter @tycoon/web e2e                 # builds, serves on :4173, runs Playwright (screenshots + perf)
 ```

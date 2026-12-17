@@ -137,3 +137,40 @@ export const DISTRICTS: readonly DistrictSeed[] = [
     soilWeights: { rock: 1, firm: 3, soft: 4, fill: 2 },
   },
 ];
+
+/** A fictional holding on the "Türkiye'nin En Zenginleri" list (no real people or companies). */
+export interface RichListNpc {
+  id: string;
+  name: string;
+  /** Net worth in US dollar cents. */
+  netWorthUsdCents: bigint;
+}
+
+const USD = 100n;
+
+/**
+ * Fictional NPC holdings on the rich list, richest first. Their wealth is static until NPC rivals
+ * start trading and bidding in Part 11. The top sits at a few billion dollars, the real-world scale.
+ */
+export const RICH_LIST_NPCS: readonly RichListNpc[] = [
+  { id: 'npc-lodos', name: 'Lodos Holding', netWorthUsdCents: 3_200_000_000n * USD },
+  { id: 'npc-yildizkent', name: 'Yıldızkent Grup', netWorthUsdCents: 2_450_000_000n * USD },
+  { id: 'npc-maviliman', name: 'Mavi Liman Holding', netWorthUsdCents: 1_900_000_000n * USD },
+  { id: 'npc-gokdere', name: 'Gökdere Yatırım', netWorthUsdCents: 1_350_000_000n * USD },
+  { id: 'npc-ayazma', name: 'Ayazma Holding', netWorthUsdCents: 980_000_000n * USD },
+  { id: 'npc-camlitepe', name: 'Çamlıtepe Grup', netWorthUsdCents: 720_000_000n * USD },
+  { id: 'npc-karaburun', name: 'Karaburun Yatırım', netWorthUsdCents: 510_000_000n * USD },
+  { id: 'npc-gumuskoy', name: 'Gümüşköy Holding', netWorthUsdCents: 365_000_000n * USD },
+  { id: 'npc-saricam', name: 'Sarıçam Grup', netWorthUsdCents: 240_000_000n * USD },
+  { id: 'npc-defne', name: 'Defne Yapı Holding', netWorthUsdCents: 160_000_000n * USD },
+  { id: 'npc-kumsal', name: 'Kumsal İnşaat', netWorthUsdCents: 98_000_000n * USD },
+  { id: 'npc-ardic', name: 'Ardıç Gayrimenkul', netWorthUsdCents: 61_000_000n * USD },
+  { id: 'npc-meltem', name: 'Meltem Yapı', netWorthUsdCents: 37_000_000n * USD },
+  { id: 'npc-sedir', name: 'Sedir Konut', netWorthUsdCents: 22_000_000n * USD },
+  { id: 'npc-poyraz', name: 'Poyraz İnşaat', netWorthUsdCents: 12_500_000n * USD },
+  { id: 'npc-kayalar', name: 'Kayalar Taahhüt', netWorthUsdCents: 6_800_000n * USD },
+  { id: 'npc-ihlamur', name: 'Ihlamur Yapı', netWorthUsdCents: 3_400_000n * USD },
+  { id: 'npc-dere', name: 'Dere Boyu İnşaat', netWorthUsdCents: 1_600_000n * USD },
+  { id: 'npc-kirec', name: 'Kireçburnu Yapı', netWorthUsdCents: 780_000n * USD },
+  { id: 'npc-tas', name: 'Taşocağı Müteahhitlik', netWorthUsdCents: 390_000n * USD },
+];

@@ -1,0 +1,20 @@
+import { useGame } from '../game/GameContext';
+import { tickerItems } from '../game/ticker';
+import { tr } from '../i18n/tr';
+
+/** Bottom news ticker. The track is duplicated so the scroll loops seamlessly. */
+export function NewsTicker() {
+  const { state } = useGame();
+  const track = tickerItems(state).join('   •   ');
+  return (
+    <footer className="ticker" aria-label={tr.ticker.label}>
+      <span className="ticker-label">{tr.ticker.label}</span>
+      <div className="ticker-window">
+        <div className="ticker-track" data-testid="ticker">
+          <span>{track}</span>
+          <span aria-hidden="true">{track}</span>
+        </div>
+      </div>
+    </footer>
+  );
+}

@@ -13,6 +13,15 @@ export const BP_ONE = 10_000;
 /** Kuruş in one Turkish lira. Fixed by definition, not tunable. */
 export const KURUS_PER_TL = 100n;
 
+/** Cents in one US dollar. Fixed by definition, not tunable. */
+export const CENTS_PER_USD = 100n;
+
+/**
+ * Reference USD/TRY rate in kuruş per dollar (₺42.50). Used for net worth in USD until the shared
+ * FX market (Part 10) sets the rate.
+ */
+export const REFERENCE_USD_TRY_KURUS = 4_250n;
+
 /** Game days in one game month; used for rents, demand rates and presale timing. */
 export const DAYS_PER_MONTH = 30;
 
