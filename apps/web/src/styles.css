@@ -2207,6 +2207,197 @@ td .dot {
   color: #fff;
 }
 
+/* ---------- City view ---------- */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.city-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  min-width: 0;
+}
+
+.city-tabs .chip {
+  gap: 0;
+  cursor: pointer;
+}
+
+.city-tabs .dot {
+  background: var(--accent);
+}
+
+.chip-count {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.city-stage {
+  position: relative;
+  height: clamp(240px, 52vh, 420px);
+  border-radius: 10px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 20%, #eaf4ff 0%, transparent 70%),
+    linear-gradient(180deg, #cfe5f7 0%, #e5f0e0 100%);
+}
+
+.city-view {
+  position: absolute;
+  inset: 0;
+}
+
+.city-view canvas {
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.city-view canvas:active {
+  cursor: grabbing;
+}
+
+.city-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.city-zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.city-zoom button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(16, 29, 48, 0.12);
+}
+
+.city-hint {
+  position: absolute;
+  left: 10px;
+  bottom: 6px;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
+  pointer-events: none;
+}
+
+.city-empty {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 18px rgba(16, 29, 48, 0.15);
+  text-align: center;
+}
+
+.city-empty p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.lot-card {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  width: min(250px, calc(100% - 56px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border-top: 4px solid var(--yellow);
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 8px 22px rgba(16, 29, 48, 0.2);
+  animation: fade 0.18s ease;
+}
+
+.lot-card header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.lot-card h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.lot-card p {
+  margin: 0;
+}
+
+.lot-stage {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.lot-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lot-progress .meter {
+  flex: 1;
+}
+
+.lot-units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.lot-card .button {
+  align-self: flex-start;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -2642,7 +2833,21 @@ dd.bad {
   }
 
   .city-top {
-    grid-template-columns: minmax(0, 1.25fr) minmax(200px, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .city-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .city-tabs .chip {
+    flex: 0 0 auto;
+  }
+
+  .city-stage {
+    height: max(220px, calc(100vh - 176px));
   }
 
   .plots-layout {

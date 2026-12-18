@@ -1,0 +1,398 @@
+{
+  "frames": {
+    "crane-mast": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 44,
+        "h": 444
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 44,
+        "h": 444
+      },
+      "sourceSize": {
+        "w": 44,
+        "h": 444
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.990990990990991
+      }
+    },
+    "frame-floor": {
+      "frame": {
+        "x": 52,
+        "y": 4,
+        "w": 192,
+        "h": 172
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 192,
+        "h": 172
+      },
+      "sourceSize": {
+        "w": 192,
+        "h": 172
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.7093023255813954
+      }
+    },
+    "building-ground": {
+      "frame": {
+        "x": 248,
+        "y": 4,
+        "w": 192,
+        "h": 144
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 192,
+        "h": 144
+      },
+      "sourceSize": {
+        "w": 192,
+        "h": 144
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.6527777777777778
+      }
+    },
+    "building-floor": {
+      "frame": {
+        "x": 444,
+        "y": 4,
+        "w": 192,
+        "h": 144
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 192,
+        "h": 144
+      },
+      "sourceSize": {
+        "w": 192,
+        "h": 144
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.6527777777777778
+      }
+    },
+    "site-foundation": {
+      "frame": {
+        "x": 640,
+        "y": 4,
+        "w": 208,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 208,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.45454545454545453
+      }
+    },
+    "building-roof": {
+      "frame": {
+        "x": 4,
+        "y": 452,
+        "w": 192,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 192,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 192,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.6060606060606061
+      }
+    },
+    "tile-grass": {
+      "frame": {
+        "x": 200,
+        "y": 452,
+        "w": 256,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile-road-x": {
+      "frame": {
+        "x": 460,
+        "y": 452,
+        "w": 256,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile-road-y": {
+      "frame": {
+        "x": 720,
+        "y": 452,
+        "w": 256,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile-road-cross": {
+      "frame": {
+        "x": 4,
+        "y": 588,
+        "w": 256,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "lot-empty": {
+      "frame": {
+        "x": 264,
+        "y": 588,
+        "w": 256,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "lot-site": {
+      "frame": {
+        "x": 524,
+        "y": 588,
+        "w": 256,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "lot-plaza": {
+      "frame": {
+        "x": 4,
+        "y": 720,
+        "w": 256,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile-select": {
+      "frame": {
+        "x": 264,
+        "y": 720,
+        "w": 256,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "crane-jib": {
+      "frame": {
+        "x": 524,
+        "y": 720,
+        "w": 320,
+        "h": 112
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 112
+      },
+      "sourceSize": {
+        "w": 320,
+        "h": 112
+      },
+      "anchor": {
+        "x": 0.275,
+        "y": 0.14285714285714285
+      }
+    },
+    "tree": {
+      "frame": {
+        "x": 848,
+        "y": 720,
+        "w": 60,
+        "h": 84
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 60,
+        "h": 84
+      },
+      "sourceSize": {
+        "w": 60,
+        "h": 84
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9047619047619048
+      }
+    }
+  },
+  "meta": {
+    "app": "scripts/build-atlas.ts",
+    "image": "atlas.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 852
+    },
+    "scale": "2"
+  }
+}

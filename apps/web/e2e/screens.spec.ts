@@ -1,7 +1,8 @@
-/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-6). */
+/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-7). */
 import { test } from '@playwright/test';
 import { checkMilestones, type GameState } from '@tycoon/game-core';
-import { midGameState, openWithSave } from './fixtures';
+import { openCity, tapLot } from './city-helpers';
+import { cityState, midGameState, openWithSave } from './fixtures';
 
 const SCREENS = [
   ['sehrim', '#/sehrim'],
@@ -12,7 +13,7 @@ const SCREENS = [
   ['zenginler', '#/zenginler'],
 ] as const;
 
-const OUT = '../../reports/part-6';
+const OUT = '../../reports/part-7';
 
 test.describe('screenshots', () => {
   test.use({ reducedMotion: 'reduce' });
@@ -24,6 +25,9 @@ test.describe('screenshots', () => {
     for (const [name, hash] of SCREENS) {
       await page.goto(`/${hash}`);
       await page.getByTestId('cash').waitFor();
+      if (hash === '#/sehrim') {
+        await page.locator('[data-testid="city-view"][data-status="ready"]').waitFor();
+      }
       await page.waitForTimeout(150);
       await page.screenshot({ path: `${OUT}/${name}-${size}.png` });
     }
@@ -141,5 +145,35 @@ test.describe('screenshots', () => {
         path: `${OUT}/kilometre-tasi-${kind.replace('_', '-')}-${size}.png`,
       });
     }
+  });
+
+  test('city view', async ({ page }, info) => {
+    test.setTimeout(90_000);
+    const size = info.project.name === 'desktop' ? '1280x720' : '844x390';
+    const state = cityState(40, 4);
+    await openCity(page, state);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${OUT}/sehrim-sehir-${size}.png` });
+    await tapLot(page, state, (l) => l.stage === 'finished' && !l.crane);
+    await page.getByTestId('lot-card').waitFor();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${OUT}/sehrim-bina-karti-${size}.png` });
+    await tapLot(page, state, (l) => l.crane && l.stage === 'frame');
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${OUT}/sehrim-santiye-karti-${size}.png` });
+    await page.getByRole('button', { name: 'Yakınlaştır' }).click();
+    await page.getByRole('button', { name: 'Yakınlaştır' }).click();
+    await page.getByRole('button', { name: 'Kartı kapat' }).click();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${OUT}/sehrim-yakin-${size}.png` });
+    await page.getByRole('radio', { name: /Üsküdar/ }).click();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${OUT}/sehrim-bos-ilce-${size}.png` });
+
+    const big = cityState(210);
+    await openCity(page, big);
+    await page.getByRole('button', { name: 'Tümünü göster' }).click();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${OUT}/sehrim-200-bina-${size}.png` });
   });
 });

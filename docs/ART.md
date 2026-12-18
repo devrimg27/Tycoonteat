@@ -1,0 +1,78 @@
+# Art guide
+
+Every image in the web client is a placeholder that real art replaces by swapping files only.
+This page lists what exists, the sizes and the names the code looks for.
+
+## City sprites (Şehrim, PixiJS)
+
+The isometric city view draws everything from **one sprite atlas**:
+
+| File                                  | What                                                         |
+| ------------------------------------- | ------------------------------------------------------------ |
+| `apps/web/public/art/city/atlas.png`  | All city sprites packed in one image, drawn at **2×**        |
+| `apps/web/public/art/city/atlas.json` | PixiJS spritesheet (TexturePacker "JSON Hash" format) for it |
+
+To replace the art, export a new `atlas.png` + `atlas.json` with **the same frame names**, sizes
+and anchors as below, and keep `"meta": { "scale": "2" }` if the image is drawn at 2× (use `"1"`
+for a 1× image). No code changes are needed. Any packer that writes PixiJS / TexturePacker JSON
+works; frames may be trimmed or rotated if the JSON says so.
+
+The placeholder atlas is generated from vector shapes by `apps/web/scripts/build-atlas.ts`
+(`cd apps/web && node scripts/build-atlas.ts`). It renders through the pre-installed Chromium.
+
+### Projection
+
+- 2:1 isometric. A ground tile is a diamond **128 × 64** (logical pixels, i.e. 256 × 128 in a 2×
+  atlas). Grid axis `gx` runs towards the bottom right, `gy` towards the bottom left; the tile
+  centre is at `x = (gx − gy) · 64`, `y = (gx + gy) · 32`.
+- A building footprint is a diamond **96 × 48** centred on its tile.
+- One floor is **22** pixels high. Buildings are stacks of floor sprites, `22` pixels apart.
+- Light comes from the left: left faces are the light ones, right faces the shaded ones.
+- Wall sprites are drawn near white so the code can tint them by quality (economy beige,
+  standard white, premium light blue, luxury gold). Windows stay dark so the tint barely shows
+  on them.
+
+### Frames
+
+Sizes are logical pixels (the 2× atlas holds them at double size). The anchor is the point that
+the code places on the tile centre (for floors: the centre of the floor's bottom diamond); the
+JSON stores it as a fraction of the frame (`"anchor": { "x": …, "y": … }`).
+
+| Frame             | Size     | Anchor (px) | Drawn                                                                 |
+| ----------------- | -------- | ----------- | --------------------------------------------------------------------- |
+| `tile-grass`      | 128 × 64 | 64, 32      | Park / empty ground tile                                              |
+| `tile-road-x`     | 128 × 64 | 64, 32      | Road along the `gx` axis (curbs on the two parallel edges)            |
+| `tile-road-y`     | 128 × 64 | 64, 32      | Road along the `gy` axis                                              |
+| `tile-road-cross` | 128 × 64 | 64, 32      | Crossing                                                              |
+| `lot-empty`       | 128 × 64 | 64, 32      | The player's empty plot (fenced dirt)                                 |
+| `lot-site`        | 128 × 64 | 64, 32      | Ground of an active building site                                     |
+| `lot-plaza`       | 128 × 64 | 64, 32      | Paved ground around a finished building                               |
+| `tile-select`     | 128 × 64 | 64, 32      | Highlight of the tapped lot (drawn above the ground, below buildings) |
+| `site-foundation` | 104 × 66 | 52, 30      | Foundation slab with rebar (foundation phase)                         |
+| `frame-floor`     | 96 × 86  | 48, 61      | One bare concrete frame floor (structure phase, floors above walls)   |
+| `building-ground` | 96 × 72  | 48, 47      | Ground floor with shop windows and door                               |
+| `building-floor`  | 96 × 72  | 48, 47      | Upper floor with windows                                              |
+| `building-roof`   | 96 × 66  | 48, 40      | Roof (parapet, water tank), placed on top of the last floor           |
+| `crane-mast`      | 22 × 222 | 11, 220     | Tower crane mast, standing at the back corner of a site               |
+| `crane-jib`       | 160 × 56 | 44, 8       | Crane jib; the anchor is the slewing point on top of the mast         |
+| `tree`            | 30 × 42  | 15, 38      | Tree (anchor at the trunk's foot); two per park tile                  |
+
+### How a lot is drawn
+
+| Stage       | Ground      | On top                                                                                 |
+| ----------- | ----------- | -------------------------------------------------------------------------------------- |
+| Empty plot  | `lot-empty` | nothing                                                                                |
+| Foundation  | `lot-site`  | `site-foundation` + crane                                                              |
+| Structure   | `lot-site`  | `frame-floor` × floors built so far + crane                                            |
+| Finishing   | `lot-site`  | `building-ground` / `building-floor` up to the walls done, `frame-floor` above + crane |
+| Landscaping | `lot-site`  | full building + `building-roof` + crane                                                |
+| Finished    | `lot-plaza` | full building + `building-roof`                                                        |
+
+Floors drawn = the project's gross area over 40 % of the plot, at most the zoning limit and at
+most 14. The jib slews by scaling `crane-jib` horizontally between −1 and 1; it is drawn in a
+layer above the city, so it may pass in front of a tall building standing in front of its crane.
+
+## Other placeholder art
+
+Icons, the container office and the Istanbul map are listed in
+`apps/web/src/assets/placeholder/README.md`.

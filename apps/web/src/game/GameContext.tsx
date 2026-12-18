@@ -6,6 +6,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  startTransition,
   useEffect,
   useRef,
   useState,
@@ -116,11 +117,15 @@ export function GameProvider({
       const t = now();
       const elapsed = Math.max(0, Math.floor(t - lastTickRef.current));
       lastTickRef.current = t;
-      setState((s) => {
-        const next = s === null ? s : passTime(s, elapsed);
-        stateRef.current = next;
-        return next;
-      });
+      const current = stateRef.current;
+      if (current === null) return;
+      // The next state is computed here, from the ref every action also reads and writes, and
+      // handed to React as a value: a transition may be rendered late or twice, but it never
+      // recomputes the game from an older state.
+      const next = passTime(current, elapsed);
+      stateRef.current = next;
+      // A transition lets React render the new second in slices, so animations keep their frames.
+      startTransition(() => setState(next));
     }, TICK_MS);
     const save = window.setInterval(persist, AUTOSAVE_MS);
     const onHide = () => {

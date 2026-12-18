@@ -1,14 +1,18 @@
+import { Suspense, lazy, memo, useMemo, useState } from 'react';
 import { gameDay, type GameState } from '@tycoon/game-core';
 import office from '../assets/placeholder/container-office.svg';
+import { lotInfo, lotLabel, lotSignature } from '../city/info';
+import { cityLayout, defaultDistrict, districtLots, type CityLot } from '../city/scene';
 import { Icon, type IconName } from '../components/Icon';
 import { KIND_ICON } from '../components/InboxPanel';
-import { IstanbulMap } from '../components/IstanbulMap';
+import { STATUS_TEXT } from '../components/ProjectDetail';
 import { messageText } from '../game/messages';
 import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
-import { formatCount } from '../game/format';
-import { mapDistricts } from '../game/plots';
+import { formatCount, formatPercentBp } from '../game/format';
 import { tr } from '../i18n/tr';
+
+const CityView = lazy(() => import('../city/CityView'));
 
 interface DistrictSummary {
   id: string;
@@ -66,9 +70,109 @@ const DISTRICT_STATS: readonly { key: keyof DistrictSummary; icon: IconName; lab
   { key: 'units', icon: 'key', label: tr.city.units },
 ];
 
+/** Card for the tapped lot, over the city view. */
+function LotCard({ lot, onClose }: { lot: CityLot; onClose: () => void }) {
+  const { state } = useGame();
+  const info = lotInfo(state, lot);
+  return (
+    <article className="lot-card" data-testid="lot-card" aria-label={info.title}>
+      <header>
+        <div>
+          <h2>{info.title}</h2>
+          <p className="muted small">
+            {info.district}
+            {info.floors > 0 && ` · ${tr.city.floors(info.floors)}`}
+            {info.quality !== null && ` · ${info.quality}`}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="ghost icon-button"
+          aria-label={tr.city.close}
+          onClick={onClose}
+        >
+          ×
+        </button>
+      </header>
+      <p className="lot-stage" data-testid="lot-stage">
+        {info.stage}
+      </p>
+      {info.progressBp !== null && (
+        <div className="lot-progress">
+          <div
+            className="meter"
+            role="progressbar"
+            aria-label={tr.projects.progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.floor(info.progressBp / 100)}
+          >
+            <div style={{ width: `${info.progressBp / 100}%` }} />
+          </div>
+          <span className="small">{formatPercentBp(info.progressBp)}</span>
+        </div>
+      )}
+      {info.units.length > 0 && (
+        <ul className="lot-units">
+          {info.units.map((u) => (
+            <li key={u.status}>
+              <strong>{formatCount(u.count)}</strong> {STATUS_TEXT[u.status]}
+            </li>
+          ))}
+        </ul>
+      )}
+      <a className="button primary small" href={info.href}>
+        {info.action}
+      </a>
+    </article>
+  );
+}
+
+/** Buttons that mirror the canvas for keyboards and screen readers. */
+const LotList = memo(function LotList({
+  lots,
+  onSelect,
+}: {
+  lots: readonly CityLot[];
+  onSelect: (plotId: string) => void;
+}) {
+  return (
+    <ul className="sr-only" aria-label={tr.city.lots}>
+      {lots.map((lot) => (
+        <li key={lot.plotId}>
+          <button type="button" onClick={() => onSelect(lot.plotId)}>
+            {lotLabel(lot)}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+});
+
 export function CityScreen() {
   const { state } = useGame();
-  const steps = firstSteps(state);
+  const [districtId, setDistrictId] = useState(() => defaultDistrict(state));
+  const [selected, setSelected] = useState<string | null>(null);
+  const fresh = districtLots(state, districtId);
+  // The scene changes only when a drawing changes (a floor, a phase), not on every clock tick.
+  const key = fresh.map(lotSignature).join(';');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const lots = useMemo(() => fresh, [key]);
+  const layout = useMemo(() => cityLayout(lots.length), [lots.length]);
+  // The card shows live progress, so it reads the lot computed this render.
+  const selectedLot = fresh.find((l) => l.plotId === selected) ?? null;
+  const districtName = state.districts[districtId]?.name ?? '';
+  // Counts change with plots, projects, buildings and units, not with the clock.
+  const summaries = useMemo(
+    () => districtSummaries(state),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.districts, state.plots, state.projects, state.buildings, state.units],
+  );
+  const steps = useMemo(
+    () => firstSteps(state),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.plots, state.projects, state.units],
+  );
   const doneCount = steps.filter((s) => s.done).length;
   const recent = state.inbox.slice(-4).reverse();
   return (
@@ -80,12 +184,53 @@ export function CityScreen() {
         </p>
       </div>
       <div className="city-top">
-        <div className="card map-card city-map-card">
-          <IstanbulMap
-            districts={mapDistricts(state)}
-            label={tr.city.mapLabel}
-            caption={(d) => tr.city.siteCount(d.activeSites)}
-          />
+        <div className="card city-card">
+          <div className="chips city-tabs" role="radiogroup" aria-label={tr.city.districts}>
+            {summaries.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                role="radio"
+                aria-checked={d.id === districtId}
+                className={d.id === districtId ? 'chip active' : 'chip'}
+                style={{ '--accent': districtColor(d.id) } as React.CSSProperties}
+                onClick={() => {
+                  setDistrictId(d.id);
+                  setSelected(null);
+                }}
+              >
+                <span className="dot" />
+                {d.name}
+                {d.plots > 0 && <span className="chip-count">{formatCount(d.plots)}</span>}
+              </button>
+            ))}
+          </div>
+          <div className="city-stage">
+            <Suspense fallback={<p className="city-status">{tr.city.loading}</p>}>
+              <CityView
+                lots={lots}
+                layout={layout}
+                selected={selected}
+                onSelect={setSelected}
+                label={tr.city.viewLabel(districtName)}
+                sceneId={districtId}
+              />
+            </Suspense>
+            {lots.length === 0 ? (
+              <div className="city-empty">
+                <p>{tr.city.noPlots}</p>
+                <a className="button primary small" href="#/arsalar">
+                  <Icon name="plots" size={14} /> {tr.city.openPlots}
+                </a>
+              </div>
+            ) : (
+              selectedLot === null && <p className="city-hint muted small">{tr.city.hint}</p>
+            )}
+            {selectedLot !== null && (
+              <LotCard lot={selectedLot} onClose={() => setSelected(null)} />
+            )}
+          </div>
+          <LotList lots={lots} onSelect={setSelected} />
         </div>
         <div className="card steps-card">
           <div className="steps-head">
@@ -116,7 +261,7 @@ export function CityScreen() {
         </div>
       </div>
       <div className="card-grid districts">
-        {districtSummaries(state).map((d) => (
+        {summaries.map((d) => (
           <article
             key={d.id}
             className="card district-card"

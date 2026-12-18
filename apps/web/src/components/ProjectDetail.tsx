@@ -43,7 +43,7 @@ const EVENT_ICON: Record<SiteEventKind, IconName> = {
   walk_off: 'alert',
 };
 
-const STATUS_TEXT: Record<Unit['status'], string> = {
+export const STATUS_TEXT: Record<Unit['status'], string> = {
   unsold: tr.projects.unsold,
   listed: tr.projects.listed,
   sold: tr.projects.sold,

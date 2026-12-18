@@ -214,3 +214,48 @@ export async function closeMilestones(page: Page, last: string): Promise<string[
   expect(seen).toContain(last);
   return seen;
 }
+
+/**
+ * A company with `count` plots in one district: most with projects started `daysApart` game days apart
+ * (so the oldest are finished and the newest are in every construction phase), the last few
+ * still empty. Plots are copies of a real plot with varied size and zoning, built with the real
+ * reducers.
+ */
+export function cityState(count: number, daysApart = 1, districtId = 'kadikoy'): GameState {
+  let s = newGame({ seed: 7, companyName: 'Şehir Holding' });
+  s = { ...s, cash: 10n ** 15n };
+  const template = Object.values(s.plots).find((p) => p.districtId === districtId)!;
+  const emptyLots = Math.max(1, Math.floor(count / 20));
+  const tiers: SubcontractorTier[] = ['premium', 'standard', 'cheap'];
+  const qualities = ['economy', 'standard', 'premium', 'luxury'] as const;
+  for (let i = 0; i < count; i++) {
+    const id = `p${1000 + i}`;
+    const plot: Plot = {
+      ...template,
+      id,
+      spec: {
+        ...template.spec,
+        areaM2: 400 + ((i * 137) % 900),
+        emsalBp: 15_000 + ((i * 53) % 15) * 1_000,
+        floorLimit: 3 + ((i * 7) % 12),
+      },
+    };
+    s = { ...s, plots: { ...s.plots, [id]: plot } };
+    s = buyPlot(s, id);
+  }
+  for (let i = 0; i < count - emptyLots; i++) {
+    const plot = s.plots[`p${1000 + i}`]!;
+    const units = Math.max(1, Math.floor(buildableAreaM2(plot.spec) / 130));
+    s = startProject(s, {
+      plotId: plot.id,
+      mix: { '1+1': 0, '2+1': units, '3+1': 0, luxury: 0 },
+      quality: qualities[i % qualities.length]!,
+      subcontractor: tiers[i % tiers.length]!,
+      amenities: [],
+      targetBuyer: 'family',
+      saleMode: 'hold',
+    });
+    s = advance(s, daysApart * s.msPerGameDay);
+  }
+  return milestonesSeen(collectIncome(s));
+}

@@ -10,5 +10,7 @@ drawn as simple shapes; real art replaces them by swapping files with the same n
 | `container-office.svg` | 120×64                    | Starting office on Şehrim and Şirketim                                                                   |
 | `istanbul-map.ts`      | 640×260 drawing (cropped) | Istanbul map: shores, bridges, metro line, district shapes, accent colours, plot pin and crane positions |
 
-Drawn in code (no file yet; to be replaced by sprites in Part 7): owner portraits
-(`components/OwnerAvatar.tsx`), project buildings (`components/BuildingArt.tsx`).
+Drawn in code (no file yet): owner portraits (`components/OwnerAvatar.tsx`) and the small
+project building on project cards and milestone cards (`components/BuildingArt.tsx`).
+
+The city view (Şehrim) uses the sprite atlas in `public/art/city/`; see `docs/ART.md`.
