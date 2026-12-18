@@ -78,6 +78,11 @@ export interface GameApi {
   trade: (asset: MarketAsset, quantity: bigint) => Promise<TradeOutcome>;
   /** Sends a stock order (shares; negative sells). Main game only. */
   stockTrade: (symbol: StockSymbol, quantity: bigint) => Promise<StockTradeOutcome>;
+  /**
+   * Fetches the game from the server now (e.g. when the app comes back to the foreground) and
+   * resolves to the game on screen afterwards.
+   */
+  refresh: () => Promise<GameState>;
   /** Last error, if any (cleared on the next successful action). */
   error: ErrorCode | null;
   dismissError: () => void;
@@ -231,6 +236,8 @@ export function GameProvider({
   }, [start, show]);
 
   const ready = loaded !== null;
+  /** The running sync, for refresh(); set while the provider is ready. */
+  const syncRef = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => {
     if (!ready) return;
     const sync = async () => {
@@ -266,16 +273,25 @@ export function GameProvider({
         // Otherwise offline for a moment: the next sync tries again.
       }
     };
+    syncRef.current = sync;
     const timer = window.setInterval(() => void sync(), syncMs);
     const onVisible = () => {
       if (document.visibilityState === 'visible') void sync();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      syncRef.current = null;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [ready, server, syncMs, show]);
+
+  const refresh = useCallback(async (): Promise<GameState> => {
+    await syncRef.current?.();
+    const current = loadedRef.current;
+    if (current === null) throw new Error('refresh before the game loaded');
+    return current.snapshot.state;
+  }, []);
 
   /**
    * Runs one server call after the previous one finished, on the version that one produced.
@@ -484,6 +500,7 @@ export function GameProvider({
     <GameContext.Provider
       value={{
         state: loaded.snapshot.state,
+        refresh,
         version: loaded.snapshot.version,
         account: loaded.account,
         slot: loaded.slot,

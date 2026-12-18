@@ -18,6 +18,23 @@ export interface Config {
   idempotencyTtlHours: number;
   /** Real ms after which a sync writes the advanced state back (a checkpoint). */
   checkpointMs: number;
+  /**
+   * Browser origins other than the API's own that may call it: the mobile app's web view
+   * (capacitor://localhost on iOS, https://localhost on Android) by default.
+   */
+  corsOrigins: string[];
+}
+
+/** Web view origins of the Capacitor app (iOS, Android). */
+export const APP_ORIGINS = ['capacitor://localhost', 'https://localhost'];
+
+function list(env: NodeJS.ProcessEnv, name: string, fallback: string[]): string[] {
+  const raw = env[name];
+  if (raw === undefined) return fallback;
+  return raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item !== '');
 }
 
 function int(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
@@ -49,5 +66,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustProxy: env['TRUST_PROXY'] === 'true',
     idempotencyTtlHours: int(env, 'IDEMPOTENCY_TTL_HOURS', 48),
     checkpointMs: int(env, 'CHECKPOINT_MS', 60_000),
+    corsOrigins: list(env, 'CORS_ORIGINS', APP_ORIGINS),
   };
 }

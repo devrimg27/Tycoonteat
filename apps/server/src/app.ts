@@ -1,5 +1,6 @@
 /** The HTTP API. Every game change is an intent; the server owns the state. */
 import compress from '@fastify/compress';
+import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import { eq } from 'drizzle-orm';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -147,6 +148,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const { db, redis, config, now } = deps;
   const app = Fastify({ bodyLimit: MAX_BODY, logger: false, trustProxy: config.trustProxy });
   await app.register(compress, { threshold: 4_096 });
+  // The mobile app runs on its own web view origin; only the configured origins may call the API.
+  const allowed = new Set(config.corsOrigins);
+  await app.register(cors, {
+    origin: (origin, done) => done(null, origin !== undefined && allowed.has(origin)),
+    methods: ['GET', 'POST'],
+    allowedHeaders: ['authorization', 'content-type', 'idempotency-key'],
+    maxAge: 86_400,
+  });
 
   await app.register(websocket);
   const hub = new LiveHub(redis.duplicate());

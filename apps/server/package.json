@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@fastify/compress": "^9.4.2",
+    "@fastify/cors": "^11.4.3",
     "@fastify/websocket": "^11.3.8",
     "@tycoon/economy": "workspace:*",
     "@tycoon/game-core": "workspace:*",

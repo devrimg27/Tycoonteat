@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { markNavigationStart, recordScreenRendered } from './game/renderTiming';
+import { AwayCard } from './components/AwayCard';
 import { ChallengeBanner } from './components/ChallengeBanner';
 import { ErrorNotice } from './components/ErrorNotice';
 import { InboxPanel } from './components/InboxPanel';
@@ -13,6 +14,8 @@ import { MarketScreen } from './screens/MarketScreen';
 import { PlotsScreen } from './screens/PlotsScreen';
 import { ProjectsScreen } from './screens/ProjectsScreen';
 import { RichListScreen } from './screens/RichListScreen';
+import { handleBack, useBackLayer } from './native/back';
+import { useBridge } from './native/BridgeContext';
 import { screenFromHash, type ScreenId } from './screens/routes';
 
 const SCREEN_COMPONENTS: Record<ScreenId, () => React.JSX.Element> = {
@@ -58,6 +61,14 @@ export function App() {
     window.addEventListener('hashchange', toTop);
     return () => window.removeEventListener('hashchange', toTop);
   }, []);
+  const bridge = useBridge();
+  // The first screen is on: the splash screen can go. The back button walks back from here.
+  useEffect(() => {
+    bridge.ready();
+    return bridge.onBack(() => handleBack(window.location, bridge.exit));
+  }, [bridge]);
+  const closeInbox = useCallback(() => setInboxOpen(false), []);
+  useBackLayer(inboxOpen, closeInbox);
   const Screen = SCREEN_COMPONENTS[screen];
   return (
     <div className={`app${inboxOpen ? ' with-inbox' : ''}`}>
@@ -69,9 +80,10 @@ export function App() {
         <Screen key={screen} />
         <ScreenTimer screen={screen} />
       </main>
-      {inboxOpen && <InboxPanel onClose={() => setInboxOpen(false)} />}
+      {inboxOpen && <InboxPanel onClose={closeInbox} />}
       <NewsTicker />
       <MilestoneCard />
+      <AwayCard />
     </div>
   );
 }

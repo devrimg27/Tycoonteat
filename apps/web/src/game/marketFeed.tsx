@@ -5,6 +5,7 @@
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { MARKET_ASSETS, type MarketAsset, type MarketPrices } from '@tycoon/economy';
+import { apiBase, liveUrl } from './endpoint';
 
 export interface MarketNews {
   id: number;
@@ -139,8 +140,7 @@ const FeedContext = createContext<MarketFeed>({ snapshot: null, status: 'connect
 
 /** Opens the live feed on the page's own origin (Vite proxies /api in development). */
 export function connectLive(): FeedSocket {
-  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = new WebSocket(`${scheme}://${window.location.host}/api/market/live`);
+  const ws = new WebSocket(liveUrl(apiBase(), window.location));
   const socket: FeedSocket = {
     onopen: null,
     onmessage: null,

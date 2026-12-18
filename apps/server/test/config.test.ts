@@ -18,7 +18,12 @@ describe('loadConfig', () => {
       allowLocalImport: true,
       trustProxy: false,
       checkpointMs: 60_000,
+      corsOrigins: ['capacitor://localhost', 'https://localhost'],
     });
+    expect(
+      loadConfig({ ...base, CORS_ORIGINS: ' https://a.example , ,capacitor://localhost' }),
+    ).toMatchObject({ corsOrigins: ['https://a.example', 'capacitor://localhost'] });
+    expect(loadConfig({ ...base, CORS_ORIGINS: '' }).corsOrigins).toEqual([]);
     expect(
       loadConfig({
         ...base,
@@ -43,6 +48,38 @@ describe('loadConfig', () => {
 
   it('finds the migrations', () => {
     expect(migrationsFolder()).toMatch(/apps\/server\/migrations$/);
+  });
+});
+
+describe('cross-origin calls', () => {
+  it('answers the mobile app web view and nobody else', async () => {
+    const preflight = await h.app.inject({
+      method: 'OPTIONS',
+      url: '/api/game/actions',
+      headers: {
+        origin: 'https://localhost',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'authorization,content-type,idempotency-key',
+      },
+    });
+    expect(preflight.statusCode).toBe(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe('https://localhost');
+    expect(preflight.headers['access-control-allow-headers']).toContain('idempotency-key');
+    const ios = await h.app.inject({
+      method: 'GET',
+      url: '/api/market',
+      headers: { origin: 'capacitor://localhost' },
+    });
+    expect(ios.headers['access-control-allow-origin']).toBe('capacitor://localhost');
+    const other = await h.app.inject({
+      method: 'GET',
+      url: '/api/market',
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(other.headers['access-control-allow-origin']).toBeUndefined();
+    const sameOrigin = await h.app.inject({ method: 'GET', url: '/api/market' });
+    expect(sameOrigin.statusCode).toBe(200);
+    expect(sameOrigin.headers['access-control-allow-origin']).toBeUndefined();
   });
 });
 

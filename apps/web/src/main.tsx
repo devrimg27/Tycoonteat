@@ -7,6 +7,7 @@ import './styles.css';
 import { App } from './App';
 import { GameProvider } from './game/GameContext';
 import { httpServer, localTokenStore } from './game/api';
+import { apiBase } from './game/endpoint';
 import { MarketProvider, connectLive } from './game/marketFeed';
 import { indexedDbStorage } from './game/storage';
 
@@ -16,7 +17,11 @@ if (!rootElement) {
 }
 createRoot(rootElement).render(
   <StrictMode>
-    <GameProvider server={httpServer()} tokens={localTokenStore()} localSave={indexedDbStorage()}>
+    <GameProvider
+      server={httpServer(apiBase())}
+      tokens={localTokenStore()}
+      localSave={indexedDbStorage()}
+    >
       <MarketProvider connect={connectLive}>
         <App />
       </MarketProvider>

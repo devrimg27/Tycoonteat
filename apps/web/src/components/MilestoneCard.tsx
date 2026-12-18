@@ -5,7 +5,9 @@
  */
 import { formatTL, type MilestoneKind } from '@tycoon/economy';
 import { netWorth, unseenMilestone, type GameState } from '@tycoon/game-core';
+import { useCallback } from 'react';
 import { useGame } from '../game/GameContext';
+import { useBackLayer } from '../native/back';
 import { dayNumber } from '../game/projects';
 import { tr } from '../i18n/tr';
 import { BuildingArt } from './BuildingArt';
@@ -122,7 +124,12 @@ export function MilestoneCard() {
   const { state, act, slot } = useGame();
   const kind = unseenMilestone(state);
   // Milestones celebrate the main company; the weekly challenge starts rich and short.
-  if (kind === null || slot === 'challenge') return null;
+  const open = kind !== null && slot !== 'challenge';
+  const close = useCallback(() => {
+    if (kind !== null) void act({ type: 'dismissMilestone', kind });
+  }, [act, kind]);
+  useBackLayer(open, close);
+  if (!open) return null;
   const data = milestoneCardData(state, kind);
   const canShareFiles = typeof navigator.canShare === 'function';
   return (
@@ -172,11 +179,7 @@ export function MilestoneCard() {
             <Icon name="market" size={16} />{' '}
             {canShareFiles ? tr.milestones.share : tr.milestones.download}
           </button>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => act({ type: 'dismissMilestone', kind })}
-          >
+          <button type="button" className="primary" onClick={close}>
             {tr.milestones.close}
           </button>
         </div>
