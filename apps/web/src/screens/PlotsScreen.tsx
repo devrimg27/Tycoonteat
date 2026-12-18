@@ -1,23 +1,205 @@
 import { useState } from 'react';
-import { formatTL } from '@tycoon/economy';
-import { idNumber, type Plot } from '@tycoon/game-core';
+import { formatTL, surveyCost, type SurveyKind } from '@tycoon/economy';
+import { commissionSurvey, idNumber, type GameState, type Plot } from '@tycoon/game-core';
+import { Icon, type IconName } from '../components/Icon';
+import { IstanbulMap } from '../components/IstanbulMap';
+import { NegotiationPanel } from '../components/NegotiationPanel';
+import { OwnerAvatar, moodFor } from '../components/OwnerAvatar';
 import { useGame } from '../game/GameContext';
-import { formatArea, formatDistance, formatEmsal } from '../game/format';
+import { districtColor } from '../game/districts';
+import { formatArea, formatDistance, formatEmsal, formatPercentBp } from '../game/format';
+import { districtMonthlyDemand, mapDistricts, refusalDaysLeft, sellerNow } from '../game/plots';
+import { traitName } from '../i18n/dialogue.tr';
 import { tr } from '../i18n/tr';
 
 function soilText(plot: Plot): string {
   if (plot.survey === null) return tr.plots.noSurvey;
   if (plot.survey.status === 'pending' || plot.survey.reported === null)
     return tr.plots.surveyPending;
-  return tr.soil[plot.survey.reported];
+  const source =
+    plot.survey.kind === 'cheap' ? tr.plots.surveyDoneCheap : tr.plots.surveyDoneDetailed;
+  return `${tr.soil[plot.survey.reported]} (${source})`;
+}
+
+function Fact({ icon, label, value }: { icon: IconName; label: string; value: string }) {
+  return (
+    <div className="fact">
+      <Icon name={icon} size={14} />
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+
+function PlotCard({
+  state,
+  plot,
+  maxDemand,
+  onNegotiate,
+  onSurvey,
+}: {
+  state: GameState;
+  plot: Plot;
+  maxDemand: number;
+  onNegotiate: () => void;
+  onSurvey: (kind: SurveyKind) => void;
+}) {
+  const district = state.districts[plot.districtId];
+  const seller = sellerNow(state, plot);
+  const demand = districtMonthlyDemand(state, plot.districtId);
+  const mine = plot.owner === 'player';
+  const refusing = seller === null ? 0 : refusalDaysLeft(state, seller);
+  const surveyBusy = plot.survey?.status === 'pending';
+  return (
+    <article
+      className={`card plot-card${mine ? ' mine' : ''}`}
+      style={{ '--accent': districtColor(plot.districtId) } as React.CSSProperties}
+      data-testid={`plot-${plot.id}`}
+    >
+      <header className="plot-card-head">
+        <div>
+          <h2>{tr.plots.number(idNumber(plot.id))}</h2>
+          <span className="plot-district">{district?.name}</span>
+        </div>
+        {mine ? (
+          <span className="tag tag-blue">
+            {plot.landShareBp > 0
+              ? tr.plots.floorForLandTag(formatPercentBp(plot.landShareBp))
+              : tr.plots.owned}
+          </span>
+        ) : (
+          <span className="tag tag-yellow">{tr.plots.forSale}</span>
+        )}
+      </header>
+      <div className="plot-price">
+        <span className="muted small">{mine ? tr.plots.paid : tr.plots.ask}</span>
+        <strong>
+          {formatTL(mine ? (plot.purchasePrice ?? 0n) : (seller?.negotiator.currentAsk ?? 0n))}
+        </strong>
+      </div>
+      <dl className="facts">
+        <Fact icon="area" label={tr.plots.area} value={formatArea(plot.spec.areaM2)} />
+        <Fact icon="emsal" label={tr.plots.emsal} value={formatEmsal(plot.spec.emsalBp)} />
+        <Fact icon="floors" label={tr.plots.floors} value={String(plot.spec.floorLimit)} />
+        <Fact
+          icon="metro"
+          label={tr.plots.metro}
+          value={formatDistance(plot.spec.metroDistanceM)}
+        />
+        <Fact
+          icon="title"
+          label={tr.plots.titleDeed}
+          value={tr.plots.titleStatus[plot.titleStatus]}
+        />
+        <Fact
+          icon="corner"
+          label={tr.plots.corner}
+          value={plot.spec.isCorner ? tr.plots.yes : tr.plots.no}
+        />
+      </dl>
+      <div className="demand-row" title={tr.plots.demandLevel(demand)}>
+        <Icon name="demand" size={14} />
+        <span>{tr.plots.demand}</span>
+        <div className="meter">
+          <div style={{ width: `${maxDemand === 0 ? 0 : (demand * 100) / maxDemand}%` }} />
+        </div>
+        <span className="small">{tr.plots.demandLevel(demand)}</span>
+      </div>
+      <div className="soil-row">
+        <Icon name="soil" size={14} />
+        <span className="soil-text">
+          {tr.plots.soil}: <strong>{soilText(plot)}</strong>
+        </span>
+      </div>
+      {!surveyBusy && plot.projectId === null && (
+        <div className="survey-buttons">
+          {(['cheap', 'detailed'] as const).map((kind) => (
+            <button key={kind} type="button" className="ghost" onClick={() => onSurvey(kind)}>
+              {kind === 'cheap' ? tr.plots.surveyCheapShort : tr.plots.surveyDetailedShort}{' '}
+              <span className="muted">{formatTL(surveyCost(kind, plot.spec.areaM2))}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {surveyBusy && plot.survey !== null && (
+        <p className="muted small">
+          {tr.plots.surveyUntil(Math.floor(plot.survey.completesAtMs / state.msPerGameDay) + 1)}
+        </p>
+      )}
+      {seller !== null && (
+        <footer className="owner-row">
+          <OwnerAvatar
+            name={seller.name}
+            trait={seller.negotiator.trait}
+            mood={moodFor(seller.negotiator.patience, seller.negotiator.maxPatience)}
+            size={34}
+          />
+          <div className="owner-name">
+            <span>{seller.name}</span>
+            <span className="trait">{traitName[seller.negotiator.trait]}</span>
+          </div>
+          <button type="button" className="primary" disabled={refusing > 0} onClick={onNegotiate}>
+            {refusing > 0 ? tr.plots.refusing(refusing) : tr.plots.negotiate}
+          </button>
+        </footer>
+      )}
+    </article>
+  );
+}
+
+/** Summary of the selected district under the map. */
+function DistrictInfo({ state, districtId }: { state: GameState; districtId: string }) {
+  const district = state.districts[districtId];
+  const map = mapDistricts(state).find((d) => d.id === districtId);
+  if (district === undefined || map === undefined) return null;
+  return (
+    <article
+      className="card district-info"
+      style={{ '--accent': districtColor(districtId) } as React.CSSProperties}
+    >
+      <h2>
+        <span className="dot" />
+        {district.name}
+      </h2>
+      <dl className="rows">
+        <div>
+          <dt>{tr.market.landPrice}</dt>
+          <dd>{formatTL(district.landBasePricePerM2)}</dd>
+        </div>
+        <div>
+          <dt>{tr.market.pricePerM2(tr.unitType['2+1'])}</dt>
+          <dd>{formatTL(district.demand['2+1'].pricePerM2)}</dd>
+        </div>
+        <div>
+          <dt>{tr.plots.demand}</dt>
+          <dd>{tr.plots.demandLevel(districtMonthlyDemand(state, districtId))}</dd>
+        </div>
+        <div>
+          <dt>{tr.plots.forSale}</dt>
+          <dd>{map.marketPlots}</dd>
+        </div>
+        <div>
+          <dt>{tr.plots.owned}</dt>
+          <dd>{map.ownedPlots}</dd>
+        </div>
+      </dl>
+    </article>
+  );
 }
 
 export function PlotsScreen() {
-  const { state } = useGame();
+  const { state, act } = useGame();
   const [district, setDistrict] = useState<string | null>(null);
-  const plots = Object.values(state.plots).filter(
-    (p) => district === null || p.districtId === district,
+  const [dealPlot, setDealPlot] = useState<string | null>(null);
+  const districts = mapDistricts(state);
+  const maxDemand = Math.max(
+    0,
+    ...Object.keys(state.districts).map((id) => districtMonthlyDemand(state, id)),
   );
+  const plots = Object.values(state.plots)
+    .filter((p) => district === null || p.districtId === district)
+    .sort((a, b) => Number(a.owner === 'player') - Number(b.owner === 'player'));
+  const deal = dealPlot === null ? undefined : state.plots[dealPlot];
   return (
     <section className="screen" aria-labelledby="plots-title">
       <div className="screen-head">
@@ -37,49 +219,49 @@ export function PlotsScreen() {
               className={`chip${district === d.id ? ' active' : ''}`}
               onClick={() => setDistrict(d.id)}
             >
+              <span className="dot" style={{ background: districtColor(d.id) }} />
               {d.name}
             </button>
           ))}
         </div>
       </div>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>{tr.plots.plot}</th>
-              <th>{tr.market.district}</th>
-              <th className="num">{tr.plots.area}</th>
-              <th className="num">{tr.plots.emsal}</th>
-              <th className="num">{tr.plots.floors}</th>
-              <th className="num">{tr.plots.metro}</th>
-              <th>{tr.plots.corner}</th>
-              <th>{tr.plots.soil}</th>
-              <th className="num">{tr.plots.price}</th>
-              <th>{tr.plots.status}</th>
-            </tr>
-          </thead>
-          <tbody>
+      {deal !== undefined ? (
+        <NegotiationPanel plot={deal} onClose={() => setDealPlot(null)} />
+      ) : (
+        <div className="plots-layout">
+          <div className="plots-side">
+            <div className="card map-card">
+              <IstanbulMap
+                districts={districts}
+                selected={district}
+                onSelect={(id) => setDistrict((cur) => (cur === id ? null : id))}
+                label={tr.plots.mapLabel}
+                caption={(d) => tr.plots.forSaleCount(d.marketPlots)}
+              />
+              <p className="muted small map-note">
+                {tr.plots.showing(
+                  plots.length,
+                  district === null ? tr.plots.all : (state.districts[district]?.name ?? ''),
+                )}
+              </p>
+            </div>
+            {district !== null && <DistrictInfo state={state} districtId={district} />}
+          </div>
+          <div className="plot-grid">
+            {plots.length === 0 && <p className="empty">{tr.plots.empty}</p>}
             {plots.map((p) => (
-              <tr key={p.id} className={p.owner === 'player' ? 'mine' : undefined}>
-                <td>#{idNumber(p.id)}</td>
-                <td>{state.districts[p.districtId]?.name}</td>
-                <td className="num">{formatArea(p.spec.areaM2)}</td>
-                <td className="num">{formatEmsal(p.spec.emsalBp)}</td>
-                <td className="num">{p.spec.floorLimit}</td>
-                <td className="num">{formatDistance(p.spec.metroDistanceM)}</td>
-                <td>{p.spec.isCorner ? tr.plots.yes : tr.plots.no}</td>
-                <td>{soilText(p)}</td>
-                <td className="num">{formatTL(p.askingPrice)}</td>
-                <td>
-                  <span className={`tag ${p.owner === 'player' ? 'tag-blue' : 'tag-yellow'}`}>
-                    {p.owner === 'player' ? tr.plots.owned : tr.plots.forSale}
-                  </span>
-                </td>
-              </tr>
+              <PlotCard
+                key={p.id}
+                state={state}
+                plot={p}
+                maxDemand={maxDemand}
+                onNegotiate={() => setDealPlot(p.id)}
+                onSurvey={(kind) => act((s) => commissionSurvey(s, p.id, kind))}
+              />
             ))}
-          </tbody>
-        </table>
-      </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

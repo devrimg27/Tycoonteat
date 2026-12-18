@@ -17,6 +17,14 @@ export default tseslint.config(
   ...tseslint.configs.strict,
   prettier,
   {
+    files: ['**/*.{ts,tsx}'],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: {
+      // An un-awaited promise (e.g. fast-check's async fc.assert) must never pass silently.
+      '@typescript-eslint/no-floating-promises': 'error',
+    },
+  },
+  {
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       eqeqeq: ['error', 'always'],

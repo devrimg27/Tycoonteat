@@ -1,9 +1,11 @@
 /**
  * Plot (arsa) pricing. Land value follows what can actually be built on it.
  */
-import { BP_ONE, PLOT } from './economy.config';
+import { BP_ONE, PLOT, TITLE_PRICE_FACTOR_BP, type TITLE_STATUSES } from './economy.config';
 import { applyBps, type Kurus } from './money';
 import { assertInt, assertNonNegativeMoney } from './validate';
+
+export type TitleStatus = (typeof TITLE_STATUSES)[number];
 
 export interface PlotSpec {
   /** Plot area in m². */
@@ -70,5 +72,25 @@ export function plotPrice(plot: PlotSpec, districtBasePricePerM2: Kurus): Kurus 
     emsalFactorBp(plot),
     metroFactorBp(plot.metroDistanceM),
     cornerFactorBp(plot.isCorner),
+  ]);
+}
+
+/** Price factor of a title deed status. */
+export function titleFactorBp(status: TitleStatus): number {
+  return TITLE_PRICE_FACTOR_BP[status];
+}
+
+/** Opening asking price of a plot: plotPrice adjusted for its title deed status. */
+export function plotAskingPrice(
+  plot: PlotSpec,
+  districtBasePricePerM2: Kurus,
+  title: TitleStatus,
+): Kurus {
+  assertNonNegativeMoney(districtBasePricePerM2, 'districtBasePricePerM2');
+  return applyBps(BigInt(plot.areaM2) * districtBasePricePerM2, [
+    emsalFactorBp(plot),
+    metroFactorBp(plot.metroDistanceM),
+    cornerFactorBp(plot.isCorner),
+    titleFactorBp(title),
   ]);
 }

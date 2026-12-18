@@ -17,7 +17,7 @@ import { listingsByDistrict, tickerItems } from '../src/game/ticker';
 import { indexedDbStorage, type SaveStorage, type StoredSave } from '../src/game/storage';
 import { restoreOrCreate, randomSeed } from '../src/game/GameContext';
 import { districtSummaries } from '../src/screens/CityScreen';
-import { progressBp, unitCountsByProject } from '../src/screens/ProjectsScreen';
+import { drawnFloors, progressBp, unitCountsByProject } from '../src/screens/ProjectsScreen';
 import { screenFromHash, SCREEN_META } from '../src/screens/routes';
 
 const DAY = 60_000;
@@ -57,6 +57,7 @@ describe('messageText', () => {
     ).toBe(true);
     expect(texts).toContain('Ataşehir projen tamamlandı. 4 daire teslime hazır.');
     expect(texts.some((t) => /^1\+1 dairen satıldı \(Ataşehir\): ₺/.test(t))).toBe(true);
+    expect(texts.some((t) => /^Arsa #\d+ \(Ataşehir\) artık senin\. Ödenen: ₺/.test(t))).toBe(true);
     expect(texts.at(-1)).toMatch(/^Kira tahsil edildi: ₺/);
   });
   it('degrades gracefully for references that no longer exist', () => {
@@ -77,6 +78,9 @@ describe('messageText', () => {
       'Arsa #1 zemin etüdü tamamlandı: .',
     );
     expect(messageText(s, { ...base, kind: 'rent_collected' })).toBe('Kira tahsil edildi: ₺0.');
+    expect(messageText(s, { ...base, kind: 'plot_bought', refId: 'p404' })).toBe(
+      'Arsa #404 () artık senin. Ödenen: ₺0.',
+    );
   });
 });
 
@@ -171,7 +175,9 @@ describe('screen helpers', () => {
       listed: 0,
       sold: 2,
       rented: 1,
+      landowner: 0,
     });
+    expect(drawnFloors(s, project)).toBe(2);
     expect(progressBp(s, project)).toBe(10_000);
     const half = { ...project, status: 'under_construction' as const };
     const mid = { ...s, nowMs: (project.startedAtMs + project.finishAtMs) / 2 };

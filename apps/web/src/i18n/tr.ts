@@ -1,5 +1,5 @@
 /** All in-game Turkish text of the web client. */
-import type { SoilType, UnitType, Quality } from '@tycoon/economy';
+import type { Quality, SoilType, TitleStatus, UnitType } from '@tycoon/economy';
 import type { SubcontractorTier } from '@tycoon/game-core';
 
 export const tr = {
@@ -43,6 +43,15 @@ export const tr = {
     buildings: 'Bina',
     units: 'Daire',
     office: 'Konteyner ofis',
+    mapLabel: 'İstanbul haritası',
+    steps: 'İlk adımlar',
+    stepPlot: 'Bir arsa bul ve sahibiyle pazarlık et',
+    stepSurvey: 'Zemin etüdü yaptır',
+    stepBuild: 'İnşaata başla',
+    stepSell: 'İlk daireni sat ya da kirala',
+    siteCount: (n: number) => (n > 0 ? `${n} şantiye` : ''),
+    openPlots: 'Arsalara git',
+    recent: 'Son gelişmeler',
   },
   plots: {
     title: 'Arsalar',
@@ -63,6 +72,50 @@ export const tr = {
     no: '—',
     noSurvey: 'Etüt yok',
     surveyPending: 'Etüt sürüyor',
+    surveyCheapShort: 'Hızlı',
+    surveyDetailedShort: 'Detaylı',
+    surveyDoneCheap: 'hızlı etüt, yanılabilir',
+    surveyDoneDetailed: 'detaylı etüt',
+    surveyUntil: (day: number) => `Gün ${day} biter`,
+    titleDeed: 'Tapu',
+    titleStatus: { clean: 'Temiz', shared: 'Hisseli', mortgaged: 'İpotekli' } satisfies Record<
+      TitleStatus,
+      string
+    >,
+    demand: 'Talep',
+    demandLevel: (n: number) => `${n} daire/ay`,
+    ask: 'İstenen fiyat',
+    paid: 'Ödenen',
+    owner: 'Sahibi',
+    negotiate: 'Pazarlık et',
+    refusing: (days: number) => `Görüşmüyor (${days} gün)`,
+    floorForLandTag: (share: string) => `Kat karşılığı ${share}`,
+    mapLabel: 'İstanbul haritası: ilçe seç',
+    forSaleCount: (n: number) => `${n} satılık`,
+    showing: (n: number, district: string) => `${district} · ${n} arsa`,
+    empty: 'Bu ilçede arsa yok.',
+  },
+  deal: {
+    back: 'Arsalara dön',
+    title: (plot: string, district: string) => `${plot} · ${district}`,
+    patience: 'Sabır',
+    ask: 'İstenen fiyat',
+    yourOffer: 'Teklifin',
+    ofAsk: (pct: string) => `istenen fiyatın ${pct} kadarı`,
+    fee: (fee: string) => `tapu harcı +${fee}`,
+    slider: 'Teklif tutarı',
+    offer: 'Teklif ver',
+    acceptAsk: 'İstenen fiyata al',
+    askFloor: 'Kat karşılığı sor',
+    acceptFloor: (share: string) => `Kat karşılığı anlaş (${share})`,
+    floorNote: (share: string) =>
+      `Nakit ödemezsin; bitince her daire tipinden ${share} arsa sahibine geçer.`,
+    walkAway: 'Masadan kalk',
+    lastOffer: (price: string) => `Son teklifin: ${price}`,
+    boughtTitle: 'Arsa senin!',
+    bought: (price: string) => `Anlaşılan fiyat: ${price}`,
+    boughtFloor: (share: string) => `Kat karşılığı anlaşma: dairelerin ${share} arsa sahibinin.`,
+    refusingNote: 'Sabrı tükendi. Bekleme süresi bitince yeniden konuşabilirsin.',
   },
   projects: {
     title: 'Projeler',
@@ -77,6 +130,7 @@ export const tr = {
     listed: 'Satışta',
     rented: 'Kirada',
     unsold: 'Boşta',
+    landowner: 'Arsa sahibi',
     quality: 'Kalite',
     subcontractor: 'Taşeron',
   },
@@ -88,6 +142,8 @@ export const tr = {
     demand: 'Aylık talep',
     listings: 'İlan',
     referenceRate: 'Referans kur (USD/TRY)',
+    priceChart: '2+1 daire m² fiyatı',
+    demandChart: 'Aylık konut talebi (daire)',
     referenceNote: 'Döviz, emtia ve borsa piyasaları ileride tüm oyuncularla ortak olacak.',
   },
   company: {
@@ -104,6 +160,13 @@ export const tr = {
     pendingRent: 'Tahsil edilmemiş kira',
     collect: 'Kirayı tahsil et',
     breakdown: 'Servet dağılımı',
+    assets: 'Varlıklar',
+    plots: 'Arsa',
+    projects: 'Proje',
+    buildings: 'Bina',
+    unitsOwned: 'Boş daire',
+    unitsSold: 'Satılan daire',
+    unitsRented: 'Kiradaki daire',
     income: 'Gelir',
   },
   rich: {
@@ -112,6 +175,10 @@ export const tr = {
     name: 'Şirket',
     netWorth: 'Servet',
     you: 'Sen',
+    yourPlace: 'Senin yerin',
+    rankOf: (rank: number, total: number) => `${rank}. sıra / ${total}`,
+    nextTarget: (name: string, gap: string) => `${name} şirketini geçmek için ${gap} daha.`,
+    top: 'Zirvedesin! Türkiye’nin en zengini sensin.',
   },
   messages: {
     welcome: 'Konteyner ofisine hoş geldin! Sermayen hazır: ilk arsanı seç.',
@@ -121,9 +188,13 @@ export const tr = {
     unitSold: (type: string, district: string, price: string) =>
       `${type} dairen satıldı (${district}): ${price}.`,
     rentCollected: (amount: string) => `Kira tahsil edildi: ${amount}.`,
+    plotBought: (plot: string, district: string, amount: string) =>
+      `${plot} (${district}) artık senin. Ödenen: ${amount}.`,
   },
   errors: {
     INSUFFICIENT_CASH: 'Yeterli nakit yok.',
+    OWNER_REFUSES: 'Arsa sahibi şu an seninle konuşmuyor.',
+    NO_FLOOR_FOR_LAND_OFFER: 'Önce kat karşılığı teklif iste.',
     generic: 'İşlem yapılamadı.',
   },
   soil: { rock: 'Kaya', firm: 'Sağlam', soft: 'Yumuşak kil', fill: 'Dolgu' } satisfies Record<

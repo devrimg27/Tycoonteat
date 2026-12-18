@@ -10,7 +10,9 @@ export type GameErrorCode =
   | 'MIX_TOO_LARGE'
   | 'UNIT_NOT_AVAILABLE'
   | 'UNIT_NOT_BUILT'
-  | 'INVALID_INPUT';
+  | 'INVALID_INPUT'
+  | 'OWNER_REFUSES'
+  | 'NO_FLOOR_FOR_LAND_OFFER';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

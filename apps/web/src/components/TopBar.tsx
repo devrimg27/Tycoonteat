@@ -1,9 +1,35 @@
 import { formatTL, formatUSD } from '@tycoon/economy';
 import { gameDay, netWorthUsdCents, playerRank, unreadMessages } from '@tycoon/game-core';
-import inboxIcon from '../assets/placeholder/icons/inbox.svg';
 import { useGame } from '../game/GameContext';
 import { formatCount } from '../game/format';
 import { tr } from '../i18n/tr';
+import { Icon, type IconName } from './Icon';
+
+function Stat({
+  icon,
+  label,
+  value,
+  testId,
+  tone,
+}: {
+  icon: IconName;
+  label: string;
+  value: string;
+  testId: string;
+  tone: string;
+}) {
+  return (
+    <div className={`stat tone-${tone}`}>
+      <span className="stat-icon">
+        <Icon name={icon} size={16} />
+      </span>
+      <div className="stat-text">
+        <dt>{label}</dt>
+        <dd data-testid={testId}>{value}</dd>
+      </div>
+    </div>
+  );
+}
 
 export function TopBar({
   inboxOpen,
@@ -17,25 +43,40 @@ export function TopBar({
   return (
     <header className="topbar">
       <div className="brand" title={state.company.name}>
-        {state.company.name}
+        <span className="brand-mark" aria-hidden="true">
+          <Icon name="crane" size={18} />
+        </span>
+        <span className="brand-name">{state.company.name}</span>
       </div>
       <dl className="stats">
-        <div className="stat">
-          <dt>{tr.top.cash}</dt>
-          <dd data-testid="cash">{formatTL(state.cash)}</dd>
-        </div>
-        <div className="stat">
-          <dt>{tr.top.netWorth}</dt>
-          <dd data-testid="net-worth">{formatUSD(netWorthUsdCents(state))}</dd>
-        </div>
-        <div className="stat">
-          <dt>{tr.top.rank}</dt>
-          <dd data-testid="rank">#{formatCount(playerRank(state))}</dd>
-        </div>
-        <div className="stat">
-          <dt>{tr.top.day}</dt>
-          <dd data-testid="day">{formatCount(gameDay(state) + 1)}</dd>
-        </div>
+        <Stat
+          icon="cash"
+          label={tr.top.cash}
+          value={formatTL(state.cash)}
+          testId="cash"
+          tone="green"
+        />
+        <Stat
+          icon="worth"
+          label={tr.top.netWorth}
+          value={formatUSD(netWorthUsdCents(state))}
+          testId="net-worth"
+          tone="gold"
+        />
+        <Stat
+          icon="rich"
+          label={tr.top.rank}
+          value={`#${formatCount(playerRank(state))}`}
+          testId="rank"
+          tone="purple"
+        />
+        <Stat
+          icon="day"
+          label={tr.top.day}
+          value={formatCount(gameDay(state) + 1)}
+          testId="day"
+          tone="blue"
+        />
       </dl>
       <button
         type="button"
@@ -44,7 +85,7 @@ export function TopBar({
         aria-label={`${tr.top.inbox}: ${tr.top.unread(unread)}`}
         aria-expanded={inboxOpen}
       >
-        <img src={inboxIcon} alt="" width={22} height={22} />
+        <Icon name="inbox" size={20} />
         {unread > 0 && (
           <span className="badge" data-testid="unread">
             {unread > 99 ? '99+' : unread}

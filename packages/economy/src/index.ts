@@ -9,3 +9,4 @@ export * from './construction';
 export * from './sales';
 export * from './tax';
 export * from './survey';
+export * from './negotiation';

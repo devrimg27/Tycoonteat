@@ -1,0 +1,62 @@
+/** View helpers for the Arsalar screen and the negotiation panel. */
+import { UNIT_TYPES, applyBp } from '@tycoon/economy';
+import {
+  currentSeller,
+  isRefusing,
+  type GameState,
+  type Plot,
+  type Seller,
+} from '@tycoon/game-core';
+import type { MapDistrict } from '../components/IstanbulMap';
+
+/** Map data: owned and market plots and active sites per district. */
+export function mapDistricts(state: GameState): MapDistrict[] {
+  const byId = new Map<string, MapDistrict>(
+    Object.values(state.districts).map((d) => [
+      d.id,
+      { id: d.id, name: d.name, ownedPlots: 0, marketPlots: 0, activeSites: 0 },
+    ]),
+  );
+  for (const plot of Object.values(state.plots)) {
+    const d = byId.get(plot.districtId) as MapDistrict;
+    if (plot.owner === 'player') d.ownedPlots++;
+    else d.marketPlots++;
+  }
+  for (const project of Object.values(state.projects)) {
+    if (project.status === 'under_construction') {
+      (byId.get(project.districtId) as MapDistrict).activeSites++;
+    }
+  }
+  return [...byId.values()];
+}
+
+/** Monthly demand of a district over all unit types. */
+export function districtMonthlyDemand(state: GameState, districtId: string): number {
+  const district = state.districts[districtId];
+  if (district === undefined) return 0;
+  return UNIT_TYPES.reduce((sum, t) => sum + district.demand[t].monthlyDemand, 0);
+}
+
+/** Seller as seen now (refusal window applied), or null for an owned plot. */
+export function sellerNow(state: GameState, plot: Plot): Seller | null {
+  return plot.seller === null ? null : currentSeller(plot.seller, state.nowMs);
+}
+
+/** Whole game days (rounded up) until a refusing owner talks again; 0 if they talk now. */
+export function refusalDaysLeft(state: GameState, seller: Seller): number {
+  if (!isRefusing(seller, state.nowMs)) return 0;
+  return Math.ceil(((seller.refusesUntilMs as number) - state.nowMs) / state.msPerGameDay);
+}
+
+/** Offer slider granularity: ₺1.000. */
+export const OFFER_ROUNDING = 100_000n;
+
+/**
+ * Offer for a slider position given as a share of the ask in basis points, rounded down to
+ * ₺1.000. The full ask is offered exactly.
+ */
+export function offerForBp(ask: bigint, bp: number): bigint {
+  if (bp >= 10_000) return ask;
+  const raw = applyBp(ask, bp);
+  return raw - (raw % OFFER_ROUNDING);
+}

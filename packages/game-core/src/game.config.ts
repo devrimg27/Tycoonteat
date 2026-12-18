@@ -174,3 +174,54 @@ export const RICH_LIST_NPCS: readonly RichListNpc[] = [
   { id: 'npc-kirec', name: 'Kireçburnu Yapı', netWorthUsdCents: 780_000n * USD },
   { id: 'npc-tas', name: 'Taşocağı Müteahhitlik', netWorthUsdCents: 390_000n * USD },
 ];
+
+/** Relative weights of title deed statuses for generated plots. */
+export const TITLE_STATUS_WEIGHTS = { clean: 70, shared: 20, mortgaged: 10 } as const;
+
+/** First names for fictional NPC plot owners. */
+export const OWNER_FIRST_NAMES = [
+  'Ahmet',
+  'Mehmet',
+  'Hasan',
+  'Hüseyin',
+  'Mustafa',
+  'İsmail',
+  'Osman',
+  'Yusuf',
+  'Kemal',
+  'Halil',
+  'Ayşe',
+  'Fatma',
+  'Emine',
+  'Hatice',
+  'Zeynep',
+  'Meryem',
+  'Şerife',
+  'Sultan',
+  'Hacer',
+  'Nurten',
+] as const;
+
+/** Family names for fictional NPC plot owners. */
+export const OWNER_LAST_NAMES = [
+  'Yılmaz',
+  'Kaya',
+  'Demir',
+  'Şahin',
+  'Çelik',
+  'Yıldız',
+  'Aydın',
+  'Öztürk',
+  'Arslan',
+  'Doğan',
+  'Kılıç',
+  'Aslan',
+  'Çetin',
+  'Kara',
+  'Koç',
+  'Kurt',
+  'Özdemir',
+  'Polat',
+  'Erdem',
+  'Aksoy',
+] as const;

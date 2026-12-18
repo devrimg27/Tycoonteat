@@ -8,16 +8,18 @@ import {
   assertStateShape,
   decodeBigints,
   encodeBigints,
+  buyPlot,
   loadGame,
+  makeOffer,
   migrate,
   saveGame,
   type Migration,
 } from '../src/index';
 import { stateArb } from './arbitraries';
-import { richGame } from './helpers';
+import { plotIn, richGame } from './helpers';
 
 describe('bigint encoding', () => {
-  it('round-trips bigints and leaves other values alone', () => {
+  it('round-trips bigints and leaves other values alone', async () => {
     expect(encodeBigints('', 5n)).toEqual({ $bigint: '5' });
     expect(encodeBigints('', 5)).toBe(5);
     expect(decodeBigints('', { $bigint: '-12' })).toBe(-12n);
@@ -30,24 +32,24 @@ describe('bigint encoding', () => {
 });
 
 describe('saveGame / loadGame', () => {
-  it('round-trips random reachable states exactly', () => {
-    fc.assert(
+  it('round-trips random reachable states exactly', async () => {
+    await fc.assert(
       fc.property(stateArb, (state) => {
         expect(loadGame(saveGame(state))).toEqual(state);
       }),
       { numRuns: 100 },
     );
   });
-  it('a loaded game continues identically', () => {
+  it('a loaded game continues identically', async () => {
     const s = richGame(3);
     expect(advance(loadGame(saveGame(s)), 1e9)).toEqual(advance(s, 1e9));
   });
-  it('stores the schema version and no raw bigints', () => {
+  it('stores the schema version and no raw bigints', async () => {
     const json = saveGame(richGame());
     expect(JSON.parse(json).schemaVersion).toBe(SCHEMA_VERSION);
     expect(json).toContain('"cash":{"$bigint":"1000000000000000"}');
   });
-  it('rejects invalid JSON, non-objects and corrupt saves', () => {
+  it('rejects invalid JSON, non-objects and corrupt saves', async () => {
     expect(() => loadGame('{nope')).toThrow(/not valid JSON/);
     expect(() => loadGame('[1]')).toThrow(/not a JSON object/);
     expect(() => loadGame('null')).toThrow(/not a JSON object/);
@@ -59,19 +61,47 @@ describe('saveGame / loadGame', () => {
     expect(() => loadGame(JSON.stringify({ ...raw, cash: 5 }))).toThrow(/cash/);
     expect(() => loadGame(JSON.stringify({ ...raw, inbox: {} }))).toThrow(/inbox/);
   });
-  it('assertStateShape accepts a real state', () => {
+  it('assertStateShape accepts a real state', async () => {
     expect(() => assertStateShape(richGame() as unknown as Record<string, unknown>)).not.toThrow();
   });
 });
 
 describe('migration hook', () => {
-  it('has no migrations at schema version 1', () => {
-    expect(SCHEMA_VERSION).toBe(1);
-    expect(MIGRATIONS).toEqual({});
-    const raw = { schemaVersion: 1, a: 1 };
+  it('is at schema version 2 and returns a current save unchanged', async () => {
+    expect(SCHEMA_VERSION).toBe(2);
+    expect(Object.keys(MIGRATIONS)).toEqual(['1']);
+    const raw = { schemaVersion: 2, a: 1 };
     expect(migrate(raw)).toBe(raw);
   });
-  it('runs registered migrations in order up to the target version', () => {
+  it('migrates a version 1 save: clean titles, no land share, deterministic sellers', async () => {
+    const current = JSON.parse(saveGame(buyPlot(richGame(), plotIn(richGame(), 'kadikoy').id)));
+    const v1Plots: Record<string, Record<string, unknown>> = {};
+    for (const [id, plot] of Object.entries(current.plots as Record<string, object>)) {
+      const rest: Record<string, unknown> = { ...plot };
+      delete rest['seller'];
+      delete rest['titleStatus'];
+      delete rest['landShareBp'];
+      v1Plots[id] = rest;
+    }
+    const v1 = JSON.stringify({ ...current, schemaVersion: 1, plots: v1Plots });
+    const a = loadGame(v1);
+    const b = loadGame(v1);
+    expect(a.schemaVersion).toBe(2);
+    expect(saveGame(a)).toBe(saveGame(b));
+    for (const plot of Object.values(a.plots)) {
+      expect(plot.titleStatus).toBe('clean');
+      expect(plot.landShareBp).toBe(0);
+      if (plot.owner === 'market') {
+        expect(plot.seller!.negotiator.currentAsk).toBe(plot.askingPrice);
+      } else {
+        expect(plot.seller).toBeNull();
+      }
+    }
+    // The migrated game is playable: negotiation works on migrated sellers.
+    const market = Object.values(a.plots).find((p) => p.owner === 'market')!;
+    expect(makeOffer(a, market.id, market.askingPrice).plots[market.id]!.owner).toBe('player');
+  });
+  it('runs registered migrations in order up to the target version', async () => {
     const calls: number[] = [];
     const migrations: Record<number, Migration> = {
       1: (r) => (calls.push(1), { ...r, renamed: r['old'] }),
@@ -85,17 +115,22 @@ describe('migration hook', () => {
     });
     expect(calls).toEqual([1, 2]);
   });
-  it('loadGame applies the injected migrations', () => {
+  it('loadGame applies the injected migrations', async () => {
     const current = JSON.parse(saveGame(richGame()));
-    const v0Like = { ...current, schemaVersion: 1 };
-    const migrations: Record<number, Migration> = {};
-    expect(loadGame(JSON.stringify(v0Like), migrations).cash).toBe(10n ** 15n);
+    const v1Like = { ...current, schemaVersion: 1 };
+    const migrations: Record<number, Migration> = { 1: (r) => ({ ...r, injected: true }) };
+    const loaded = loadGame(JSON.stringify(v1Like), migrations) as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(loaded['injected']).toBe(true);
+    expect(loaded['cash']).toBe(10n ** 15n);
   });
-  it('rejects missing, invalid, newer and unmigratable versions', () => {
+  it('rejects missing, invalid, newer and unmigratable versions', async () => {
     expect(() => migrate({})).toThrow(GameError);
     expect(() => migrate({ schemaVersion: 0 })).toThrow(/schemaVersion/);
     expect(() => migrate({ schemaVersion: 1.5 })).toThrow(/schemaVersion/);
-    expect(() => migrate({ schemaVersion: 2 })).toThrow(/newer/);
+    expect(() => migrate({ schemaVersion: 3 })).toThrow(/newer/);
     expect(() => migrate({ schemaVersion: 1 }, {}, 2)).toThrow(
       /No migration from schema version 1/,
     );

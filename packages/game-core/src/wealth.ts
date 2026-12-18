@@ -1,5 +1,5 @@
 /** Net worth and the rich list. */
-import { REFERENCE_USD_TRY_KURUS, kurusToUsdCents } from '@tycoon/economy';
+import { BP_ONE, REFERENCE_USD_TRY_KURUS, kurusToUsdCents } from '@tycoon/economy';
 import { RICH_LIST_NPCS } from './game.config';
 import { unitValue } from './market';
 import { receivables } from './selectors';
@@ -31,7 +31,8 @@ export function netWorth(state: GameState): NetWorth {
     const completed =
       plot.projectId !== null && state.projects[plot.projectId]?.status === 'completed';
     if (plot.owner === 'player' && !completed) {
-      land += plot.askingPrice;
+      // Under a floor-for-land deal only the company's share of the land is its own.
+      land += (plot.askingPrice * BigInt(BP_ONE - plot.landShareBp)) / BigInt(BP_ONE);
     }
   }
   for (const project of Object.values(state.projects)) {

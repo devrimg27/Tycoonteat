@@ -6,7 +6,8 @@ import {
   UNIT_TYPES,
   applyBp,
   createRng,
-  plotPrice,
+  TITLE_STATUSES,
+  plotAskingPrice,
   randomInt,
   rollBp,
   SOIL_TYPES,
@@ -21,13 +22,15 @@ import {
   START_CASH,
   START_REPUTATION_BP,
   STARTER_PLOTS,
+  TITLE_STATUS_WEIGHTS,
   UNIT_TYPE_PRICE_FACTOR_BP,
   type DistrictSeed,
 } from './game.config';
 import { GameError } from './errors';
+import { createSeller } from './sellers';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export interface NewGameOptions {
   seed: number;
@@ -82,11 +85,16 @@ export function generatePlot(rng: Rng, seed: DistrictSeed, id: string): Plot {
     isCorner: rollBp(rng, seed.cornerChanceBp),
   };
   const trueSoil: SoilType = pickWeighted(rng, seed.soilWeights, SOIL_TYPES);
+  const titleStatus = pickWeighted(rng, TITLE_STATUS_WEIGHTS, TITLE_STATUSES);
+  const askingPrice = plotAskingPrice(spec, seed.landBasePricePerM2, titleStatus);
   return {
     id,
     districtId: seed.id,
     spec,
-    askingPrice: plotPrice(spec, seed.landBasePricePerM2),
+    titleStatus,
+    askingPrice,
+    seller: createSeller(rng, askingPrice),
+    landShareBp: 0,
     trueSoil,
     owner: 'market',
     purchasedAtMs: null,

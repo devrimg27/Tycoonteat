@@ -24,6 +24,7 @@ import {
   surveyCost,
   surveyDurationDays,
   timeToSellDays,
+  landownerUnits,
   titleDeedFee,
   unitNetM2,
   vatFromGross,
@@ -35,11 +36,14 @@ import { daysToMs, daysUntil } from './clock';
 import { GameError, mustFind } from './errors';
 import { allocateId } from './ids';
 import { unitValue, unitsOnSale } from './market';
+import { currentSeller, isRefusing } from './sellers';
 import type {
   GameState,
   InboxMessage,
   Payment,
+  Plot,
   Project,
+  Seller,
   SubcontractorTier,
   Unit,
   UnitMix,
@@ -52,26 +56,59 @@ function spend(state: GameState, amount: bigint, what: string): GameState {
   return { ...state, cash: state.cash - amount };
 }
 
-/** Buys a market plot at its asking price plus the buyer's title deed fee. */
-export function buyPlot(state: GameState, plotId: string): GameState {
+/** Market plot with its seller as seen now (refusal window applied); throws unless for sale. */
+export function marketPlot(state: GameState, plotId: string): { plot: Plot; seller: Seller } {
   const plot = mustFind(state.plots, plotId, 'Plot');
-  if (plot.owner !== 'market') {
+  if (plot.owner !== 'market' || plot.seller === null) {
     throw new GameError('NOT_FOR_SALE', `Plot ${plotId} is not for sale`);
   }
-  const total = plot.askingPrice + titleDeedFee(plot.askingPrice).buyer;
+  return { plot, seller: currentSeller(plot.seller, state.nowMs) };
+}
+
+/** Transfers a market plot to the player for `price` plus the buyer's title deed fee. */
+export function transferPlot(
+  state: GameState,
+  plotId: string,
+  price: bigint,
+  landShareBp: number,
+): GameState {
+  const plot = mustFind(state.plots, plotId, 'Plot');
+  const fee = landShareBp > 0 ? 0n : titleDeedFee(price).buyer;
+  const total = price + fee;
   const paid = spend(state, total, 'plot');
+  const alloc = allocateId(paid, 'm');
+  const message: InboxMessage = {
+    id: alloc.id,
+    atMs: state.nowMs,
+    kind: 'plot_bought',
+    refId: plotId,
+    amount: total,
+    read: false,
+  };
   return {
-    ...paid,
+    ...alloc.state,
+    inbox: [...paid.inbox, message],
     plots: {
       ...paid.plots,
       [plotId]: {
         ...plot,
         owner: 'player',
+        seller: null,
+        landShareBp,
         purchasedAtMs: state.nowMs,
         purchasePrice: total,
       },
     },
   };
+}
+
+/** Buys a market plot at the owner's current ask plus the buyer's title deed fee. */
+export function buyPlot(state: GameState, plotId: string): GameState {
+  const { seller } = marketPlot(state, plotId);
+  if (isRefusing(seller, state.nowMs)) {
+    throw new GameError('OWNER_REFUSES', `The owner of ${plotId} refuses to talk`);
+  }
+  return transferPlot(state, plotId, seller.negotiator.currentAsk, 0);
 }
 
 /**
@@ -169,6 +206,7 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
   const units: Record<string, Unit> = { ...next.units };
   const unitIds: string[] = [];
   for (const type of UNIT_TYPES) {
+    const toLandowner = landownerUnits(input.mix[type], plot.landShareBp);
     for (let i = 0; i < input.mix[type]; i++) {
       const alloc = allocateId(next, 'u');
       next = alloc.state;
@@ -181,7 +219,8 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
         netM2: unitNetM2(type),
         quality: input.quality,
         built: false,
-        status: 'unsold',
+        // The first units of each type go to the former land owner under a floor-for-land deal.
+        status: i < toLandowner ? 'landowner' : 'unsold',
         sale: null,
         lease: null,
       };

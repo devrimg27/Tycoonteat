@@ -5,6 +5,9 @@
 import type {
   Amenity,
   DistrictDemand,
+  Negotiator,
+  OfferOutcome,
+  TitleStatus,
   PlotSpec,
   Quality,
   SoilType,
@@ -38,11 +41,33 @@ export interface Survey {
   reported: SoilType | null;
 }
 
+/** The NPC who owns a market plot and negotiates its sale. */
+export interface Seller {
+  /** Display name (fictional). */
+  name: string;
+  /** Hidden reserve, current ask, patience and trait. */
+  negotiator: Negotiator;
+  /** While set and in the future, the owner refuses to talk. */
+  refusesUntilMs: number | null;
+  /** The player's last offer in the current conversation. */
+  lastOffer: bigint | null;
+  /** The owner's last answer in the current conversation. */
+  lastOutcome: OfferOutcome | null;
+  /** Share of units (bp) asked for a floor-for-land deal, once the player asked for one. */
+  floorForLandShareBp: number | null;
+}
+
 export interface Plot {
   id: Id;
   districtId: Id;
   spec: PlotSpec;
+  titleStatus: TitleStatus;
+  /** Opening asking price (the seller's current ask lives in seller.negotiator). */
   askingPrice: bigint;
+  /** NPC owner while the plot is on the market; null once the player owns it. */
+  seller: Seller | null;
+  /** Share of the units (bp) promised to the former owner in a floor-for-land deal; 0 if bought. */
+  landShareBp: number;
   /** Actual soil type; never shown to the player directly. */
   trueSoil: SoilType;
   owner: 'market' | 'player';
@@ -116,13 +141,14 @@ export interface Unit {
   netM2: number;
   quality: Quality;
   built: boolean;
-  status: 'unsold' | 'listed' | 'sold' | 'rented';
+  /** 'landowner': handed to the former land owner under a floor-for-land deal. */
+  status: 'unsold' | 'listed' | 'sold' | 'rented' | 'landowner';
   sale: Sale | null;
   lease: Lease | null;
 }
 
 export type InboxKind =
-  'welcome' | 'survey_done' | 'construction_done' | 'unit_sold' | 'rent_collected';
+  'welcome' | 'plot_bought' | 'survey_done' | 'construction_done' | 'unit_sold' | 'rent_collected';
 
 export interface InboxMessage {
   id: Id;

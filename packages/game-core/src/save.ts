@@ -2,18 +2,38 @@
  * Save/load as JSON with a schema version and a migration hook. Bigints are encoded as
  * {"$bigint": "<digits>"} so no money ever passes through a float.
  */
+import { createRng } from '@tycoon/economy';
 import { GameError } from './errors';
+import { idNumber } from './ids';
 import { SCHEMA_VERSION } from './newGame';
+import { createSeller } from './sellers';
 import type { GameState } from './types';
 
 /** A migration upgrades a raw save of version N to version N + 1. */
 export type Migration = (raw: Record<string, unknown>) => Record<string, unknown>;
 
 /**
- * Registered migrations keyed by the version they upgrade from. Version 1 is the first schema,
- * so there is nothing to migrate yet; future schema changes add an entry here.
+ * Version 1 → 2 (Part 4): plots gain a title status, a landowner share and an NPC seller.
+ * Version 1 asking prices were computed for a clean title, so plots migrate as clean. Each market
+ * plot's seller is rolled from a generator seeded by the game seed and the plot's id number, so the
+ * same save always migrates to the same sellers.
  */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = {};
+export function migrateV1ToV2(raw: Record<string, unknown>): Record<string, unknown> {
+  const seed = raw['seed'] as number;
+  const plots = raw['plots'] as Record<string, Record<string, unknown>>;
+  const upgraded: Record<string, Record<string, unknown>> = {};
+  for (const [id, plot] of Object.entries(plots)) {
+    const seller =
+      plot['owner'] === 'market'
+        ? createSeller(createRng((seed ^ idNumber(id)) | 0), plot['askingPrice'] as bigint)
+        : null;
+    upgraded[id] = { ...plot, titleStatus: 'clean', landShareBp: 0, seller };
+  }
+  return { ...raw, plots: upgraded };
+}
+
+/** Registered migrations keyed by the version they upgrade from. */
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1ToV2 };
 
 const BIGINT_TAG = '$bigint';
 

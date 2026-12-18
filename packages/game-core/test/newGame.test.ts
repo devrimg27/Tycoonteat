@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SOIL_TYPES, createRng, plotPrice } from '@tycoon/economy';
+import { SOIL_TYPES, TITLE_STATUSES, createRng, plotAskingPrice } from '@tycoon/economy';
 import {
   DISTRICTS,
   PLOTS_PER_DISTRICT,
@@ -48,8 +48,14 @@ describe('newGame', () => {
       const d = DISTRICTS.find((x) => x.id === plot.districtId)!;
       expect(plot.spec.floorLimit).toBeGreaterThanOrEqual(d.floorLimit[0]);
       expect(plot.spec.floorLimit).toBeLessThanOrEqual(d.floorLimit[1]);
-      expect(plot.askingPrice).toBe(plotPrice(plot.spec, d.landBasePricePerM2));
+      expect(plot.askingPrice).toBe(
+        plotAskingPrice(plot.spec, d.landBasePricePerM2, plot.titleStatus),
+      );
+      expect(TITLE_STATUSES).toContain(plot.titleStatus);
       expect(plot.owner).toBe('market');
+      expect(plot.landShareBp).toBe(0);
+      expect(plot.seller!.negotiator.currentAsk).toBe(plot.askingPrice);
+      expect(plot.seller!.negotiator.reservePrice).toBeLessThan(plot.askingPrice);
     }
   });
   it('adds affordable starter plots', () => {

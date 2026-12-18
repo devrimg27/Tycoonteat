@@ -40,15 +40,15 @@ const costInputArb = fc.record({
 });
 
 describe('property: costs are never negative', () => {
-  it('construction, building and amenity costs', () => {
-    fc.assert(
+  it('construction, building and amenity costs', async () => {
+    await fc.assert(
       fc.property(costInputArb, (input) => {
         const total = constructionCost(input);
         const building = buildingCost(input);
         return total >= 0n && building >= 0n && total >= building;
       }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom(...AMENITIES),
         fc.integer({ min: 0, max: 1_000_000 }),
@@ -56,8 +56,8 @@ describe('property: costs are never negative', () => {
       ),
     );
   });
-  it('plot price, survey cost and foundation adjustment on non-firm soils', () => {
-    fc.assert(
+  it('plot price, survey cost and foundation adjustment on non-firm soils', async () => {
+    await fc.assert(
       fc.property(
         fc.record({
           areaM2: fc.integer({ min: 0, max: 1_000_000 }),
@@ -70,14 +70,14 @@ describe('property: costs are never negative', () => {
         (plot, base) => plotPrice(plot, base) >= 0n,
       ),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom('cheap' as const, 'detailed' as const),
         fc.integer({ min: 0, max: 10_000_000 }),
         (k, a) => surveyCost(k, a) >= 0n,
       ),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         money,
         fc.constantFrom(...SOIL_TYPES),
@@ -85,8 +85,8 @@ describe('property: costs are never negative', () => {
       ),
     );
   });
-  it('taxes, commissions and rents', () => {
-    fc.assert(
+  it('taxes, commissions and rents', async () => {
+    await fc.assert(
       fc.property(
         money,
         fc.integer({ min: 0, max: 10_000 }),
@@ -113,8 +113,8 @@ describe('property: costs are never negative', () => {
 });
 
 describe('property: more saturation never raises price', () => {
-  it('holds for any demand, size, quality and supply', () => {
-    fc.assert(
+  it('holds for any demand, size, quality and supply', async () => {
+    await fc.assert(
       fc.property(
         money,
         fc.integer({ min: 0, max: 10_000 }),
@@ -139,8 +139,8 @@ describe('property: more saturation never raises price', () => {
 });
 
 describe('property: presale never pays more than a completion sale', () => {
-  it('price, net proceeds and early cash all stay at or below the completion sale', () => {
-    fc.assert(
+  it('price, net proceeds and early cash all stay at or below the completion sale', async () => {
+    await fc.assert(
       fc.property(money, fc.integer({ min: 0, max: 3_650 }), (price, days) => {
         const pre = presale(price, days);
         const done = completionSale(price);

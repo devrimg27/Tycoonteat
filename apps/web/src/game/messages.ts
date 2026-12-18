@@ -35,5 +35,11 @@ export function messageText(state: GameState, message: InboxMessage): string {
     }
     case 'rent_collected':
       return tr.messages.rentCollected(formatTL(message.amount ?? 0n));
+    case 'plot_bought':
+      return tr.messages.plotBought(
+        tr.plots.number(idNumber(ref)),
+        districtName(state, state.plots[ref]?.districtId),
+        formatTL(message.amount ?? 0n),
+      );
   }
 }

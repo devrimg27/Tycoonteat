@@ -1,4 +1,5 @@
 import { SCREENS, SCREEN_META, type ScreenId } from '../screens/routes';
+import { Icon } from './Icon';
 
 export function NavBar({ current }: { current: ScreenId }) {
   return (
@@ -12,7 +13,7 @@ export function NavBar({ current }: { current: ScreenId }) {
             className={`nav-item${id === current ? ' active' : ''}`}
             aria-current={id === current ? 'page' : undefined}
           >
-            <img src={meta.icon} alt="" width={22} height={22} />
+            <Icon name={meta.icon} size={22} />
             <span>{meta.label}</span>
           </a>
         );

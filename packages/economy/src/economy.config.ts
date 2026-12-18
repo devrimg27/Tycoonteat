@@ -44,6 +44,80 @@ export const PLOT = {
   cornerBonusBp: 800,
 } as const;
 
+export const TITLE_STATUSES = ['clean', 'shared', 'mortgaged'] as const;
+
+/** Price factor by title deed status (tapu durumu). */
+export const TITLE_PRICE_FACTOR_BP = {
+  /** Clean, single-owner title (müstakil tapu). */
+  clean: 10_000,
+  /** Shared title (hisseli tapu): co-owners must all sign, so buyers pay less. */
+  shared: 8_800,
+  /** Mortgaged title (ipotekli): the mortgage must be cleared at transfer. */
+  mortgaged: 9_400,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Negotiation with NPC owners (negotiation.ts)
+// ---------------------------------------------------------------------------
+
+export const OWNER_TRAITS = ['stubborn', 'hasty', 'suspicious'] as const;
+
+/**
+ * Behaviour of each owner trait. Reserve and patience are rolled once per owner inside the ranges.
+ * - reserveBp: hidden lowest acceptable price as a share of the opening asking price.
+ * - patience: offers the owner tolerates before refusing to talk.
+ * - concessionBp: share of the gap between ask and offer the owner gives up on each counter.
+ * - closeEnoughBp: an offer at or above the reserve this close to the ask is accepted.
+ * - lowballMarginBp: an offer more than this far below the reserve is a lowball.
+ * - lowballExtraPatience: extra patience a lowball costs on top of the normal 1.
+ * - floorForLandShareBp: share of units the owner asks in a floor-for-land deal at 50% reputation.
+ */
+export const OWNER_TRAIT_PROFILES = {
+  /** Stubborn: high reserve, lots of patience, concedes slowly. */
+  stubborn: {
+    reserveBp: [9_000, 9_700],
+    patience: [5, 7],
+    concessionBp: 2_500,
+    closeEnoughBp: 150,
+    lowballMarginBp: 1_500,
+    lowballExtraPatience: 1,
+    floorForLandShareBp: 5_200,
+  },
+  /** Hasty: wants a quick deal, low reserve, little patience, concedes fast. */
+  hasty: {
+    reserveBp: [8_000, 8_800],
+    patience: [3, 4],
+    concessionBp: 5_500,
+    closeEnoughBp: 500,
+    lowballMarginBp: 1_500,
+    lowballExtraPatience: 1,
+    floorForLandShareBp: 4_200,
+  },
+  /** Suspicious: mid reserve, takes lowballs badly. */
+  suspicious: {
+    reserveBp: [8_500, 9_300],
+    patience: [4, 5],
+    concessionBp: 3_500,
+    closeEnoughBp: 250,
+    lowballMarginBp: 1_000,
+    lowballExtraPatience: 2,
+    floorForLandShareBp: 4_700,
+  },
+} as const;
+
+export const NEGOTIATION = {
+  /** Game days an owner refuses to talk after running out of patience. */
+  refusalDays: 3,
+  /** Floor-for-land share moves by this many bp per 1,000 bp of reputation away from 50%. */
+  floorForLandReputationStepBp: 150,
+  /** Lowest share of units any owner accepts in a floor-for-land deal. */
+  floorForLandMinShareBp: 3_500,
+  /** Highest share of units any owner asks in a floor-for-land deal. */
+  floorForLandMaxShareBp: 6_000,
+  /** Lowest offer the offer slider allows, as a share of the current ask. */
+  minOfferShareBp: 5_000,
+} as const;
+
 // ---------------------------------------------------------------------------
 // Unit types and demand (demand.ts)
 // ---------------------------------------------------------------------------

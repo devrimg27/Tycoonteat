@@ -1,7 +1,17 @@
-import { markRead, type GameState } from '@tycoon/game-core';
+import { markRead, type GameState, type InboxKind } from '@tycoon/game-core';
 import { useGame } from '../game/GameContext';
 import { messageText } from '../game/messages';
 import { tr } from '../i18n/tr';
+import { Icon, type IconName } from './Icon';
+
+export const KIND_ICON: Record<InboxKind, IconName> = {
+  welcome: 'city',
+  plot_bought: 'key',
+  survey_done: 'soil',
+  construction_done: 'floors',
+  unit_sold: 'cash',
+  rent_collected: 'cash',
+};
 
 function markAllRead(state: GameState): GameState {
   return { ...state, inbox: state.inbox.map((m) => (m.read ? m : { ...m, read: true })) };
@@ -29,10 +39,15 @@ export function InboxPanel({ onClose }: { onClose: () => void }) {
           {messages.map((m) => (
             <li key={m.id} className={m.read ? 'read' : 'unread'}>
               <button type="button" onClick={() => act((s) => markRead(s, m.id))}>
-                <span className="inbox-day">
-                  {tr.inbox.day(Math.floor(m.atMs / state.msPerGameDay) + 1)}
+                <span className="inbox-icon">
+                  <Icon name={KIND_ICON[m.kind]} size={15} />
                 </span>
-                <span className="inbox-text">{messageText(state, m)}</span>
+                <span className="inbox-body">
+                  <span className="inbox-day">
+                    {tr.inbox.day(Math.floor(m.atMs / state.msPerGameDay) + 1)}
+                  </span>
+                  <span className="inbox-text">{messageText(state, m)}</span>
+                </span>
               </button>
             </li>
           ))}

@@ -1,0 +1,64 @@
+/**
+ * Monochrome icon drawn from a placeholder SVG file as a CSS mask, so it takes the text colour of
+ * its parent. Real art replaces the files in assets/placeholder/icons without code changes.
+ */
+import area from '../assets/placeholder/icons/area.svg';
+import cash from '../assets/placeholder/icons/cash.svg';
+import city from '../assets/placeholder/icons/city.svg';
+import company from '../assets/placeholder/icons/company.svg';
+import corner from '../assets/placeholder/icons/corner.svg';
+import crane from '../assets/placeholder/icons/crane.svg';
+import day from '../assets/placeholder/icons/day.svg';
+import demand from '../assets/placeholder/icons/demand.svg';
+import emsal from '../assets/placeholder/icons/emsal.svg';
+import floors from '../assets/placeholder/icons/floors.svg';
+import handshake from '../assets/placeholder/icons/handshake.svg';
+import heart from '../assets/placeholder/icons/heart.svg';
+import inbox from '../assets/placeholder/icons/inbox.svg';
+import key from '../assets/placeholder/icons/key.svg';
+import market from '../assets/placeholder/icons/market.svg';
+import metro from '../assets/placeholder/icons/metro.svg';
+import plots from '../assets/placeholder/icons/plots.svg';
+import projects from '../assets/placeholder/icons/projects.svg';
+import rich from '../assets/placeholder/icons/rich.svg';
+import soil from '../assets/placeholder/icons/soil.svg';
+import title from '../assets/placeholder/icons/title.svg';
+import worth from '../assets/placeholder/icons/worth.svg';
+
+export const ICONS = {
+  area,
+  cash,
+  city,
+  company,
+  corner,
+  crane,
+  day,
+  demand,
+  emsal,
+  floors,
+  handshake,
+  heart,
+  inbox,
+  key,
+  market,
+  metro,
+  plots,
+  projects,
+  rich,
+  soil,
+  title,
+  worth,
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  const url = `url("${ICONS[name]}")`;
+  return (
+    <span
+      className="icon"
+      aria-hidden="true"
+      style={{ width: size, height: size, maskImage: url, WebkitMaskImage: url }}
+    />
+  );
+}
