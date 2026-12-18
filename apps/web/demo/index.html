@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Türkiye'nin En Zenginleri — önizleme</title>
+    <meta
+      name="claude:search"
+      content="Önizleme sürümü: İstanbul'da geçen bir inşaat ve emlak tycoon oyunu. Arsa alıp proje tasarlıyor, inşaat yapıp daire satıyor, yönetici tutuyor, borsa ve ihalelere giriyorsun. Konteyner ofisten başlayıp en zenginler listesine tırmanma oyunu."
+    />
+    <style>
+      #turn {
+        display: none;
+      }
+      @media (orientation: portrait) and (max-width: 700px) {
+        #turn {
+          position: fixed;
+          inset: 0;
+          z-index: 1000;
+          display: grid;
+          place-content: center;
+          gap: 12px;
+          padding: 24px;
+          background: #14213a;
+          color: #fff;
+          font:
+            500 18px/1.4 Rubik,
+            system-ui,
+            sans-serif;
+          text-align: center;
+        }
+        #turn svg {
+          margin: 0 auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="turn" role="alert">
+      <svg
+        width="72"
+        height="72"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#ffc727"
+        stroke-width="1.6"
+        aria-hidden="true"
+      >
+        <rect x="3" y="7" width="18" height="11" rx="2" />
+        <path d="M7 4h4M17 21h-4" />
+      </svg>
+      <div>Oyun yatay ekran için tasarlandı.<br />Telefonunu yan çevir.</div>
+    </div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>
