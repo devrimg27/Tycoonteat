@@ -3,6 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   use: { baseURL: 'http://localhost:4173', trace: 'off' },
+  // One worker: the render-time test measures real frames and must not share the CPU.
+  workers: 1,
   webServer: {
     command: 'pnpm build && pnpm preview',
     url: 'http://localhost:4173',

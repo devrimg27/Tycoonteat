@@ -15,6 +15,10 @@ describe('@tycoon/economy entry', () => {
       'runSurvey',
       'assertInt',
       'BP_ONE',
+      'targetBuyerFit',
+      'rollSiteEvents',
+      'rollDefect',
+      'projectPreview',
     ]) {
       expect(entry).toHaveProperty(name);
     }

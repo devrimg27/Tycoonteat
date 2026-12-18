@@ -38,6 +38,8 @@ describe('plots view helpers', () => {
       quality: 'standard',
       subcontractor: 'standard',
       amenities: [],
+      targetBuyer: 'family',
+      saleMode: 'hold',
     });
     const kadikoy = mapDistricts(s).find((d) => d.id === 'kadikoy')!;
     expect(kadikoy).toMatchObject({ ownedPlots: 1, marketPlots: 5, activeSites: 1 });

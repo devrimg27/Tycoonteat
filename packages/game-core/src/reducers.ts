@@ -5,47 +5,55 @@
 import {
   BP_ONE,
   BASE_CONSTRUCTION_COST_PER_M2,
-  GROSS_TO_NET_BP,
+  SALE_MODES,
   SUBCONTRACTOR_PROFILES,
+  TARGET_BUYERS,
   UNIT_TYPES,
-  applyBp,
   buildableAreaM2,
-  completionSale,
-  constructionCost,
   constructionDurationDays,
   createRng,
+  defectChanceBp,
+  defectRepairCost,
+  landownerUnits,
   monthlyRent,
-  presale,
+  projectCost as economyProjectCost,
+  projectGrossM2,
+  projectPreview,
   rentForDays,
   rentYieldBp,
-  residentialVatRateBp,
+  rollDefect,
+  rollSiteEvents,
   runSurvey,
-  soilFoundationAdjustment,
   surveyCost,
   surveyDurationDays,
-  timeToSellDays,
-  landownerUnits,
+  targetBuyerFit,
   titleDeedFee,
+  totalDelayDays,
   unitNetM2,
-  vatFromGross,
   type Amenity,
+  type ProjectPreview,
   type Quality,
+  type SaleMode,
+  type SoilType,
   type SurveyKind,
+  type TargetBuyer,
+  type UnitType,
 } from '@tycoon/economy';
-import { daysToMs, daysUntil } from './clock';
+import { daysToMs } from './clock';
 import { GameError, mustFind } from './errors';
 import { allocateId } from './ids';
-import { unitValue, unitsOnSale } from './market';
+import { listingSale, unitValue, unitsOnSale } from './market';
 import { currentSeller, isRefusing } from './sellers';
 import type {
   GameState,
   InboxMessage,
-  Payment,
   Plot,
   Project,
+  ProjectSiteEvent,
   Seller,
   SubcontractorTier,
   Unit,
+  UnitDefect,
   UnitMix,
 } from './types';
 
@@ -149,32 +157,68 @@ export interface StartProjectInput {
   quality: Quality;
   subcontractor: SubcontractorTier;
   amenities: Amenity[];
+  targetBuyer: TargetBuyer;
+  saleMode: SaleMode;
 }
 
 /** Gross m² a unit mix needs (net area × gross-to-net ratio, rounded up). */
 export function mixGrossM2(mix: UnitMix): number {
-  const net = UNIT_TYPES.reduce((sum, type) => sum + mix[type] * unitNetM2(type), 0);
-  return Math.ceil((net * GROSS_TO_NET_BP) / BP_ONE);
+  return projectGrossM2(mix);
+}
+
+/** Soil the company plans for on a plot: the survey result, or firm soil without one. */
+export function plannedSoil(plot: Plot): SoilType {
+  return plot.survey?.reported ?? 'firm';
+}
+
+function costInput(plot: Plot, input: StartProjectInput) {
+  return {
+    mix: input.mix,
+    baseCostPerM2: BASE_CONSTRUCTION_COST_PER_M2,
+    quality: input.quality,
+    subcontractor: SUBCONTRACTOR_PROFILES[input.subcontractor],
+    amenities: input.amenities,
+    plannedSoil: plannedSoil(plot),
+  };
 }
 
 /** Cost of a project: construction cost plus the foundation adjustment for the known soil. */
 export function projectCost(state: GameState, input: StartProjectInput): bigint {
   const plot = mustFind(state.plots, input.plotId, 'Plot');
-  const costInput = {
-    grossM2: mixGrossM2(input.mix),
-    baseCostPerM2: BASE_CONSTRUCTION_COST_PER_M2,
-    quality: input.quality,
-    subcontractor: SUBCONTRACTOR_PROFILES[input.subcontractor],
-    amenities: input.amenities,
-  };
-  // Until a survey is done the company plans for firm soil.
-  const knownSoil = plot.survey?.reported ?? 'firm';
-  const building = constructionCost({ ...costInput, amenities: [] });
-  return constructionCost(costInput) + soilFoundationAdjustment(building, knownSoil);
+  return economyProjectCost(costInput(plot, input)).total;
 }
 
-/** Starts construction on an owned plot. The full cost is paid up front. */
-export function startProject(state: GameState, input: StartProjectInput): GameState {
+/** Units of each type listed for sale in a district. */
+export function listedByType(state: GameState, districtId: string): Record<UnitType, number> {
+  const counts: Record<UnitType, number> = { '1+1': 0, '2+1': 0, '3+1': 0, luxury: 0 };
+  for (const unit of Object.values(state.units)) {
+    if (unit.status === 'listed' && unit.districtId === districtId) {
+      counts[unit.type] += 1;
+    }
+  }
+  return counts;
+}
+
+/**
+ * Live preview of a project on a plot, from packages/economy with the plot's district demand,
+ * the current listings, the land cost and any floor-for-land share.
+ */
+export function previewProject(state: GameState, input: StartProjectInput): ProjectPreview {
+  const plot = mustFind(state.plots, input.plotId, 'Plot');
+  const district = mustFind(state.districts, plot.districtId, 'District');
+  return projectPreview({
+    ...costInput(plot, input),
+    landownerShareBp: plot.landShareBp,
+    demand: district.demand,
+    unitsOnSale: listedByType(state, plot.districtId),
+    targetBuyer: input.targetBuyer,
+    saleMode: input.saleMode,
+    // A plot still on the market is previewed at its opening asking price.
+    landCost: plot.purchasePrice ?? plot.askingPrice,
+  });
+}
+
+function validateProject(state: GameState, input: StartProjectInput): Plot {
   const plot = mustFind(state.plots, input.plotId, 'Plot');
   if (plot.owner !== 'player') {
     throw new GameError('NOT_OWNED', `Plot ${input.plotId} is not owned`);
@@ -189,17 +233,50 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
       'Unit mix needs non-negative integer counts and at least one unit',
     );
   }
-  const grossM2 = mixGrossM2(input.mix);
-  if (grossM2 > buildableAreaM2(plot.spec)) {
+  if (mixGrossM2(input.mix) > buildableAreaM2(plot.spec)) {
     throw new GameError('MIX_TOO_LARGE', 'Unit mix exceeds the buildable area of the plot');
   }
-  const cost = projectCost(state, input);
-  let next = spend(state, cost, 'construction');
+  if (!TARGET_BUYERS.includes(input.targetBuyer) || !SALE_MODES.includes(input.saleMode)) {
+    throw new GameError('INVALID_INPUT', 'Unknown target buyer or sale mode');
+  }
+  return plot;
+}
+
+/**
+ * Starts construction on an owned plot. The full planned cost is paid up front. Site events and
+ * hidden defects are rolled now with the seeded RNG; they stay hidden until they happen. In
+ * presale mode every unit the company owns is listed at once.
+ */
+export function startProject(state: GameState, input: StartProjectInput): GameState {
+  const plot = validateProject(state, input);
+  const district = mustFind(state.districts, plot.districtId, 'District');
+  const subcontractor = SUBCONTRACTOR_PROFILES[input.subcontractor];
+  const cost = economyProjectCost(costInput(plot, input));
+  let next = spend(state, cost.total, 'construction');
+  const grossM2 = mixGrossM2(input.mix);
   const durationDays = constructionDurationDays({
     grossM2,
     quality: input.quality,
-    subcontractor: SUBCONTRACTOR_PROFILES[input.subcontractor],
+    subcontractor,
   });
+  const rng = createRng(state.rngState);
+  const rolled = rollSiteEvents(rng, {
+    plannedDays: durationDays,
+    buildingCost: cost.building,
+    totalCost: cost.total,
+    plannedSoil: plannedSoil(plot),
+    trueSoil: plot.trueSoil,
+    survey: plot.survey?.status === 'done' ? plot.survey.kind : null,
+    subcontractor,
+  });
+  const siteEvents: ProjectSiteEvent[] = rolled.map((event) => ({
+    kind: event.kind,
+    atMs: state.nowMs + daysToMs(state, event.wallDay),
+    extraCost: event.extraCost,
+    delayDays: event.delayDays,
+    revealed: false,
+  }));
+  const defectChance = defectChanceBp(subcontractor, input.quality);
   const projectAlloc = allocateId(next, 'pr');
   next = projectAlloc.state;
   const projectId = projectAlloc.id;
@@ -207,10 +284,14 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
   const unitIds: string[] = [];
   for (const type of UNIT_TYPES) {
     const toLandowner = landownerUnits(input.mix[type], plot.landShareBp);
+    const fit = targetBuyerFit(input.targetBuyer, type, input.quality, input.amenities);
     for (let i = 0; i < input.mix[type]; i++) {
       const alloc = allocateId(next, 'u');
       next = alloc.state;
       unitIds.push(alloc.id);
+      // The first units of each type go to the former land owner under a floor-for-land deal.
+      const landowner = i < toLandowner;
+      const defect = landowner ? null : rollDefect(rng, defectChance);
       units[alloc.id] = {
         id: alloc.id,
         projectId,
@@ -218,9 +299,11 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
         type,
         netM2: unitNetM2(type),
         quality: input.quality,
+        fitPriceBp: fit.priceBp,
+        fitDemandBp: fit.demandBp,
         built: false,
-        // The first units of each type go to the former land owner under a floor-for-land deal.
-        status: i < toLandowner ? 'landowner' : 'unsold',
+        defect: defect === null ? null : { ...defect, found: false, resolution: 'none' },
+        status: landowner ? 'landowner' : 'unsold',
         sale: null,
         lease: null,
       };
@@ -234,78 +317,127 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
     quality: input.quality,
     subcontractor: input.subcontractor,
     amenities: [...new Set(input.amenities)],
+    targetBuyer: input.targetBuyer,
+    saleMode: input.saleMode,
     grossM2,
-    cost,
+    cost: cost.total,
     durationDays,
     startedAtMs: state.nowMs,
-    finishAtMs: state.nowMs + daysToMs(state, durationDays),
+    plannedFinishAtMs: state.nowMs + daysToMs(state, durationDays),
+    finishAtMs: state.nowMs + daysToMs(state, durationDays + totalDelayDays(rolled)),
+    siteEvents,
     status: 'under_construction',
     unitIds,
     buildingId: null,
   };
+  if (input.saleMode === 'presale') {
+    const listed = listedByType(state, plot.districtId);
+    for (const unitId of unitIds) {
+      const unit = units[unitId] as Unit;
+      if (unit.status === 'unsold') {
+        const sale = listingSale({
+          nowMs: state.nowMs,
+          msPerGameDay: state.msPerGameDay,
+          district,
+          project,
+          unit,
+          listed: listed[unit.type],
+          askingPremiumBp: 0,
+          disclose: false,
+        });
+        listed[unit.type] += 1;
+        units[unitId] = { ...unit, status: 'listed', sale };
+      }
+    }
+  }
+  const messageAlloc = allocateId(next, 'm');
+  next = messageAlloc.state;
+  const message: InboxMessage = {
+    id: messageAlloc.id,
+    atMs: state.nowMs,
+    kind: 'construction_started',
+    refId: projectId,
+    amount: cost.total,
+    read: false,
+  };
   return {
     ...next,
+    rngState: rng.state(),
     units,
+    inbox: [...next.inbox, message],
     projects: { ...next.projects, [projectId]: project },
     plots: { ...next.plots, [plot.id]: { ...plot, projectId } },
   };
 }
 
+function availableUnit(state: GameState, unitId: string): Unit {
+  const unit = mustFind(state.units, unitId, 'Unit');
+  if (unit.status !== 'unsold') {
+    throw new GameError('UNIT_NOT_AVAILABLE', `Unit ${unitId} is not available`);
+  }
+  return unit;
+}
+
+/** True when the unit has a defect the inspection found and nobody has dealt with yet. */
+export function hasOpenDefect(unit: Unit): boolean {
+  return unit.defect !== null && unit.defect.found && unit.defect.resolution === 'none';
+}
+
 /**
  * Lists a unit for sale. A built unit is sold on completion terms (all cash at closing);
  * a unit under construction is presold (discount, down payment at closing, rest at delivery).
- * Price, taxes and the closing time are fixed now from packages/economy.
+ * Price, taxes and the closing time are fixed now from packages/economy. With `disclose`, a found
+ * defect is disclosed: the price drops and no complaint follows. Otherwise a hidden defect leads
+ * to a buyer complaint after handover.
  */
-export function sellUnit(state: GameState, unitId: string, askingPremiumBp = 0): GameState {
-  const unit = mustFind(state.units, unitId, 'Unit');
-  if (unit.status !== 'unsold') {
-    throw new GameError('UNIT_NOT_AVAILABLE', `Unit ${unitId} is not available for sale`);
-  }
+export function sellUnit(
+  state: GameState,
+  unitId: string,
+  askingPremiumBp = 0,
+  disclose = false,
+): GameState {
+  const unit = availableUnit(state, unitId);
   if (!Number.isSafeInteger(askingPremiumBp) || askingPremiumBp < -BP_ONE + 1) {
     throw new GameError('INVALID_INPUT', 'askingPremiumBp must be an integer above -10,000');
   }
-  const project = mustFind(state.projects, unit.projectId, 'Project');
-  const district = mustFind(state.districts, unit.districtId, 'District');
-  const askPrice = applyBp(unitValue(state, unit, true), BP_ONE + askingPremiumBp);
-  const terms = unit.built
-    ? completionSale(askPrice)
-    : presale(askPrice, daysUntil(state, project.finishAtMs));
-  const vat = vatFromGross(terms.price, residentialVatRateBp(unit.netM2));
-  const deed = titleDeedFee(terms.price).seller;
-  const tts = timeToSellDays({
-    monthlyDemand: district.demand[unit.type].monthlyDemand,
-    unitsOnSale: unitsOnSale(state, unit),
-    askingPremiumBp,
-  });
-  const closesAtMs = state.nowMs + daysToMs(state, tts);
-  const payments: Payment[] = [
-    { atMs: closesAtMs, amount: terms.cashAtSigning - vat - deed - terms.commission, paid: false },
-  ];
-  if (terms.cashAtDelivery > 0n) {
-    payments.push({
-      atMs: Math.max(closesAtMs, project.finishAtMs),
-      amount: terms.cashAtDelivery,
-      paid: false,
-    });
+  if (disclose && !hasOpenDefect(unit)) {
+    throw new GameError('NO_DEFECT', `Unit ${unitId} has no known defect to disclose`);
   }
+  const sale = listingSale({
+    nowMs: state.nowMs,
+    msPerGameDay: state.msPerGameDay,
+    district: mustFind(state.districts, unit.districtId, 'District'),
+    project: mustFind(state.projects, unit.projectId, 'Project'),
+    unit,
+    listed: unitsOnSale(state, unit),
+    askingPremiumBp,
+    disclose,
+  });
+  const defect: UnitDefect | null =
+    disclose && unit.defect !== null ? { ...unit.defect, resolution: 'disclosed' } : unit.defect;
   return {
     ...state,
+    units: { ...state.units, [unitId]: { ...unit, status: 'listed', defect, sale } },
+  };
+}
+
+/** Cost of repairing a unit's found defect before it is sold. */
+export function repairCost(state: GameState, unit: Unit): bigint {
+  if (!hasOpenDefect(unit) || unit.defect === null) {
+    throw new GameError('NO_DEFECT', `Unit ${unit.id} has no known defect to repair`);
+  }
+  return defectRepairCost(unitValue(state, unit, false), unit.defect.compensationBp);
+}
+
+/** Repairs a found defect on an unsold unit; no complaint can follow afterwards. */
+export function repairDefect(state: GameState, unitId: string): GameState {
+  const unit = availableUnit(state, unitId);
+  const paid = spend(state, repairCost(state, unit), 'repair');
+  return {
+    ...paid,
     units: {
-      ...state.units,
-      [unitId]: {
-        ...unit,
-        status: 'listed',
-        sale: {
-          kind: unit.built ? 'completion' : 'presale',
-          listedAtMs: state.nowMs,
-          closesAtMs,
-          price: terms.price,
-          vat,
-          titleDeedFee: deed,
-          commission: terms.commission,
-          payments,
-        },
-      },
+      ...paid.units,
+      [unitId]: { ...unit, defect: { ...(unit.defect as UnitDefect), resolution: 'repaired' } },
     },
   };
 }

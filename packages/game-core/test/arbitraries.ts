@@ -1,7 +1,9 @@
 import * as fc from 'fast-check';
 import {
   QUALITY_LEVELS,
+  SALE_MODES,
   SUBCONTRACTOR_TIERS,
+  TARGET_BUYERS,
   UNIT_TYPES,
   buildableAreaM2,
   unitNetM2,
@@ -14,6 +16,7 @@ import {
   commissionSurvey,
   newGame,
   rentUnit,
+  repairDefect,
   sellUnit,
   startProject,
   type GameState,
@@ -22,8 +25,18 @@ import {
 type Action =
   | { t: 'buy'; i: number }
   | { t: 'survey'; i: number; detailed: boolean }
-  | { t: 'start'; i: number; type: number; fill: number; q: number; s: number }
-  | { t: 'sell'; i: number; n: number; premium: number }
+  | {
+      t: 'start';
+      i: number;
+      type: number;
+      fill: number;
+      q: number;
+      s: number;
+      buyer: number;
+      mode: number;
+    }
+  | { t: 'sell'; i: number; n: number; premium: number; disclose: boolean }
+  | { t: 'repair'; i: number; n: number }
   | { t: 'rent'; i: number; n: number }
   | { t: 'collect' }
   | { t: 'wait'; days: number; extraMs: number };
@@ -38,12 +51,20 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
     fill: fc.integer({ min: 1, max: 30 }),
     q: fc.nat(3),
     s: fc.nat(2),
+    buyer: fc.nat(3),
+    mode: fc.nat(2),
   }),
   fc.record({
     t: fc.constant('sell' as const),
     i: fc.nat(400),
     n: fc.integer({ min: 1, max: 8 }),
     premium: fc.integer({ min: -2_000, max: 2_000 }),
+    disclose: fc.boolean(),
+  }),
+  fc.record({
+    t: fc.constant('repair' as const),
+    i: fc.nat(400),
+    n: fc.integer({ min: 1, max: 8 }),
   }),
   fc.record({ t: fc.constant('rent' as const), i: fc.nat(400), n: fc.integer({ min: 1, max: 8 }) }),
   fc.record({ t: fc.constant('collect' as const) }),
@@ -101,12 +122,16 @@ function apply(state: GameState, action: Action): GameState {
         quality: QUALITY_LEVELS[action.q]!,
         subcontractor: SUBCONTRACTOR_TIERS[action.s]!,
         amenities: [],
+        targetBuyer: TARGET_BUYERS[action.buyer]!,
+        saleMode: SALE_MODES[action.mode]!,
       });
     }
     case 'sell':
       return eachUnit(state, units, action.i, action.n, (st, id) =>
-        sellUnit(st, id, action.premium),
+        sellUnit(st, id, action.premium, action.disclose),
       );
+    case 'repair':
+      return eachUnit(state, units, action.i, action.n, repairDefect);
     case 'rent':
       return eachUnit(state, units, action.i, action.n, rentUnit);
     case 'collect':

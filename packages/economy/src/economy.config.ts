@@ -314,3 +314,119 @@ export const SURVEY = {
   /** Game days a detailed survey takes. */
   detailedDays: 10,
 } as const;
+
+// ---------------------------------------------------------------------------
+// Target buyer (buyers.ts)
+// ---------------------------------------------------------------------------
+
+export const TARGET_BUYERS = ['first_home', 'family', 'investor', 'upscale'] as const;
+
+/** How a project's units are sold: off-plan, on completion, or held for a later decision. */
+export const SALE_MODES = ['presale', 'completion', 'hold'] as const;
+
+/**
+ * How well a project fits the buyer group it is marketed to.
+ * - typePriceBp / typeDemandBp: price and demand multiplier per unit type for this group.
+ * - qualityPriceBp: price multiplier per quality level for this group.
+ * - wantedAmenities: amenities this group pays extra for; each adds amenityBonusBp to the price.
+ */
+export const TARGET_BUYER_PROFILES = {
+  /** First-time buyers: small, affordable units; luxury and frills do not pay off. */
+  first_home: {
+    typePriceBp: { '1+1': 10_400, '2+1': 10_300, '3+1': 9_700, luxury: 8_800 },
+    typeDemandBp: { '1+1': 13_000, '2+1': 12_000, '3+1': 8_000, luxury: 4_000 },
+    qualityPriceBp: { economy: 10_400, standard: 10_000, premium: 9_600, luxury: 9_000 },
+    wantedAmenities: ['security'],
+    amenityBonusBp: 150,
+  },
+  /** Families: 2+1 and 3+1, security, parking and a garden. */
+  family: {
+    typePriceBp: { '1+1': 9_600, '2+1': 10_300, '3+1': 10_400, luxury: 9_800 },
+    typeDemandBp: { '1+1': 7_000, '2+1': 12_000, '3+1': 13_000, luxury: 7_000 },
+    qualityPriceBp: { economy: 9_700, standard: 10_000, premium: 10_100, luxury: 9_800 },
+    wantedAmenities: ['parking', 'security', 'landscaping'],
+    amenityBonusBp: 200,
+  },
+  /** Investors buying to rent out: small units sell fast; amenities hardly matter. */
+  investor: {
+    typePriceBp: { '1+1': 10_200, '2+1': 10_100, '3+1': 9_800, luxury: 9_500 },
+    typeDemandBp: { '1+1': 14_000, '2+1': 11_000, '3+1': 8_000, luxury: 6_000 },
+    qualityPriceBp: { economy: 10_100, standard: 10_000, premium: 9_900, luxury: 9_600 },
+    wantedAmenities: ['security'],
+    amenityBonusBp: 100,
+  },
+  /** High-income buyers: large units, high quality, every amenity. */
+  upscale: {
+    typePriceBp: { '1+1': 9_200, '2+1': 9_700, '3+1': 10_300, luxury: 10_600 },
+    typeDemandBp: { '1+1': 5_000, '2+1': 7_000, '3+1': 11_000, luxury: 14_000 },
+    qualityPriceBp: { economy: 8_800, standard: 9_600, premium: 10_400, luxury: 10_800 },
+    wantedAmenities: ['parking', 'security', 'gym', 'pool', 'landscaping'],
+    amenityBonusBp: 200,
+  },
+} as const;
+
+// ---------------------------------------------------------------------------
+// Construction phases and site events (site.ts)
+// ---------------------------------------------------------------------------
+
+export const PHASES = ['foundation', 'structure', 'finishing', 'landscaping'] as const;
+
+/** Share of the planned work time each phase takes, in order (sums to 10,000). */
+export const PHASE_SHARE_BP = {
+  foundation: 2_000,
+  structure: 4_000,
+  finishing: 3_000,
+  landscaping: 1_000,
+} as const;
+
+export const SITE_EVENTS = {
+  /** Probability that rebar prices jump while the structure is being built. */
+  rebarJumpChanceBp: 2_500,
+  /** Share of the building cost that is rebar. */
+  rebarShareOfCostBp: 1_200,
+  /** Rebar price jump range (bp of the rebar cost). */
+  rebarJumpBp: [1_500, 4_000],
+  /** Probability of a rain delay during foundation or structure work. */
+  rainChanceBp: 4_000,
+  /** Rain delay range in game days. */
+  rainDelayDays: [3, 10],
+  /** Chance of hitting rock when the true soil is rock but the plan assumed another soil. */
+  rockWhenUnplannedBp: 9_000,
+  /** Chance of hitting a large boulder on non-rock soil after no survey or a cheap one. */
+  boulderUnsurveyedBp: 500,
+  /** Chance of hitting a large boulder on non-rock soil after a detailed survey. */
+  boulderSurveyedBp: 100,
+  /** Extra cost of removing a single boulder, as a share of the foundation cost. */
+  boulderCostBp: 2_500,
+  /** Delay range in game days when rock or a boulder is hit. */
+  rockDelayDays: [5, 15],
+  /** Game days lost finding a new subcontractor after a walk-off. */
+  walkOffDelayDays: [15, 30],
+  /** Price premium of the replacement subcontractor on the remaining work. */
+  walkOffPremiumBp: 1_500,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Hidden defects and complaints (defects.ts)
+// ---------------------------------------------------------------------------
+
+/** Multiplier on the subcontractor's defect risk per quality level (cheap finishes fail more). */
+export const QUALITY_DEFECT_FACTOR_BP = {
+  economy: 16_000,
+  standard: 10_000,
+  premium: 6_000,
+  luxury: 4_000,
+} as const;
+
+export const DEFECTS = {
+  /** Compensation a buyer claims for a hidden defect, as a share of the unit price (range). */
+  compensationBp: [500, 1_500],
+  /** Repair cost before handover, as a share of the compensation it avoids. */
+  repairShareOfCompensationBp: 6_000,
+  /** Price discount when the defect is disclosed to the buyer. */
+  disclosureDiscountBp: 800,
+  /** Game days between handover and the buyer's complaint (range: 2 to 6 game weeks). */
+  complaintDelayDays: [14, 42],
+  /** Reputation lost per complaint. */
+  complaintReputationBp: 150,
+} as const;

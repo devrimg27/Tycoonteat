@@ -12,7 +12,8 @@ export type GameErrorCode =
   | 'UNIT_NOT_BUILT'
   | 'INVALID_INPUT'
   | 'OWNER_REFUSES'
-  | 'NO_FLOOR_FOR_LAND_OFFER';
+  | 'NO_FLOOR_FOR_LAND_OFFER'
+  | 'NO_DEFECT';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

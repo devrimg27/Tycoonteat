@@ -23,3 +23,20 @@ export function bigPlot(state: GameState): Plot {
 }
 
 export const DAY = 60_000;
+
+/**
+ * Removes the seeded site events and hidden defects of every project, so a test can check one
+ * mechanism (sales, payments, rent) in isolation. The finish moves back to the planned finish.
+ */
+export function calm(state: GameState): GameState {
+  const projects = Object.fromEntries(
+    Object.values(state.projects).map((p) => [
+      p.id,
+      { ...p, siteEvents: [], finishAtMs: p.plannedFinishAtMs },
+    ]),
+  );
+  const units = Object.fromEntries(
+    Object.values(state.units).map((u) => [u.id, { ...u, defect: null }]),
+  );
+  return { ...state, projects, units };
+}

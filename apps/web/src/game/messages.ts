@@ -1,5 +1,5 @@
 /** Turkish text of inbox messages, built from structured game-core messages. */
-import { formatTL } from '@tycoon/economy';
+import { formatTL, type SiteEventKind } from '@tycoon/economy';
 import { idNumber, type GameState, type InboxMessage } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
 
@@ -17,6 +17,39 @@ export function messageText(state: GameState, message: InboxMessage): string {
       const plot = state.plots[ref];
       const soil = plot?.survey?.reported;
       return tr.messages.surveyDone(tr.plots.number(idNumber(ref)), soil ? tr.soil[soil] : '');
+    }
+    case 'construction_started': {
+      const project = state.projects[ref];
+      return tr.messages.constructionStarted(
+        districtName(state, project?.districtId),
+        project?.unitIds.length ?? 0,
+        formatTL(message.amount ?? 0n),
+      );
+    }
+    case 'site_event': {
+      const project = state.projects[ref];
+      const kind = message.detail as SiteEventKind;
+      const event = project?.siteEvents.find((e) => e.atMs === message.atMs && e.kind === kind);
+      const cost = message.amount ?? 0n;
+      return tr.messages.siteEvent(
+        districtName(state, project?.districtId),
+        tr.siteEvents[kind],
+        cost > 0n ? formatTL(cost) : '',
+        event?.delayDays ?? 0,
+      );
+    }
+    case 'defects_found':
+      return tr.messages.defectsFound(
+        districtName(state, state.projects[ref]?.districtId),
+        Number(message.detail ?? 0),
+      );
+    case 'complaint': {
+      const unit = state.units[ref];
+      return tr.messages.complaint(
+        unit ? tr.unitType[unit.type] : '',
+        districtName(state, unit?.districtId),
+        formatTL(message.amount ?? 0n),
+      );
     }
     case 'construction_done': {
       const project = state.projects[ref];

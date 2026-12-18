@@ -15,7 +15,10 @@ import { richGame } from './helpers';
 
 const REAL_DAY_MS = 24 * 60 * 60 * 1_000;
 
-/** A company with 5,000 units: half rented, the rest listed or still under construction. */
+/**
+ * A company with 5,000 units: a quarter rented, the rest listed or still under construction, with
+ * seeded site events, hidden defects and one project that lists its units on completion.
+ */
 function largeCompany(): GameState {
   let s = richGame(42);
   const template = Object.values(s.plots)[0]!;
@@ -42,11 +45,16 @@ function largeCompany(): GameState {
       quality: 'standard',
       subcontractor: tiers[i % 4]!,
       amenities: [],
+      targetBuyer: 'family',
+      // The last project lists its units by itself when it is finished, inside the window.
+      saleMode: i === 7 ? 'completion' : 'hold',
     });
   }
   const projects = Object.values(s.projects);
-  // Finish the premium projects (fastest), then rent their units.
-  const finishAt = Math.min(...projects.map((p) => p.finishAtMs));
+  // Finish the premium projects (fastest, site delays included), then rent their units.
+  const finishAt = Math.max(
+    ...projects.filter((p) => p.subcontractor === 'premium').map((p) => p.finishAtMs),
+  );
   s = advance(s, finishAt - s.nowMs);
   for (const p of projects) {
     if (s.projects[p.id]!.status === 'completed') {
@@ -67,7 +75,7 @@ describe('benchmark', () => {
     const s = largeCompany();
     const units = Object.values(s.units);
     expect(units).toHaveLength(5_000);
-    expect(units.filter((u) => u.status === 'rented').length).toBeGreaterThan(1_000);
+    expect(units.filter((u) => u.status === 'rented').length).toBe(1_250);
     expect(units.filter((u) => u.status === 'listed').length).toBeGreaterThan(500);
 
     const elapsed = 30 * REAL_DAY_MS;

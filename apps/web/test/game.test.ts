@@ -17,7 +17,7 @@ import { listingsByDistrict, tickerItems } from '../src/game/ticker';
 import { indexedDbStorage, type SaveStorage, type StoredSave } from '../src/game/storage';
 import { restoreOrCreate, randomSeed } from '../src/game/GameContext';
 import { districtSummaries } from '../src/screens/CityScreen';
-import { drawnFloors, progressBp, unitCountsByProject } from '../src/screens/ProjectsScreen';
+import { drawnFloors, unitCountsByProject } from '../src/screens/ProjectsScreen';
 import { screenFromHash, SCREEN_META } from '../src/screens/routes';
 
 const DAY = 60_000;
@@ -35,6 +35,8 @@ function played(): GameState {
     quality: 'standard',
     subcontractor: 'premium',
     amenities: [],
+    targetBuyer: 'family',
+    saleMode: 'hold',
   });
   const project = Object.values(s.projects)[0]!;
   s = sellUnit(s, project.unitIds[0]!);
@@ -103,6 +105,8 @@ describe('ticker', () => {
       quality: 'standard',
       subcontractor: 'standard',
       amenities: [],
+      targetBuyer: 'family',
+      saleMode: 'hold',
     });
     const [a] = Object.values(s.projects)[0]!.unitIds;
     expect(listingsByDistrict(sellUnit(s, a!))).toEqual({ kadikoy: 1 });
@@ -163,6 +167,8 @@ describe('screen helpers', () => {
     expect(screenFromHash('#/arsalar')).toBe('plots');
     expect(screenFromHash('')).toBe('city');
     expect(screenFromHash('#/nope')).toBe('city');
+    expect(screenFromHash('#/projeler/tasarla/p3')).toBe('projects');
+    expect(screenFromHash('#/projeler/pr9')).toBe('projects');
     expect(SCREEN_META.rich.label).toBe('Zenginler');
   });
   it('summarises districts and projects', () => {
@@ -178,9 +184,5 @@ describe('screen helpers', () => {
       landowner: 0,
     });
     expect(drawnFloors(s, project)).toBe(2);
-    expect(progressBp(s, project)).toBe(10_000);
-    const half = { ...project, status: 'under_construction' as const };
-    const mid = { ...s, nowMs: (project.startedAtMs + project.finishAtMs) / 2 };
-    expect(progressBp(mid, half)).toBe(5_000);
   });
 });

@@ -6,7 +6,7 @@ drawn as simple shapes; real art replaces them by swapping files with the same n
 
 | File                   | Size                      | Used for                                                                                                 |
 | ---------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `icons/*.svg`          | 24×24, single colour      | Navigation, top bar stats, plot facts, inbox. Drawn as CSS masks, so they take the text colour.          |
+| `icons/*.svg`          | 24×24, single colour      | Navigation, top bar, plot facts, inbox, project designer and site events. CSS masks (text colour).       |
 | `container-office.svg` | 120×64                    | Starting office on Şehrim and Şirketim                                                                   |
 | `istanbul-map.ts`      | 640×260 drawing (cropped) | Istanbul map: shores, bridges, metro line, district shapes, accent colours, plot pin and crane positions |
 

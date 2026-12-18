@@ -8,7 +8,11 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   welcome: 'city',
   plot_bought: 'key',
   survey_done: 'soil',
+  construction_started: 'crane',
+  site_event: 'alert',
   construction_done: 'floors',
+  defects_found: 'wrench',
+  complaint: 'alert',
   unit_sold: 'cash',
   rent_collected: 'cash',
 };

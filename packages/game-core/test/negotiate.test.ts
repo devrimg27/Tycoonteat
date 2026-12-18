@@ -223,6 +223,8 @@ describe('floor-for-land (kat karşılığı)', () => {
       quality: 'standard',
       subcontractor: 'standard',
       amenities: [],
+      targetBuyer: 'family',
+      saleMode: 'hold',
     });
     const units = Object.values(s2.units);
     for (const [type, count] of Object.entries(mix)) {

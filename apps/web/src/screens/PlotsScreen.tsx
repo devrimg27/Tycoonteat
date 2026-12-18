@@ -9,6 +9,7 @@ import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
 import { formatArea, formatDistance, formatEmsal, formatPercentBp } from '../game/format';
 import { districtMonthlyDemand, mapDistricts, refusalDaysLeft, sellerNow } from '../game/plots';
+import { projectHash } from '../game/projects';
 import { traitName } from '../i18n/dialogue.tr';
 import { tr } from '../i18n/tr';
 
@@ -125,6 +126,21 @@ function PlotCard({
         <p className="muted small">
           {tr.plots.surveyUntil(Math.floor(plot.survey.completesAtMs / state.msPerGameDay) + 1)}
         </p>
+      )}
+      {mine && (
+        <footer className="owner-row">
+          <a
+            className="button primary"
+            href={
+              plot.projectId === null
+                ? projectHash.design(plot.id)
+                : projectHash.detail(plot.projectId)
+            }
+          >
+            <Icon name="crane" size={14} />
+            {plot.projectId === null ? tr.plots.design : tr.plots.openProject}
+          </a>
+        </footer>
       )}
       {seller !== null && (
         <footer className="owner-row">

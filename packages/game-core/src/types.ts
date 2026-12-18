@@ -10,8 +10,11 @@ import type {
   TitleStatus,
   PlotSpec,
   Quality,
+  SaleMode,
+  SiteEventKind,
   SoilType,
   SurveyKind,
+  TargetBuyer,
   UnitType,
 } from '@tycoon/economy';
 import type { SUBCONTRACTOR_TIERS } from '@tycoon/economy';
@@ -80,6 +83,17 @@ export interface Plot {
 
 export type UnitMix = Record<UnitType, number>;
 
+/** A site event rolled at the start of construction and revealed when it happens. */
+export interface ProjectSiteEvent {
+  kind: SiteEventKind;
+  /** Clock time it happens. */
+  atMs: number;
+  extraCost: bigint;
+  delayDays: number;
+  /** False until the clock reaches atMs; hidden events are never shown to the player. */
+  revealed: boolean;
+}
+
 export interface Project {
   id: Id;
   plotId: Id;
@@ -88,11 +102,20 @@ export interface Project {
   quality: Quality;
   subcontractor: SubcontractorTier;
   amenities: Amenity[];
+  targetBuyer: TargetBuyer;
+  saleMode: SaleMode;
   grossM2: number;
+  /** Cost paid at the start (site events add to the spend when they happen). */
   cost: bigint;
+  /** Planned work days, without delays. */
   durationDays: number;
   startedAtMs: number;
+  /** Finish the plan promised at the start. */
+  plannedFinishAtMs: number;
+  /** Actual finish including every site event delay (hidden until the delays happen). */
   finishAtMs: number;
+  /** Site events in time order; the unrevealed ones are hidden from the player. */
+  siteEvents: ProjectSiteEvent[];
   status: 'under_construction' | 'completed';
   unitIds: Id[];
   buildingId: Id | null;
@@ -122,8 +145,30 @@ export interface Sale {
   vat: bigint;
   titleDeedFee: bigint;
   commission: bigint;
+  /** True when a found defect was disclosed to the buyer (price already discounted). */
+  disclosed: boolean;
+  /** Buyer complaint about a hidden defect sold without disclosure; null if none will come. */
+  complaint: Complaint | null;
   /** Cash the company receives: price − VAT − seller title deed fee − commission, split by time. */
   payments: Payment[];
+}
+
+export interface Complaint {
+  atMs: number;
+  /** Compensation the buyer claims. */
+  amount: bigint;
+  done: boolean;
+}
+
+/** A hidden defect rolled at the start of construction. */
+export interface UnitDefect {
+  /** Compensation a buyer would claim, as a share of the sale price. */
+  compensationBp: number;
+  /** Game days between handover and the complaint. */
+  complaintDelayDays: number;
+  /** True once the completion inspection found it (presold units are inspected too late). */
+  found: boolean;
+  resolution: 'none' | 'repaired' | 'disclosed';
 }
 
 export interface Lease {
@@ -140,7 +185,12 @@ export interface Unit {
   type: UnitType;
   netM2: number;
   quality: Quality;
+  /** Buyer-fit price multiplier (bp) from the project's target buyer. */
+  fitPriceBp: number;
+  /** Buyer-fit demand multiplier (bp) from the project's target buyer. */
+  fitDemandBp: number;
   built: boolean;
+  defect: UnitDefect | null;
   /** 'landowner': handed to the former land owner under a floor-for-land deal. */
   status: 'unsold' | 'listed' | 'sold' | 'rented' | 'landowner';
   sale: Sale | null;
@@ -148,7 +198,16 @@ export interface Unit {
 }
 
 export type InboxKind =
-  'welcome' | 'plot_bought' | 'survey_done' | 'construction_done' | 'unit_sold' | 'rent_collected';
+  | 'welcome'
+  | 'plot_bought'
+  | 'survey_done'
+  | 'construction_started'
+  | 'site_event'
+  | 'construction_done'
+  | 'defects_found'
+  | 'unit_sold'
+  | 'complaint'
+  | 'rent_collected';
 
 export interface InboxMessage {
   id: Id;
@@ -156,6 +215,8 @@ export interface InboxMessage {
   kind: InboxKind;
   /** Entity the message is about (plot, project, unit), if any. */
   refId: Id | null;
+  /** Detail of the message, e.g. the site event kind or the number of defects found. */
+  detail?: string;
   amount: bigint | null;
   read: boolean;
 }

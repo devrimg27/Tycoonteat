@@ -175,7 +175,7 @@ pnpm --filter @tycoon/web e2e                 # builds, serves on :4173, runs Pl
 
 ## Part 4 — land and negotiation (+ visual overhaul)
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
@@ -220,6 +220,74 @@ All under 100 ms (raw numbers in `reports/part-4/perf-*.json`).
 - On a phone the Arsalar mini map is small (labels ~8 px); the district chips above the list do the same filtering.
 - Plots never come back to the market after purchase and no new plots are listed yet; the owner's trait is shown, the reserve price is not.
 - Designing and starting a project from the UI comes in Part 5 (the landowner share is already applied by `startProject`).
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web dev                 # http://localhost:5173
+pnpm --filter @tycoon/web e2e                 # builds, serves on :4173, runs Playwright (screenshots + perf)
+```
+
+## Part 5 — project and construction
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Project designer** (Projeler → "Proje tasarla", or the button on an owned plot's card in Arsalar; route `#/projeler/tasarla/<plot>`):
+  - unit mix steppers per type (1+1, 2+1, 3+1, Lüks) with a buildable-area bar; "+" is disabled when the next unit would not fit;
+  - target buyer (İlk evini alan / Aile / Yatırımcı / Üst gelir), quality, subcontractor (Ucuz / Standart / Premium), amenities (Otopark, Güvenlik, Spor salonu, Havuz, Bahçe), sale mode (Ön satış / Bitince satış / Elde tut);
+  - each unit type shows its buyer fit (e.g. "+%3") and average price;
+  - **live preview** computed only with packages/economy (`projectPreview`, called through game-core `previewProject` with the district demand, current listings, land cost and land-owner share): construction cost, duration and finish day, net revenue after VAT / deed fee / commission, the day the last unit sells, land cost, profit before and after corporate tax, monthly rent in hold mode, walk-off risk, per-unit defect risk and the soil the foundation is planned for;
+  - the default design is the largest 2+1 project that fits both the plot and the cash.
+- **Target buyer fit** (economy `buyers.ts`): each group has price and demand factors per unit type and quality, plus a bonus per wanted amenity. The fit is stored on every unit and used for its price, rent and time to sell.
+- **Phases** foundation → structure → finishing → landscaping (20 / 40 / 30 / 10 % of the planned work). Progress is work time, not calendar time: delays stop the work clock (economy `site.ts`).
+- **Seeded site events**, rolled at the start with the game RNG and hidden until they happen (then they charge their cost, add their delay and send an inbox message):
+  - rebar price jump during the structure (extra cost);
+  - rain during foundation or structure (3–10 day delay);
+  - rock in the excavation: 90 % when the plot is really rock but the plan assumed another soil (no survey, or a cheap survey that was wrong), never when the plan expected rock; a single boulder otherwise (5 % without a detailed survey, 1 % with one);
+  - subcontractor walks off (existing per-month risk): 15–30 day delay and a 15 % premium on the remaining work.
+    The player sees the planned finish and the expected finish (planned + revealed delays); presale discounts use the expected finish.
+- **Hidden defects:** each unit rolls a defect with the subcontractor's risk × a quality factor (cheap + economy 40 %, standard 8 %, premium + luxury 0.8 %). The completion inspection finds them ("teslim denetimi" message). For an unsold unit the player can **repair** it (60 % of the claim it avoids), **sell with disclosure** (8 % cheaper, no complaint) or **sell hiding it**. Sold without disclosure (including presold units, which are inspected too late), the buyer complains 2–6 game weeks after handover: a compensation claim of 5–15 % of the price is paid from cash and reputation drops by 1.5 points.
+- **Sale modes:** presale lists every company unit at the start; completion lists every unit without a defect automatically when the building is finished (inside `advance`, so this also happens while the game is closed); hold leaves the units to the player (sell / rent per unit or in bulk on the project page).
+- **Project page** (`#/projeler/<id>`): building drawing, progress, phase stepper, planned vs expected finish, total cost with site-event extras, target buyer and sale mode, the site events so far, and the unit table with status, price, defect flag and actions (40 rows per page).
+- **game-core `advance` rewritten as a time-ordered event queue** (binary heap): survey results, site events, construction finish, sale closings, payments and complaints. Events applied in the window can schedule new ones (automatic listings at completion). Still analytic: nothing is simulated day by day, and `advance(s, a + b) = advance(advance(s, a), b)` holds (property tests with the new actions).
+- **Save schema v3** with a v2 → v3 migration (existing projects become family / hold with no events; units get a neutral fit and no defect).
+- New inbox messages: construction started, site event, defects found, buyer complaint.
+- Navigating always starts a screen at the top; off-screen plot cards skip layout (`content-visibility`) to keep Arsalar fast.
+
+**Tests**
+
+- packages/economy 150, packages/game-core 90, apps/web 29 Vitest tests — all pass.
+- Playwright (24 runs = 12 tests × desktop 1280×720 and phone 844×390), new in this part: **design → preview → build → presales close** — sets a design in the UI, checks the preview's cost, duration, net revenue and profit against `previewProject`, starts construction, checks the phase stepper and presale listings, closes the game for 600 game days (save time moved back), reopens and checks the finished building, all units sold and the cash equal to the same project simulated with game-core.
+- `advance` benchmark: 30 real days for 5,000 units (with site events, defects and a completion-sale project) median 15.9 ms.
+
+**Coverage:** packages/economy and packages/game-core 100% statements, branches, functions and lines.
+
+**Render time with 5,000 units** (worst of 3 navigations, Playwright now uses one worker so the measurement does not share the CPU):
+
+| Screen                   | 1280×720 | 844×390 |
+| ------------------------ | -------- | ------- |
+| Şehrim                   | 23,2 ms  | 23,9 ms |
+| Arsalar                  | 59,5 ms  | 48,0 ms |
+| Projeler                 | 33,3 ms  | 39,1 ms |
+| Proje (500-unit project) | 33,3 ms  | 27,5 ms |
+| Piyasa                   | 21,9 ms  | 23,0 ms |
+| Şirketim                 | 31,3 ms  | 40,8 ms |
+| Zenginler                | 27,2 ms  | 19,7 ms |
+
+All under 100 ms (raw numbers in `reports/part-5/perf-*.json`).
+
+**Screenshots** (`reports/part-5/`, each in `1280x720` and `844x390`, checked visually): `proje-tasarla-*` (designer with the default design), `proje-tasarla-secimler-*` (other buyer, cheap subcontractor, hold: profit, rent and risks change), `proje-tasarla-alt-*` (scrolled: risks and start button), `proje-detay-kusurlar-*` and `proje-detay-daireler-*` (finished project with found defects and repair / disclose / hide actions), `proje-detay-santiye-*` (site under construction after a walk-off), `projeler-*` (list with "proje bekleyen arsa"), `arsalar-*`, `arsalar-besiktas-*`, `pazarlik-*`, `pazarlik-karsi-teklif-*`, `pazarlik-anlasma-*`, `sehrim-*`, `inbox-*` (new messages), `piyasa-*`, `sirketim-*`, `zenginler-*`.
+
+**Known limits**
+
+- Units are sold at the market price with one click; sales agents, asking prices per unit type, buyer negotiation and bank loans come in Part 6.
+- Site-event costs are charged when they happen even if cash is short, so cash can go below zero (loans arrive in Part 6). The preview shows these events as risks, not as cost.
+- The preview prices completion-sale and hold projects at today's market; listings by other projects can change before the building is finished.
+- Rented units with a hidden defect never cause a complaint; rebar jumps are one-off events, not a commodity market (Part 10).
 
 **Commands**
 

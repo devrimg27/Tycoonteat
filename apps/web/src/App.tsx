@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { markNavigationStart, recordScreenRendered } from './game/renderTiming';
 import { ErrorNotice } from './components/ErrorNotice';
 import { InboxPanel } from './components/InboxPanel';
@@ -47,12 +47,21 @@ function useHashScreen(): ScreenId {
 export function App() {
   const screen = useHashScreen();
   const [inboxOpen, setInboxOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  // Every navigation (screens and sub-views such as a project detail) starts at the top.
+  useEffect(() => {
+    const toTop = () => {
+      if (mainRef.current !== null) mainRef.current.scrollTop = 0;
+    };
+    window.addEventListener('hashchange', toTop);
+    return () => window.removeEventListener('hashchange', toTop);
+  }, []);
   const Screen = SCREEN_COMPONENTS[screen];
   return (
     <div className={`app${inboxOpen ? ' with-inbox' : ''}`}>
       <TopBar inboxOpen={inboxOpen} onToggleInbox={() => setInboxOpen((open) => !open)} />
       <NavBar current={screen} />
-      <main className="content">
+      <main className="content" ref={mainRef}>
         <ErrorNotice />
         <Screen key={screen} />
         <ScreenTimer screen={screen} />

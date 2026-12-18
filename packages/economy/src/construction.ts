@@ -26,7 +26,7 @@ export interface Subcontractor {
   speedFactorBp: number;
   /** Probability of walking off per game month of work, in bp. */
   walkOffRiskBpPerMonth: number;
-  /** Probability of leaving a hidden defect per project, in bp (used from Part 5). */
+  /** Probability of leaving a hidden defect in each unit, in bp, before the quality factor. */
   defectRiskBp: number;
 }
 

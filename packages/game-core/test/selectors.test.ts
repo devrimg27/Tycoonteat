@@ -23,6 +23,8 @@ function finishedProject() {
     quality: 'standard',
     subcontractor: 'premium',
     amenities: [],
+    targetBuyer: 'family',
+    saleMode: 'hold',
   });
   const project = Object.values(s.projects)[0]!;
   s = advance(s, project.finishAtMs);

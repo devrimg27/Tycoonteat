@@ -10,18 +10,22 @@ import {
   GameError,
 } from '../src/index';
 import { stateArb } from './arbitraries';
-import { DAY, bigPlot, richGame } from './helpers';
+import { DAY, bigPlot, calm, richGame } from './helpers';
 
 function projectState() {
   const base = richGame();
   const plot = bigPlot(base);
-  const s = startProject(buyPlot(base, plot.id), {
-    plotId: plot.id,
-    mix: { '1+1': 2, '2+1': 0, '3+1': 0, luxury: 0 },
-    quality: 'standard',
-    subcontractor: 'standard',
-    amenities: [],
-  });
+  const s = calm(
+    startProject(buyPlot(base, plot.id), {
+      plotId: plot.id,
+      mix: { '1+1': 2, '2+1': 0, '3+1': 0, luxury: 0 },
+      quality: 'standard',
+      subcontractor: 'standard',
+      amenities: [],
+      targetBuyer: 'family',
+      saleMode: 'hold',
+    }),
+  );
   return { s, project: Object.values(s.projects)[0]! };
 }
 
@@ -68,7 +72,7 @@ describe('advance', () => {
     expect(delivered.units[unitId]!.sale!.payments.every((p) => p.paid)).toBe(true);
   });
   it('orders simultaneous events by kind, entity and index', async () => {
-    const base = { atMs: 5, rank: 1, entity: 3, index: 0, apply: () => undefined };
+    const base = { kind: 'payment' as const, id: 'u3', atMs: 5, rank: 1, entity: 3, index: 0 };
     expect(compareEvents(base, { ...base, atMs: 6 })).toBeLessThan(0);
     expect(compareEvents(base, { ...base, rank: 0 })).toBeGreaterThan(0);
     expect(compareEvents(base, { ...base, entity: 4 })).toBeLessThan(0);

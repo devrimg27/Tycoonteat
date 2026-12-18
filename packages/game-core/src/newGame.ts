@@ -30,7 +30,7 @@ import { GameError } from './errors';
 import { createSeller } from './sellers';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export interface NewGameOptions {
   seed: number;

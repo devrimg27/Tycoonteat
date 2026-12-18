@@ -11,6 +11,7 @@ import {
   residentialVatRateBp,
   soilFoundationAdjustment,
   surveyCost,
+  totalDelayDays,
   titleDeedFee,
   vatFromGross,
   type UnitType,
@@ -34,7 +35,7 @@ import {
   type StartProjectInput,
   type UnitMix,
 } from '../src/index';
-import { DAY, bigPlot, plotIn, richGame } from './helpers';
+import { DAY, bigPlot, calm, plotIn, richGame } from './helpers';
 
 const mix = (m: Partial<Record<UnitType, number>>): UnitMix => ({
   '1+1': 0,
@@ -66,8 +67,10 @@ function withProject(
     quality: 'standard',
     subcontractor: 'standard',
     amenities: [],
+    targetBuyer: 'family',
+    saleMode: 'hold',
   };
-  return { s: startProject(s, input), input };
+  return { s: calm(startProject(s, input)), input };
 }
 
 describe('buyPlot', () => {
@@ -132,6 +135,8 @@ describe('startProject', () => {
       quality: 'premium',
       subcontractor: 'cheap',
       amenities: ['pool', 'pool', 'security'],
+      targetBuyer: 'family',
+      saleMode: 'hold',
     };
     const s = startProject(owned, input);
     const project = Object.values(s.projects)[0]!;
@@ -139,7 +144,16 @@ describe('startProject', () => {
     expect(project.amenities).toEqual(['pool', 'security']);
     expect(project.cost).toBe(projectCost(owned, input));
     expect(s.cash).toBe(owned.cash - project.cost);
-    expect(project.finishAtMs).toBe(project.durationDays * DAY);
+    expect(project.plannedFinishAtMs).toBe(project.durationDays * DAY);
+    expect(project.finishAtMs).toBe(
+      (project.durationDays + totalDelayDays(project.siteEvents)) * DAY,
+    );
+    expect(project.siteEvents.every((e) => !e.revealed)).toBe(true);
+    expect(s.inbox.at(-1)).toMatchObject({
+      kind: 'construction_started',
+      refId: project.id,
+      amount: project.cost,
+    });
     expect(project.unitIds).toHaveLength(3);
     expect(project.unitIds.map((id) => s.units[id]!.type)).toEqual(['1+1', '1+1', '2+1']);
     expect(s.units[project.unitIds[0]!]).toMatchObject({
@@ -158,6 +172,8 @@ describe('startProject', () => {
       quality: 'standard',
       subcontractor: 'standard',
       amenities: [],
+      targetBuyer: 'family',
+      saleMode: 'hold',
     };
     const building = constructionCost({
       grossM2: mixGrossM2(input.mix),
@@ -186,6 +202,8 @@ describe('startProject', () => {
       quality: 'standard',
       subcontractor: 'standard',
       amenities: [],
+      targetBuyer: 'family',
+      saleMode: 'hold',
     };
     expectCode(() => startProject(base, ok), 'NOT_OWNED');
     expectCode(() => startProject(startProject(owned, ok), ok), 'PLOT_HAS_PROJECT');

@@ -2,7 +2,9 @@
  * Monochrome icon drawn from a placeholder SVG file as a CSS mask, so it takes the text colour of
  * its parent. Real art replaces the files in assets/placeholder/icons without code changes.
  */
+import alert from '../assets/placeholder/icons/alert.svg';
 import area from '../assets/placeholder/icons/area.svg';
+import building from '../assets/placeholder/icons/building.svg';
 import cash from '../assets/placeholder/icons/cash.svg';
 import city from '../assets/placeholder/icons/city.svg';
 import company from '../assets/placeholder/icons/company.svg';
@@ -19,14 +21,19 @@ import key from '../assets/placeholder/icons/key.svg';
 import market from '../assets/placeholder/icons/market.svg';
 import metro from '../assets/placeholder/icons/metro.svg';
 import plots from '../assets/placeholder/icons/plots.svg';
+import people from '../assets/placeholder/icons/people.svg';
 import projects from '../assets/placeholder/icons/projects.svg';
+import rain from '../assets/placeholder/icons/rain.svg';
 import rich from '../assets/placeholder/icons/rich.svg';
 import soil from '../assets/placeholder/icons/soil.svg';
 import title from '../assets/placeholder/icons/title.svg';
 import worth from '../assets/placeholder/icons/worth.svg';
+import wrench from '../assets/placeholder/icons/wrench.svg';
 
 export const ICONS = {
+  alert,
   area,
+  building,
   cash,
   city,
   company,
@@ -42,12 +49,15 @@ export const ICONS = {
   key,
   market,
   metro,
+  people,
   plots,
   projects,
+  rain,
   rich,
   soil,
   title,
   worth,
+  wrench,
 } as const;
 
 export type IconName = keyof typeof ICONS;

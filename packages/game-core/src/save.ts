@@ -2,7 +2,7 @@
  * Save/load as JSON with a schema version and a migration hook. Bigints are encoded as
  * {"$bigint": "<digits>"} so no money ever passes through a float.
  */
-import { createRng } from '@tycoon/economy';
+import { BP_ONE, createRng } from '@tycoon/economy';
 import { GameError } from './errors';
 import { idNumber } from './ids';
 import { SCHEMA_VERSION } from './newGame';
@@ -32,8 +32,46 @@ export function migrateV1ToV2(raw: Record<string, unknown>): Record<string, unkn
   return { ...raw, plots: upgraded };
 }
 
+/**
+ * Version 2 → 3 (Part 5): projects gain a target buyer, a sale mode, a planned finish and site
+ * events; units gain a buyer fit and a defect slot; sales gain disclosure and complaint fields.
+ * Version 2 projects had no events, fit or defects, so they migrate as neutral: family buyers,
+ * held units, planned finish = actual finish, neutral fit, no defects and no complaints.
+ */
+export function migrateV2ToV3(raw: Record<string, unknown>): Record<string, unknown> {
+  const projects: Record<string, Record<string, unknown>> = {};
+  for (const [id, project] of Object.entries(
+    raw['projects'] as Record<string, Record<string, unknown>>,
+  )) {
+    projects[id] = {
+      ...project,
+      targetBuyer: 'family',
+      saleMode: 'hold',
+      plannedFinishAtMs: project['finishAtMs'],
+      siteEvents: [],
+    };
+  }
+  const units: Record<string, Record<string, unknown>> = {};
+  for (const [id, unit] of Object.entries(
+    raw['units'] as Record<string, Record<string, unknown>>,
+  )) {
+    const sale = unit['sale'] as Record<string, unknown> | null;
+    units[id] = {
+      ...unit,
+      fitPriceBp: BP_ONE,
+      fitDemandBp: BP_ONE,
+      defect: null,
+      sale: sale === null ? null : { ...sale, disclosed: false, complaint: null },
+    };
+  }
+  return { ...raw, projects, units };
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1ToV2 };
+export const MIGRATIONS: Readonly<Record<number, Migration>> = {
+  1: migrateV1ToV2,
+  2: migrateV2ToV3,
+};
 
 const BIGINT_TAG = '$bigint';
 

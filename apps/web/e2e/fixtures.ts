@@ -25,35 +25,45 @@ function plotsIn(state: GameState, districtId: string): Plot[] {
     .sort((a, b) => buildableAreaM2(b.spec) - buildableAreaM2(a.spec));
 }
 
-/** A company a few months in: one finished building with rented and sold units, two active sites. */
+/**
+ * A company a few months in: one finished building with rented and sold units (and hidden defects
+ * found at handover), a presale site under construction with site events, and an owned plot ready
+ * for a new project.
+ */
 export function midGameState(): GameState {
   let s = newGame({ seed: 2026, companyName: 'Boğaz Yapı A.Ş.' });
-  s = { ...s, cash: s.cash * 30n };
+  s = { ...s, cash: s.cash * 45n };
   const esenyurt = plotsIn(s, 'esenyurt')[0]!;
   s = commissionSurvey(s, esenyurt.id, 'detailed');
   s = buyPlot(s, esenyurt.id);
   s = startProject(s, {
     plotId: esenyurt.id,
     mix: { '1+1': 6, '2+1': 6, '3+1': 2, luxury: 0 },
-    quality: 'standard',
-    subcontractor: 'premium',
+    quality: 'economy',
+    subcontractor: 'standard',
     amenities: ['security'],
+    targetBuyer: 'family',
+    saleMode: 'hold',
   });
   s = advance(s, 120 * DAY);
   const first = Object.values(s.projects)[0]!;
-  first.unitIds.slice(0, 5).forEach((id) => (s = rentUnit(s, id)));
-  first.unitIds.slice(5, 10).forEach((id) => (s = sellUnit(s, id)));
+  const clean = first.unitIds.filter((id) => s.units[id]!.defect === null);
+  clean.slice(0, 5).forEach((id) => (s = rentUnit(s, id)));
+  clean.slice(5, 10).forEach((id) => (s = sellUnit(s, id)));
   const kadikoy = plotsIn(s, 'kadikoy')[0]!;
   s = buyPlot(s, kadikoy.id);
   s = startProject(s, {
     plotId: kadikoy.id,
     mix: { '1+1': 4, '2+1': 4, '3+1': 0, luxury: 0 },
     quality: 'premium',
-    subcontractor: 'standard',
-    amenities: [],
+    subcontractor: 'cheap',
+    amenities: ['security', 'gym'],
+    targetBuyer: 'investor',
+    saleMode: 'presale',
   });
   const atasehir = plotsIn(s, 'atasehir')[0]!;
   s = commissionSurvey(s, atasehir.id, 'cheap');
+  s = buyPlot(s, atasehir.id);
   s = advance(s, 45 * DAY);
   s = collectIncome(s);
   s = advance(s, 20 * DAY);
@@ -90,6 +100,8 @@ export function largeState(count: number): GameState {
       quality: 'standard',
       subcontractor: tiers[i % tiers.length]!,
       amenities: [],
+      targetBuyer: 'family',
+      saleMode: 'hold',
     });
   }
   const projects = Object.values(s.projects);
@@ -133,6 +145,35 @@ export async function openWithSave(
     },
     { json: saveGame(state), savedAt: savedAtRealMs },
   );
+  await page.goto(`/${hash}`);
+  await page.getByTestId('cash').waitFor();
+}
+
+/**
+ * Moves the stored save `ms` real milliseconds into the past, as if the game had been closed for
+ * that long, then reopens the app at `hash`. The app advances the state by the elapsed time.
+ */
+export async function rewindSave(page: Page, ms: number, hash: string): Promise<void> {
+  await page.goto('/__blank');
+  await page.evaluate(async (back) => {
+    const open = indexedDB.open('tycoon', 1);
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('saves', 'readwrite');
+      const store = tx.objectStore('saves');
+      const get = store.get('current');
+      get.onsuccess = () => {
+        const record = get.result as { json: string; savedAtRealMs: number };
+        store.put({ json: record.json, savedAtRealMs: record.savedAtRealMs - back }, 'current');
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, ms);
   await page.goto(`/${hash}`);
   await page.getByTestId('cash').waitFor();
 }

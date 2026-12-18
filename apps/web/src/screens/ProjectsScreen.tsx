@@ -1,8 +1,19 @@
+import { useEffect, useState } from 'react';
 import { formatTL } from '@tycoon/economy';
-import type { GameState, Project, Unit } from '@tycoon/game-core';
+import { idNumber, type GameState, type Project, type Unit } from '@tycoon/game-core';
 import { BuildingArt } from '../components/BuildingArt';
 import { Icon } from '../components/Icon';
+import { ProjectDesigner } from '../components/ProjectDesigner';
+import { ProjectDetail } from '../components/ProjectDetail';
 import { useGame } from '../game/GameContext';
+import {
+  currentPhase,
+  dayNumber,
+  extraCosts,
+  projectHash,
+  projectView,
+  workProgress,
+} from '../game/projects';
 import { districtColor } from '../game/districts';
 import { formatCount } from '../game/format';
 import { tr } from '../i18n/tr';
@@ -34,13 +45,6 @@ export function unitCountsByProject(state: GameState): Map<string, StatusCounts>
   return counts;
 }
 
-/** Construction progress in bp at the current clock. */
-export function progressBp(state: GameState, project: Project): number {
-  if (project.status === 'completed') return 10_000;
-  const total = project.finishAtMs - project.startedAtMs;
-  return Math.min(10_000, Math.floor(((state.nowMs - project.startedAtMs) * 10_000) / total));
-}
-
 /** Floors drawn for a project: about two units per floor, within the plot's floor limit. */
 export function drawnFloors(state: GameState, project: Project): number {
   const limit = state.plots[project.plotId]?.spec.floorLimit ?? 1;
@@ -55,12 +59,41 @@ const STATUS_LABEL: Record<Unit['status'], string> = {
   unsold: tr.projects.unsold,
 };
 
+/** Location hash, kept in sync with navigation. */
+function useHash(): string {
+  const [hash, setHash] = useState(() => window.location.hash);
+  useEffect(() => {
+    const onHash = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  return hash;
+}
+
 export function ProjectsScreen() {
+  const view = projectView(useHash());
+  return (
+    <section className="screen" aria-labelledby="projects-title">
+      {view.kind === 'design' ? (
+        <ProjectDesigner plotId={view.plotId} />
+      ) : view.kind === 'detail' ? (
+        <ProjectDetail projectId={view.projectId} />
+      ) : (
+        <ProjectList />
+      )}
+    </section>
+  );
+}
+
+function ProjectList() {
   const { state } = useGame();
   const projects = Object.values(state.projects).reverse();
   const counts = unitCountsByProject(state);
+  const ready = Object.values(state.plots).filter(
+    (p) => p.owner === 'player' && p.projectId === null,
+  );
   return (
-    <section className="screen" aria-labelledby="projects-title">
+    <>
       <div className="screen-head">
         <h1 id="projects-title">{tr.projects.title}</h1>
         <div className="legend">
@@ -72,6 +105,23 @@ export function ProjectsScreen() {
           ))}
         </div>
       </div>
+      {ready.length > 0 && (
+        <div className="card ready-card">
+          <span className="design-label">
+            <Icon name="plots" size={14} />
+            {tr.projects.readyPlots(ready.length)}
+          </span>
+          <div className="chips">
+            {ready.map((p) => (
+              <a key={p.id} className="button primary" href={projectHash.design(p.id)}>
+                <Icon name="crane" size={14} />
+                {tr.plots.design}: {tr.plots.number(idNumber(p.id))} ·{' '}
+                {state.districts[p.districtId]?.name}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
       {projects.length === 0 ? (
         <div className="card empty-card">
           <BuildingArt floors={4} progressBp={2_500} color="#c9d1db" />
@@ -84,7 +134,8 @@ export function ProjectsScreen() {
         <div className="card-grid project-grid">
           {projects.map((p) => {
             const c = counts.get(p.id) ?? EMPTY_COUNTS;
-            const progress = progressBp(state, p);
+            const progress = workProgress(state, p);
+            const phase = currentPhase(state, p);
             const total = p.unitIds.length;
             const color = districtColor(p.districtId);
             return (
@@ -115,9 +166,10 @@ export function ProjectsScreen() {
                     <div style={{ width: `${progress / 100}%` }} />
                   </div>
                   <p className="muted small">
-                    {tr.projects.finish(Math.floor(p.finishAtMs / state.msPerGameDay) + 1)} ·{' '}
-                    {tr.quality[p.quality]} · {tr.projects.subcontractor}{' '}
-                    {tr.subcontractor[p.subcontractor]}
+                    {phase === null
+                      ? tr.detail.finished(dayNumber(state, p.finishAtMs))
+                      : `${tr.projects.phase}: ${tr.phases[phase]}`}{' '}
+                    · {tr.buyers[p.targetBuyer]} · {tr.saleModes[p.saleMode]}
                   </p>
                   <div className="stacked" aria-hidden="true">
                     {STATUS_BAR.map((s) =>
@@ -148,15 +200,18 @@ export function ProjectsScreen() {
                     </div>
                     <div>
                       <dt>{tr.projects.cost}</dt>
-                      <dd>{formatTL(p.cost)}</dd>
+                      <dd>{formatTL(p.cost + extraCosts(p))}</dd>
                     </div>
                   </dl>
+                  <a className="link open-link" href={projectHash.detail(p.id)}>
+                    {tr.projects.open} →
+                  </a>
                 </div>
               </article>
             );
           })}
         </div>
       )}
-    </section>
+    </>
   );
 }

@@ -14,7 +14,8 @@ export const SCREEN_META: Record<ScreenId, { label: string; icon: IconName; hash
   rich: { label: tr.nav.rich, icon: 'rich', hash: '#/zenginler' },
 };
 
-/** Screen for a location hash; unknown hashes open Şehrim. */
+/** Screen for a location hash (sub-paths such as #/projeler/pr4 included); unknown hashes open Şehrim. */
 export function screenFromHash(hash: string): ScreenId {
-  return SCREENS.find((id) => SCREEN_META[id].hash === hash) ?? 'city';
+  const path = hash.split('/').slice(0, 2).join('/');
+  return SCREENS.find((id) => SCREEN_META[id].hash === path) ?? 'city';
 }

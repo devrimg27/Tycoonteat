@@ -21,9 +21,11 @@ test('no screen takes more than 100 ms to render with 5,000 units', async ({ pag
   const state = largeState(5_000);
   expect(Object.keys(state.units)).toHaveLength(5_000);
   await openWithSave(page, state);
+  // The detail of a 500-unit project renders every unit row.
+  const detail = `#/projeler/${Object.keys(state.projects)[0]!}`;
   const results: Record<string, { commit: number; frame: number }> = {};
   for (let run = 0; run < RUNS; run++) {
-    for (const hash of ROUTES) {
+    for (const hash of [...ROUTES.slice(0, 3), detail, ...ROUTES.slice(3)]) {
       await page.evaluate((h) => {
         performance.clearMeasures();
         window.location.hash = h;
@@ -40,8 +42,9 @@ test('no screen takes more than 100 ms to render with 5,000 units', async ({ pag
           : null;
       });
       const { name, frame, commit } = (await screen.jsonValue())!;
-      const prev = results[name];
-      results[name] = {
+      const key = hash === detail ? `${name}-detail` : name;
+      const prev = results[key];
+      results[key] = {
         commit: Math.max(prev?.commit ?? 0, commit),
         frame: Math.max(prev?.frame ?? 0, frame),
       };
@@ -51,9 +54,9 @@ test('no screen takes more than 100 ms to render with 5,000 units', async ({ pag
     ([name, r]) => `${name}: commit ${r.commit.toFixed(1)} ms, frame ${r.frame.toFixed(1)} ms`,
   );
   console.log(`[${info.project.name}] worst of ${RUNS} runs\n${lines.join('\n')}`);
-  mkdirSync('../../reports/part-4', { recursive: true });
+  mkdirSync('../../reports/part-5', { recursive: true });
   writeFileSync(
-    `../../reports/part-4/perf-${info.project.name}.json`,
+    `../../reports/part-5/perf-${info.project.name}.json`,
     JSON.stringify(results, null, 2),
   );
   for (const r of Object.values(results)) {

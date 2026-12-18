@@ -28,6 +28,8 @@ function withProject() {
     quality: 'standard',
     subcontractor: 'standard',
     amenities: [],
+    targetBuyer: 'family',
+    saleMode: 'hold',
   });
   return { s, plot, project: Object.values(s.projects)[0]! };
 }

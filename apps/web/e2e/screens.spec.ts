@@ -1,4 +1,4 @@
-/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-4). */
+/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-5). */
 import { test } from '@playwright/test';
 import { midGameState, openWithSave } from './fixtures';
 
@@ -11,7 +11,7 @@ const SCREENS = [
   ['zenginler', '#/zenginler'],
 ] as const;
 
-const OUT = '../../reports/part-4';
+const OUT = '../../reports/part-5';
 
 test.describe('screenshots', () => {
   test.use({ reducedMotion: 'reduce' });
@@ -26,6 +26,40 @@ test.describe('screenshots', () => {
       await page.waitForTimeout(150);
       await page.screenshot({ path: `${OUT}/${name}-${size}.png` });
     }
+    // Part 5: project designer, a finished project with found defects, a site with events.
+    const owned = Object.values(state.plots).find(
+      (p) => p.owner === 'player' && p.projectId === null,
+    )!;
+    await page.goto(`/#/projeler/tasarla/${owned.id}`);
+    await page.getByTestId('preview').waitFor();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/proje-tasarla-${size}.png` });
+    await page.getByRole('button', { name: '2+1 çıkar' }).click();
+    await page.getByRole('button', { name: '1+1 ekle' }).click();
+    await page.getByRole('radio', { name: 'Üst gelir' }).click();
+    await page.getByRole('radio', { name: 'Elde tut' }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Taşeron' })
+      .getByRole('radio', { name: 'Ucuz' })
+      .click();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/proje-tasarla-secimler-${size}.png` });
+    // Scrolled to the bottom: the start button and the risks must be reachable on a phone.
+    await page.getByRole('button', { name: 'İnşaata başla' }).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/proje-tasarla-alt-${size}.png` });
+    const [finished, site] = Object.values(state.projects);
+    await page.goto(`/#/projeler/${finished!.id}`);
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/proje-detay-kusurlar-${size}.png` });
+    await page.goto(`/#/projeler/${site!.id}`);
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/proje-detay-santiye-${size}.png` });
+    await page.goto(`/#/projeler/${finished!.id}`);
+    await page.getByRole('table').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/proje-detay-daireler-${size}.png` });
+
     await page.goto('/#/sehrim');
     await page.getByRole('button', { name: /Gelen kutusu/ }).click();
     await page.waitForTimeout(150);

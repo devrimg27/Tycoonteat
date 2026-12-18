@@ -1,0 +1,411 @@
+/**
+ * One project: phase stepper, timeline with revealed delays, site events, and its units with the
+ * actions the player can take on them (sell, rent, repair or disclose a defect).
+ */
+import { useState } from 'react';
+import { BP_ONE, formatTL, type SiteEventKind } from '@tycoon/economy';
+import {
+  expectedFinishAtMs,
+  hasOpenDefect,
+  idNumber,
+  rentUnit,
+  repairCost,
+  repairDefect,
+  revealedDelayDays,
+  sellUnit,
+  unitValue,
+  type GameState,
+  type Project,
+  type Unit,
+} from '@tycoon/game-core';
+import { useGame } from '../game/GameContext';
+import { districtColor } from '../game/districts';
+import {
+  dayNumber,
+  extraCosts,
+  phaseSteps,
+  projectHash,
+  revealedEvents,
+  workProgress,
+} from '../game/projects';
+import { tr } from '../i18n/tr';
+import { BuildingArt } from './BuildingArt';
+import { Icon, type IconName } from './Icon';
+
+const EVENT_ICON: Record<SiteEventKind, IconName> = {
+  rebar_jump: 'cash',
+  rain: 'rain',
+  rock: 'soil',
+  boulder: 'soil',
+  walk_off: 'alert',
+};
+
+const STATUS_TEXT: Record<Unit['status'], string> = {
+  unsold: tr.projects.unsold,
+  listed: tr.projects.listed,
+  sold: tr.projects.sold,
+  rented: tr.projects.rented,
+  landowner: tr.projects.landowner,
+};
+
+/** Unit rows shown per page of the units table. */
+export const UNITS_PER_PAGE = 40;
+
+/** Page count for a number of rows (at least one page). */
+export function pageCount(rows: number): number {
+  return Math.max(1, Math.ceil(rows / UNITS_PER_PAGE));
+}
+
+/** Units of a project that can be listed in bulk: unsold and without an open defect. */
+export function bulkSellable(state: GameState, project: Project): string[] {
+  return project.unitIds.filter((id) => {
+    const unit = state.units[id];
+    return unit !== undefined && unit.status === 'unsold' && !hasOpenDefect(unit);
+  });
+}
+
+/** Finished units of a project that can be rented in bulk. */
+export function bulkRentable(state: GameState, project: Project): string[] {
+  return bulkSellable(state, project).filter((id) => state.units[id]?.built === true);
+}
+
+function defectText(unit: Unit): string {
+  const defect = unit.defect;
+  if (defect === null || !defect.found) return '';
+  if (defect.resolution === 'repaired') return tr.detail.repaired;
+  if (defect.resolution === 'disclosed') return tr.detail.disclosed;
+  return tr.detail.defect;
+}
+
+function UnitRow({ state, unit }: { state: GameState; unit: Unit }) {
+  const { act } = useGame();
+  const open = hasOpenDefect(unit);
+  const sale = unit.sale;
+  const amount =
+    sale?.price ?? (unit.status === 'landowner' ? null : unitValue(state, unit, false));
+  const flag = defectText(unit);
+  return (
+    <tr data-testid={`unit-${unit.id}`}>
+      <td>#{idNumber(unit.id)}</td>
+      <td>{tr.unitType[unit.type]}</td>
+      <td>
+        {STATUS_TEXT[unit.status]}
+        {unit.status === 'listed' && sale !== null && (
+          <span className="muted small">
+            {' '}
+            · {tr.detail.closes(dayNumber(state, sale.closesAtMs))}
+          </span>
+        )}
+        {sale?.complaint?.done === true && (
+          <span className="tag tag-red">{tr.detail.complaintDone}</span>
+        )}
+      </td>
+      <td className="num">{amount === null ? '—' : formatTL(amount)}</td>
+      <td>
+        {flag !== '' && <span className={`tag ${open ? 'tag-red' : 'tag-blue'}`}>{flag}</span>}
+      </td>
+      <td>
+        <div className="unit-actions">
+          {unit.status === 'unsold' && !open && (
+            <>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => act((s) => sellUnit(s, unit.id))}
+              >
+                {tr.detail.sell}
+              </button>
+              {unit.built && (
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => act((s) => rentUnit(s, unit.id))}
+                >
+                  {tr.detail.rent}
+                </button>
+              )}
+            </>
+          )}
+          {unit.status === 'unsold' && open && (
+            <>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => act((s) => repairDefect(s, unit.id))}
+              >
+                <Icon name="wrench" size={14} />
+                {tr.detail.repair(formatTL(repairCost(state, unit)))}
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => act((s) => sellUnit(s, unit.id, 0, true))}
+              >
+                {tr.detail.sellDisclosed}
+              </button>
+              <button
+                type="button"
+                className="ghost warn"
+                onClick={() => act((s) => sellUnit(s, unit.id))}
+              >
+                {tr.detail.sellHidden}
+              </button>
+            </>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function Timeline({ state, project }: { state: GameState; project: Project }) {
+  const delay = revealedDelayDays(project);
+  const completed = project.status === 'completed';
+  return (
+    <dl className="rows">
+      <div>
+        <dt>
+          <Icon name="day" size={14} />
+          {tr.detail.planned}
+        </dt>
+        <dd>{tr.inbox.day(dayNumber(state, project.plannedFinishAtMs))}</dd>
+      </div>
+      <div>
+        <dt>
+          <Icon name="crane" size={14} />
+          {completed ? tr.detail.delivered : tr.detail.expected}
+        </dt>
+        <dd className={delay > 0 ? 'bad' : 'good'}>
+          {tr.inbox.day(dayNumber(state, expectedFinishAtMs(project, state.msPerGameDay)))} ·{' '}
+          {delay > 0 ? tr.detail.delay(delay) : tr.detail.onTime}
+        </dd>
+      </div>
+      <div>
+        <dt>
+          <Icon name="cash" size={14} />
+          {tr.detail.totalCost}
+        </dt>
+        <dd>
+          {formatTL(project.cost + extraCosts(project))}
+          {extraCosts(project) > 0n && (
+            <span className="muted small">
+              {' '}
+              ({tr.detail.extra} {formatTL(extraCosts(project))})
+            </span>
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt>
+          <Icon name="people" size={14} />
+          {tr.detail.buyer}
+        </dt>
+        <dd>
+          {tr.buyers[project.targetBuyer]} · {tr.saleModes[project.saleMode]}
+        </dd>
+      </div>
+      <div>
+        <dt>
+          <Icon name="building" size={14} />
+          {tr.projects.quality}
+        </dt>
+        <dd>
+          {tr.quality[project.quality]} · {tr.projects.subcontractor}{' '}
+          {tr.subcontractor[project.subcontractor]}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+export function ProjectDetail({ projectId }: { projectId: string }) {
+  const { state, act } = useGame();
+  const [page, setPage] = useState(0);
+  const project = state.projects[projectId];
+  if (project === undefined) {
+    return (
+      <>
+        <div className="screen-head">
+          <h1 id="projects-title">{tr.projects.title}</h1>
+          <a className="button ghost" href={projectHash.list}>
+            {tr.detail.back}
+          </a>
+        </div>
+        <p className="empty">{tr.projects.empty}</p>
+      </>
+    );
+  }
+  const color = districtColor(project.districtId);
+  const progress = workProgress(state, project);
+  const steps = phaseSteps(state, project);
+  const events = revealedEvents(project);
+  const units = project.unitIds.map((id) => state.units[id]).filter((u) => u !== undefined);
+  const sellable = bulkSellable(state, project);
+  const rentable = bulkRentable(state, project);
+  const anyOpenDefect = units.some(hasOpenDefect);
+  const pages = pageCount(units.length);
+  const current = Math.min(page, pages - 1);
+  const shown = units.slice(current * UNITS_PER_PAGE, (current + 1) * UNITS_PER_PAGE);
+  const floors = Math.max(
+    1,
+    Math.min(state.plots[project.plotId]?.spec.floorLimit ?? 1, Math.ceil(units.length / 2)),
+  );
+  return (
+    <>
+      <div className="screen-head">
+        <h1 id="projects-title">
+          {state.districts[project.districtId]?.name} · {tr.plots.number(idNumber(project.plotId))}
+        </h1>
+        <a className="button ghost" href={projectHash.list}>
+          {tr.detail.back}
+        </a>
+      </div>
+      <div className="detail-layout">
+        <div className="detail-side">
+          <article
+            className="card project-summary"
+            style={{ '--accent': color } as React.CSSProperties}
+          >
+            <div className="summary-head">
+              <BuildingArt
+                floors={floors}
+                progressBp={progress}
+                color={color}
+                width={92}
+                height={74}
+              />
+              <div className="summary-title">
+                <span
+                  className={`tag ${project.status === 'completed' ? 'tag-green' : 'tag-yellow'}`}
+                >
+                  {project.status === 'completed'
+                    ? tr.projects.completed
+                    : tr.projects.underConstruction}
+                </span>
+                <strong className="big-number">%{Math.floor(progress / 100)}</strong>
+                <div
+                  className="progress"
+                  role="progressbar"
+                  aria-valuenow={progress / 100}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div style={{ width: `${(progress * 100) / BP_ONE}%` }} />
+                </div>
+              </div>
+            </div>
+            <ol className="phases" aria-label={tr.detail.phases}>
+              {steps.map((step) => (
+                <li key={step.phase} className={step.status} data-testid={`phase-${step.phase}`}>
+                  <span className="phase-dot" />
+                  {tr.phases[step.phase]}
+                </li>
+              ))}
+            </ol>
+            <Timeline state={state} project={project} />
+          </article>
+          <article className="card">
+            <h2>{tr.detail.events}</h2>
+            {events.length === 0 ? (
+              <p className="muted small">{tr.detail.noEvents}</p>
+            ) : (
+              <ul className="events">
+                {events.map((event) => (
+                  <li key={`${event.kind}-${event.atMs}`} data-testid={`event-${event.kind}`}>
+                    <span className="event-icon">
+                      <Icon name={EVENT_ICON[event.kind]} size={15} />
+                    </span>
+                    <div>
+                      <span>{tr.siteEvents[event.kind]}</span>
+                      <span className="muted small">
+                        {tr.inbox.day(dayNumber(state, event.atMs))}
+                        {event.extraCost > 0n && ` · +${formatTL(event.extraCost)}`}
+                        {event.delayDays > 0 && ` · ${tr.detail.delay(event.delayDays)}`}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+        </div>
+        <article className="card units-card">
+          <div className="card-title">
+            <h2>
+              {tr.detail.units} ({units.length})
+            </h2>
+            <div className="bulk">
+              <button
+                type="button"
+                className="ghost"
+                disabled={sellable.length === 0}
+                onClick={() => act((s) => sellable.reduce((st, id) => sellUnit(st, id), s))}
+              >
+                {tr.detail.sellAll}
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                disabled={rentable.length === 0}
+                onClick={() => act((s) => rentable.reduce((st, id) => rentUnit(st, id), s))}
+              >
+                {tr.detail.rentAll}
+              </button>
+            </div>
+          </div>
+          {anyOpenDefect && (
+            <p className="small defect-note">
+              <Icon name="alert" size={14} /> {tr.detail.defectNote}
+            </p>
+          )}
+          <div className="table-wrap">
+            <table className="table units-table">
+              <thead>
+                <tr>
+                  <th>{tr.detail.unit}</th>
+                  <th>{tr.detail.type}</th>
+                  <th>{tr.detail.status}</th>
+                  <th className="num">{tr.detail.price}</th>
+                  <th>{tr.detail.defect}</th>
+                  <th>{tr.detail.actions}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((unit) => (
+                  <UnitRow key={unit.id} state={state} unit={unit} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {pages > 1 && (
+            <div className="pager">
+              <button
+                type="button"
+                className="ghost"
+                disabled={current === 0}
+                onClick={() => setPage(current - 1)}
+              >
+                ‹ {tr.detail.prev}
+              </button>
+              <span className="small muted">
+                {tr.detail.pageOf(
+                  current * UNITS_PER_PAGE + 1,
+                  current * UNITS_PER_PAGE + shown.length,
+                  units.length,
+                )}
+              </span>
+              <button
+                type="button"
+                className="ghost"
+                disabled={current === pages - 1}
+                onClick={() => setPage(current + 1)}
+              >
+                {tr.detail.next} ›
+              </button>
+            </div>
+          )}
+        </article>
+      </div>
+    </>
+  );
+}
