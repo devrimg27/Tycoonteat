@@ -15,6 +15,11 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   complaint: 'alert',
   unit_sold: 'cash',
   rent_collected: 'cash',
+  reputation: 'rich',
+  office_closed: 'company',
+  loan_taken: 'cash',
+  loan_repaid: 'cash',
+  loan_late: 'alert',
 };
 
 function markAllRead(state: GameState): GameState {

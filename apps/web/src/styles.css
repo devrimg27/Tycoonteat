@@ -1812,6 +1812,401 @@ td .dot {
   }
 }
 
+/* ---------- Sales (project detail) ---------- */
+
+.detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sales-card {
+  border-top: 4px solid var(--green);
+}
+
+.sales-card h3,
+.bank-card h3,
+.company-income h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sales-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.pricing,
+.office-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.office-box {
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--green-soft);
+}
+
+.office-box .ghost {
+  align-self: flex-start;
+}
+
+.price-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.price-rows li {
+  display: grid;
+  grid-template-columns: 44px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.price-type {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stepper .ghost {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font-size: 15px;
+}
+
+.premium {
+  min-width: 52px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.premium.up {
+  color: var(--green);
+}
+
+.premium.down {
+  color: var(--terracotta);
+}
+
+.quote {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.quote strong {
+  font-size: 13px;
+}
+
+.office {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.office-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.office-row > .small:first-child {
+  min-width: 92px;
+}
+
+.agents {
+  display: inline-flex;
+  min-width: 24px;
+  color: var(--green);
+}
+
+.seats {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.seat {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--green);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.seat.full {
+  background: var(--green);
+  animation: pop 0.3s ease both;
+}
+
+.close-office {
+  align-self: flex-start;
+  color: var(--terracotta);
+}
+
+.result.good {
+  color: var(--green);
+  font-weight: 500;
+}
+
+.result.bad {
+  color: var(--terracotta);
+}
+
+.buyer-talk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 12px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--surface), var(--bg));
+  animation: rise 0.3s ease both;
+}
+
+.buyer-talk .owner-head,
+.buyer-talk .patience,
+.buyer-talk .bubble {
+  grid-column: 1;
+}
+
+.buyer-talk .ask-row,
+.buyer-talk .offer-label,
+.buyer-talk > .muted,
+.buyer-talk input[type='range'],
+.buyer-talk .deal-actions {
+  grid-column: 2;
+}
+
+.buyer-talk .ask-row {
+  grid-row: 1;
+}
+
+.buyer-talk input[type='range'] {
+  width: 100%;
+  accent-color: var(--green);
+}
+
+.unit-actions .talk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border: none;
+  border-radius: 8px;
+  background: var(--green);
+  color: #fff;
+  font-size: 12px;
+  animation: pop 0.3s ease both;
+}
+
+/* ---------- Company: reputation and bank ---------- */
+
+.effects {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.score-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.score {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.score strong {
+  font-size: 28px;
+  color: var(--navy-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.score-meta {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.score-meter div {
+  background: linear-gradient(90deg, var(--terracotta), var(--yellow), var(--green));
+}
+
+.loan-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--blue-soft);
+}
+
+.loan-form input[type='range'] {
+  width: 100%;
+  accent-color: var(--blue);
+}
+
+.loans {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.loans li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.block {
+  display: block;
+}
+
+/* ---------- Milestone card ---------- */
+
+.milestone-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgb(19 34 56 / 55%);
+  animation: fade 0.25s ease both;
+}
+
+.milestone-card {
+  --accent: var(--yellow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(360px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border-top: 6px solid var(--accent);
+  background: radial-gradient(circle at 50% 0%, #2a3f5c, var(--navy));
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 35%);
+  animation: pop 0.35s ease both;
+}
+
+.milestone-card.first_building {
+  --accent: var(--blue);
+}
+
+.milestone-card.first_million {
+  --accent: var(--green);
+}
+
+.milestone-label {
+  color: var(--yellow);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.milestone-art {
+  position: relative;
+}
+
+.milestone-coin {
+  position: absolute;
+  top: 6px;
+  right: -10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--yellow);
+  color: var(--navy);
+  animation: pop 0.5s ease 0.2s both;
+}
+
+.milestone-card h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.milestone-card p {
+  margin: 0;
+  color: #c9d4e0;
+  font-size: 13px;
+}
+
+.milestone-facts {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin: 4px 0;
+}
+
+.milestone-facts dt {
+  color: #c9d4e0;
+  font-size: 11px;
+}
+
+.milestone-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.milestone-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.milestone-actions .primary {
+  align-self: auto;
+}
+
+.milestone-actions .ghost {
+  border-color: rgb(255 255 255 / 30%);
+  background: transparent;
+  color: #fff;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -2215,6 +2610,12 @@ dd.bad {
   font-weight: 500;
 }
 
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes pulse {
   from {
     opacity: 0.65;
@@ -2289,6 +2690,16 @@ dd.bad {
 
   .units-card .table-wrap {
     max-height: none;
+  }
+
+  .sales-grid,
+  .buyer-talk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .buyer-talk > * {
+    grid-column: 1 !important;
+    grid-row: auto !important;
   }
 }
 

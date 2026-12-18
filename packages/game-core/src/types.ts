@@ -4,6 +4,7 @@
  */
 import type {
   Amenity,
+  MilestoneKind,
   DistrictDemand,
   Negotiator,
   OfferOutcome,
@@ -94,6 +95,37 @@ export interface ProjectSiteEvent {
   revealed: boolean;
 }
 
+/** A walk-in buyer talking to the sales office about one unit. */
+export interface BuyerTalk {
+  unitId: Id;
+  /** Display name (fictional). */
+  name: string;
+  /** Hidden highest price, current bid, patience and trait. */
+  negotiator: Negotiator;
+  /** The player's last asking price in this conversation. */
+  lastAsk: bigint | null;
+  /** The buyer's last answer in this conversation. */
+  lastOutcome: OfferOutcome | null;
+}
+
+/** Sales office with a show flat at a project. */
+export interface SalesOffice {
+  openedAtMs: number;
+  agents: number;
+  /** Clock time between two walk-in buyers with the current agents and reputation. */
+  leadIntervalMs: number;
+  /** Walk-in buyers have been arriving since this time (see packages/economy office.ts). */
+  leadsAnchorMs: number;
+  /** Payroll accrues from this time... */
+  payrollSinceMs: number;
+  /** ...and this much of it is already paid. */
+  payrollPaid: bigint;
+  talk: BuyerTalk | null;
+}
+
+/** Asking price above (+) or below (−) market per unit type, in bp. */
+export type Pricing = Record<UnitType, number>;
+
 export interface Project {
   id: Id;
   plotId: Id;
@@ -119,6 +151,9 @@ export interface Project {
   status: 'under_construction' | 'completed';
   unitIds: Id[];
   buildingId: Id | null;
+  /** Asking premium per unit type used when the project's units are listed. */
+  pricing: Pricing;
+  salesOffice: SalesOffice | null;
 }
 
 export interface Building {
@@ -138,6 +173,8 @@ export interface Payment {
 
 export interface Sale {
   kind: 'presale' | 'completion';
+  /** 'broker': listed on the market; 'office': agreed with a walk-in buyer. */
+  channel: 'broker' | 'office';
   listedAtMs: number;
   closesAtMs: number;
   /** Agreed (VAT-inclusive) price paid by the buyer. */
@@ -207,7 +244,12 @@ export type InboxKind =
   | 'defects_found'
   | 'unit_sold'
   | 'complaint'
-  | 'rent_collected';
+  | 'rent_collected'
+  | 'reputation'
+  | 'office_closed'
+  | 'loan_taken'
+  | 'loan_repaid'
+  | 'loan_late';
 
 export interface InboxMessage {
   id: Id;
@@ -219,6 +261,28 @@ export interface InboxMessage {
   detail?: string;
   amount: bigint | null;
   read: boolean;
+}
+
+/** A bullet bank loan: principal and simple interest are due at maturity or on early repayment. */
+export interface Loan {
+  id: Id;
+  principal: bigint;
+  /** Annual interest rate fixed when the loan was taken. */
+  rateBp: number;
+  takenAtMs: number;
+  termMonths: number;
+  dueAtMs: number;
+}
+
+export interface CreditHistory {
+  repaidLoans: number;
+  latePayments: number;
+}
+
+export interface Milestone {
+  atMs: number;
+  /** True once the player closed the card. */
+  seen: boolean;
 }
 
 export interface GameState {
@@ -238,4 +302,8 @@ export interface GameState {
   buildings: Record<Id, Building>;
   units: Record<Id, Unit>;
   inbox: InboxMessage[];
+  /** Open bank loans. */
+  loans: Loan[];
+  credit: CreditHistory;
+  milestones: Record<MilestoneKind, Milestone | null>;
 }

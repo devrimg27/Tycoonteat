@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatTL } from '@tycoon/economy';
 import {
   advance,
   buyPlot,
@@ -60,7 +61,7 @@ describe('messageText', () => {
     expect(texts).toContain('Ataşehir projen tamamlandı. 4 daire teslime hazır.');
     expect(texts.some((t) => /^1\+1 dairen satıldı \(Ataşehir\): ₺/.test(t))).toBe(true);
     expect(texts.some((t) => /^Arsa #\d+ \(Ataşehir\) artık senin\. Ödenen: ₺/.test(t))).toBe(true);
-    expect(texts.at(-1)).toMatch(/^Kira tahsil edildi: ₺/);
+    expect(texts).toContain('Ataşehir teslimatı itibarını artırdı: +%2,5.');
   });
   it('degrades gracefully for references that no longer exist', () => {
     const s = newGame({ seed: 1, companyName: 'A' });
@@ -80,6 +81,24 @@ describe('messageText', () => {
       'Arsa #1 zemin etüdü tamamlandı: .',
     );
     expect(messageText(s, { ...base, kind: 'rent_collected' })).toBe('Kira tahsil edildi: ₺0.');
+    expect(messageText(s, { ...base, kind: 'reputation', detail: '-120' })).toBe(
+      ' teslimatı itibarını düşürdü: −%1,2.',
+    );
+    expect(messageText(s, { ...base, kind: 'reputation' })).toBe(
+      ' teslimatı itibarını artırdı: +%0.',
+    );
+    expect(messageText(s, { ...base, kind: 'office_closed' })).toBe(
+      ' satış ofisi kapandı: satılacak daire kalmadı.',
+    );
+    expect(messageText(s, { ...base, kind: 'loan_taken', amount: 100_000_000n })).toBe(
+      `Banka krediyi hesabına yatırdı: ${formatTL(100_000_000n)}.`,
+    );
+    expect(messageText(s, { ...base, kind: 'loan_repaid' })).toBe(
+      'Kredi kapandı. Bankaya ödenen: ₺0.',
+    );
+    expect(messageText(s, { ...base, kind: 'loan_late' })).toBe(
+      'Kredi vadesinde nakit yetmedi! Banka ₺0 çekti; kredi notun düştü.',
+    );
     expect(messageText(s, { ...base, kind: 'plot_bought', refId: 'p404' })).toBe(
       'Arsa #404 () artık senin. Ödenen: ₺0.',
     );
@@ -91,7 +110,7 @@ describe('ticker', () => {
     const s = played();
     const items = tickerItems(s);
     expect(items).toHaveLength(3 + 1 + 5);
-    expect(items[0]).toMatch(/^Kira tahsil edildi/);
+    expect(items[0]).toBe(messageText(s, s.inbox.at(-1)!));
     expect(items[3]).toBe('USD/TRY ₺42,50 (referans kur)');
     expect(items[4]).toBe('Kadıköy: 2+1 ₺110.000/m² · aylık talep 30 daire · satışta 0 ilan');
   });
@@ -184,5 +203,82 @@ describe('screen helpers', () => {
       landowner: 0,
     });
     expect(drawnFloors(s, project)).toBe(2);
+  });
+});
+
+describe('sales view helpers', () => {
+  it('quotes every unit type of a project from game-core listing terms', async () => {
+    const { typeQuotes } = await import('../src/game/sales');
+    const { listingDays, referencePrice, setPricing } = await import('@tycoon/game-core');
+    let s = newGame({ seed: 4, companyName: 'Test' });
+    s = { ...s, cash: 10n ** 14n };
+    const plot = Object.values(s.plots).find((p) => p.districtId === 'kadikoy')!;
+    s = startProject(buyPlot(s, plot.id), {
+      plotId: plot.id,
+      mix: { '1+1': 2, '2+1': 1, '3+1': 0, luxury: 0 },
+      quality: 'standard',
+      subcontractor: 'standard',
+      amenities: [],
+      targetBuyer: 'family',
+      saleMode: 'hold',
+    });
+    const project = Object.values(s.projects)[0]!;
+    s = setPricing(s, project.id, '1+1', 500);
+    const quotes = typeQuotes(s, s.projects[project.id]!);
+    expect(quotes.map((q) => [q.type, q.left, q.premiumBp])).toEqual([
+      ['1+1', 2, 500],
+      ['2+1', 1, 0],
+    ]);
+    const unit = s.units[project.unitIds[0]!]!;
+    const input = {
+      nowMs: s.nowMs,
+      msPerGameDay: s.msPerGameDay,
+      reputationBp: s.reputationBp,
+      district: s.districts.kadikoy!,
+      project: s.projects[project.id]!,
+      unit,
+      listed: 0,
+      askingPremiumBp: 500,
+      disclose: false,
+    };
+    expect(quotes[0]!.price).toBe(referencePrice(input));
+    expect(quotes[0]!.days).toBe(listingDays(input));
+    const sold = sellUnit(s, project.unitIds[2]!);
+    expect(typeQuotes(sold, sold.projects[project.id]!)[1]).toMatchObject({ left: 0, price: 0n });
+    expect(typeQuotes({ ...s, districts: {} }, s.projects[project.id]!)).toEqual([]);
+  });
+
+  it('formats rates and speed and sizes loans', async () => {
+    const { askForBp, daysFromNow, loanAmountAt, loanQuote, rateText, speedFactorText } =
+      await import('../src/game/sales');
+    expect(rateText(2_500)).toBe('25');
+    expect(rateText(2_450)).toBe('24,5');
+    expect(speedFactorText(5_000)).toBe('1,00');
+    expect(speedFactorText(10_000)).toBe('1,30');
+    expect(askForBp(1_000_000n, 11_000)).toBe(1_100_000n);
+    const s = { ...newGame({ seed: 1, companyName: 'A' }), nowMs: DAY * 3 };
+    expect(daysFromNow(s, DAY * 5 + 1)).toBe(3);
+    expect(daysFromNow(s, 0)).toBe(0);
+    expect(loanAmountAt(5_000_000n, 50, 100)).toBe(10_000_000n);
+    expect(loanAmountAt(1_010_000_000n, 0, 100)).toBe(10_000_000n);
+    expect(loanAmountAt(1_010_000_000n, 100, 100)).toBe(1_010_000_000n);
+    expect(loanAmountAt(1_010_000_000n, 50, 100)).toBe(510_000_000n);
+    expect(loanQuote(100_000_000n, 1_800, 12)).toEqual({
+      principal: 100_000_000n,
+      fee: 1_000_000n,
+      interest: 18_000_000n,
+      dueTotal: 118_000_000n,
+    });
+  });
+
+  it('milestone card text comes from the state', async () => {
+    const { milestoneCardData } = await import('../src/components/MilestoneCard');
+    const s = played();
+    expect(milestoneCardData(s, 'first_building')).toMatchObject({
+      kind: 'first_building',
+      title: 'İlk binan tamamlandı!',
+      company: 'Test',
+    });
+    expect(milestoneCardData(s, 'first_million').day).toBe('Gün 0');
   });
 });

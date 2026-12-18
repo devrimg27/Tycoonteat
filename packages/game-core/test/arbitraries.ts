@@ -11,6 +11,15 @@ import {
 import {
   GameError,
   advance,
+  askBuyer,
+  closeSalesOffice,
+  endBuyerTalk,
+  openSalesOffice,
+  repayLoan,
+  setAgents,
+  setPricing,
+  startBuyerTalk,
+  takeLoan,
   buyPlot,
   collectIncome,
   commissionSurvey,
@@ -39,6 +48,10 @@ type Action =
   | { t: 'repair'; i: number; n: number }
   | { t: 'rent'; i: number; n: number }
   | { t: 'collect' }
+  | { t: 'price'; i: number; type: number; premium: number }
+  | { t: 'office'; i: number; op: number; agents: number }
+  | { t: 'talk'; i: number; n: number; askBp: number }
+  | { t: 'loan'; amountTl: number; term: number; repay: boolean }
   | { t: 'wait'; days: number; extraMs: number };
 
 const actionArb: fc.Arbitrary<Action> = fc.oneof(
@@ -68,6 +81,30 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   }),
   fc.record({ t: fc.constant('rent' as const), i: fc.nat(400), n: fc.integer({ min: 1, max: 8 }) }),
   fc.record({ t: fc.constant('collect' as const) }),
+  fc.record({
+    t: fc.constant('price' as const),
+    i: fc.nat(40),
+    type: fc.nat(3),
+    premium: fc.integer({ min: -2_000, max: 3_000 }),
+  }),
+  fc.record({
+    t: fc.constant('office' as const),
+    i: fc.nat(40),
+    op: fc.nat(2),
+    agents: fc.integer({ min: 1, max: 5 }),
+  }),
+  fc.record({
+    t: fc.constant('talk' as const),
+    i: fc.nat(40),
+    n: fc.nat(400),
+    askBp: fc.integer({ min: 8_000, max: 12_000 }),
+  }),
+  fc.record({
+    t: fc.constant('loan' as const),
+    amountTl: fc.integer({ min: 50_000, max: 20_000_000 }),
+    term: fc.nat(2),
+    repay: fc.boolean(),
+  }),
   fc.record({ t: fc.constant('wait' as const), days: fc.nat(200), extraMs: fc.nat(59_999) }),
 );
 
@@ -136,6 +173,35 @@ function apply(state: GameState, action: Action): GameState {
       return eachUnit(state, units, action.i, action.n, rentUnit);
     case 'collect':
       return collectIncome(state);
+    case 'price': {
+      const project = pick(Object.values(state.projects), action.i);
+      return project === undefined
+        ? state
+        : setPricing(state, project.id, UNIT_TYPES[action.type]!, action.premium);
+    }
+    case 'office': {
+      const project = pick(Object.values(state.projects), action.i);
+      if (project === undefined) return state;
+      if (action.op === 0) return openSalesOffice(state, project.id);
+      if (action.op === 1) return setAgents(state, project.id, action.agents);
+      return closeSalesOffice(state, project.id);
+    }
+    case 'talk': {
+      const project = pick(Object.values(state.projects), action.i);
+      if (project === undefined) return state;
+      const talk = project.salesOffice?.talk ?? null;
+      if (talk === null) {
+        return startBuyerTalk(state, project.id, pick(project.unitIds, action.n)!);
+      }
+      if (action.askBp > 11_800) return endBuyerTalk(state, project.id);
+      const ask = (talk.negotiator.currentAsk * BigInt(action.askBp)) / 10_000n;
+      return askBuyer(state, project.id, ask);
+    }
+    case 'loan': {
+      const open = state.loans[0];
+      if (action.repay && open !== undefined) return repayLoan(state, open.id);
+      return takeLoan(state, BigInt(action.amountTl) * 100n, [6, 12, 24][action.term]!);
+    }
     case 'wait':
       return advance(
         state,

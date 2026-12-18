@@ -1,12 +1,15 @@
 import { formatTL, formatUSD } from '@tycoon/economy';
+import { officeMonthlyPayroll } from '@tycoon/economy';
 import {
-  collectIncome,
+  bankOffer,
   monthlyIncomeRate,
   netWorth,
   netWorthUsdCents,
   pendingIncome,
   type GameState,
 } from '@tycoon/game-core';
+import { BankCard } from '../components/BankCard';
+import { rateText, speedFactorText } from '../game/sales';
 import office from '../assets/placeholder/container-office.svg';
 import { Donut, type DonutPart } from '../components/Donut';
 import { Icon, type IconName } from '../components/Icon';
@@ -51,9 +54,13 @@ export function assetCounts(
 }
 
 export function CompanyScreen() {
-  const { state, act } = useGame();
+  const { state } = useGame();
   const worth = netWorth(state);
   const pending = pendingIncome(state);
+  const payroll = Object.values(state.projects).reduce(
+    (sum, p) => sum + (p.salesOffice === null ? 0n : officeMonthlyPayroll(p.salesOffice.agents)),
+    0n,
+  );
   const parts: DonutPart[] = [
     { label: tr.company.cash, value: worth.cash, color: '#2e9e6b' },
     { label: tr.company.receivables, value: worth.receivables, color: '#ffc21a' },
@@ -90,6 +97,15 @@ export function CompanyScreen() {
                   <dd>{formatTL(p.value)}</dd>
                 </div>
               ))}
+              <div>
+                <dt>
+                  <span className="dot" style={{ background: '#b3261e' }} />
+                  {tr.company.debt}
+                </dt>
+                <dd className={worth.debt > 0n ? 'bad' : ''}>
+                  {worth.debt > 0n ? `−${formatTL(worth.debt)}` : formatTL(0n)}
+                </dd>
+              </div>
             </dl>
           </div>
         </article>
@@ -110,23 +126,27 @@ export function CompanyScreen() {
             </div>
             <div>
               <dt>
-                <Icon name="rich" size={14} /> {tr.company.reputation}
+                <Icon name="people" size={14} /> {tr.company.payroll}
               </dt>
-              <dd>{formatPercentBp(state.reputationBp)}</dd>
+              <dd>{formatTL(payroll)}</dd>
             </div>
           </dl>
+          <p className="muted small">{tr.company.autoCollect}</p>
+          <h3>
+            <Icon name="rich" size={14} /> {tr.reputation.title}{' '}
+            <span data-testid="reputation">{formatPercentBp(state.reputationBp)}</span>
+          </h3>
           <div className="meter reputation">
             <div style={{ width: `${state.reputationBp / 100}%` }} />
           </div>
-          <button
-            type="button"
-            className="primary"
-            disabled={pending === 0n}
-            onClick={() => act(collectIncome)}
-          >
-            <Icon name="cash" size={16} /> {tr.company.collect}
-          </button>
+          <ul className="effects small">
+            <li>{tr.reputation.speed(speedFactorText(state.reputationBp))}</li>
+            <li>{tr.reputation.rate(rateText(bankOffer(state).rateBp))}</li>
+            <li>{tr.reputation.land}</li>
+          </ul>
+          <p className="muted small">{tr.reputation.hint}</p>
         </article>
+        <BankCard />
         <article className="card">
           <h2>{tr.company.assets}</h2>
           <div className="asset-grid">

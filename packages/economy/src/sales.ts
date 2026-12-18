@@ -57,6 +57,15 @@ export function presale(completionPrice: Kurus, daysUntilCompletion: number): Sa
   return withCommission(price, applyBp(price, SALES.presaleDownPaymentBp));
 }
 
+/**
+ * Sale at a price agreed with a buyer (no further discount): all cash at signing for a finished
+ * unit, the presale down payment at signing and the rest at delivery for a unit being built.
+ */
+export function agreedSale(price: Kurus, presold: boolean): SaleCash {
+  assertNonNegativeMoney(price, 'price');
+  return withCommission(price, presold ? applyBp(price, SALES.presaleDownPaymentBp) : price);
+}
+
 /** Default gross annual rent yield (bp) of a unit type. */
 export function rentYieldBp(type: UnitType): number {
   return RENT_YIELD_BP[type];

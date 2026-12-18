@@ -225,3 +225,6 @@ export const OWNER_LAST_NAMES = [
   'Erdem',
   'Aksoy',
 ] as const;
+
+/** Range (bp) of the asking premium the player can set per unit type: −20% to +30%. */
+export const PRICING_RANGE_BP = { min: -2_000, max: 3_000 } as const;

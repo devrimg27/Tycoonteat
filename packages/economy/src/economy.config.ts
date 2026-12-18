@@ -430,3 +430,112 @@ export const DEFECTS = {
   /** Reputation lost per complaint. */
   complaintReputationBp: 150,
 } as const;
+
+// ---------------------------------------------------------------------------
+// Reputation (reputation.ts)
+// ---------------------------------------------------------------------------
+
+/** Days in a week, for the late-delivery penalty. Fixed by definition, not tunable. */
+export const DAYS_PER_WEEK_FOR_REPUTATION = 7;
+
+export const REPUTATION = {
+  /** Monthly demand multiplier at 0% reputation; it rises linearly to demandAtMaxBp at 100%. */
+  demandAtZeroBp: 7_000,
+  /** Monthly demand multiplier at 100% reputation (10,000 at 50%). */
+  demandAtMaxBp: 13_000,
+  /** Reputation change when a building of this quality is delivered. */
+  deliveryQualityBp: { economy: -100, standard: 50, premium: 150, luxury: 250 },
+  /** Bonus for delivering on or before the date promised at the start. */
+  onTimeBonusBp: 200,
+  /** Penalty per started game week of delay. */
+  lateBpPerWeek: 60,
+  /** Largest penalty one late delivery can cause. */
+  maxLatePenaltyBp: 600,
+  /** Buyers' highest acceptable price moves by up to this much at 0% or 100% reputation. */
+  buyerReserveShiftBp: 300,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Sales office, agents and walk-in buyers (office.ts)
+// ---------------------------------------------------------------------------
+
+export const SALES_OFFICE = {
+  /** Fixed cost of a sales office with a show flat. */
+  setupFixed: 15_000_000n,
+  /** Extra setup cost per unit of the project. */
+  setupPerUnit: 1_000_000n,
+  /** Monthly salary of one sales agent. */
+  agentMonthlySalary: 4_500_000n,
+  /** Agents one office can employ. */
+  maxAgents: 5,
+  /** Walk-in buyers one agent brings per game month at 50% reputation. */
+  leadsPerAgentPerMonth: 2,
+  /** Walk-in buyers that wait at most; further visitors leave. */
+  maxWaitingLeads: 3,
+  /** Extra monthly demand for the project's listed units while the office is open. */
+  listingDemandBoostBp: 2_000,
+} as const;
+
+/**
+ * Buyer behaviour per trait (the negotiation engine is the owners' one; see OWNER_TRAIT_PROFILES
+ * for patience, concession, closeEnough and lowball margin).
+ * - reserveBp: hidden highest price the buyer accepts, as a share of the unit's market value.
+ * - openingBidBp: the buyer's first bid as a share of the market value.
+ */
+export const BUYER_TRAIT_PROFILES = {
+  stubborn: { reserveBp: [9_500, 10_100], openingBidBp: [8_300, 8_800] },
+  hasty: { reserveBp: [10_000, 10_800], openingBidBp: [8_800, 9_300] },
+  suspicious: { reserveBp: [9_700, 10_400], openingBidBp: [8_500, 9_000] },
+} as const;
+
+/** Buyer negotiation limits. */
+export const BUYER_NEGOTIATION = {
+  /** Highest ask the ask slider allows, as a share of the buyer's current bid. */
+  maxAskShareBp: 15_000,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Bank loans and credit score (loans.ts)
+// ---------------------------------------------------------------------------
+
+export const LOANS = {
+  /** Highest possible credit score. */
+  maxScore: 1_000,
+  /** Score points at 100% reputation (linear). */
+  reputationPoints: 400,
+  /** Score points with no debt, falling linearly to 0 when debt reaches equity. */
+  leveragePoints: 300,
+  /** History points of a company that never borrowed. */
+  historyBasePoints: 150,
+  /** History points per loan repaid on time. */
+  repaidLoanPoints: 30,
+  /** Most history points repaid loans can bring. */
+  maxHistoryPoints: 300,
+  /** History points lost per late repayment. */
+  latePaymentPoints: 150,
+  /** Lowest score the bank lends to. */
+  minScore: 350,
+  /** Debt limit as a share of equity at the maximum score (0 at the minimum score). */
+  maxDebtToEquityBp: 15_000,
+  /** Annual interest at the maximum score. */
+  baseRateBp: 1_800,
+  /** Extra annual interest per score point below the maximum. */
+  spreadBpPerPoint: 2,
+  /** One-off bank fee on the principal. */
+  originationFeeBp: 100,
+  /** Smallest loan the bank grants. */
+  minPrincipal: 10_000_000n,
+  /** Loan terms on offer, in game months. */
+  termMonths: [6, 12, 24],
+  /** Day count of a banking year (30/360). */
+  daysPerYear: 360,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Milestones (milestones.ts)
+// ---------------------------------------------------------------------------
+
+export const MILESTONES = {
+  /** Gain in net worth over the starting capital that counts as the first million: ₺1,000,000. */
+  firstMillionGain: 100_000_000n,
+} as const;

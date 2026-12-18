@@ -8,13 +8,7 @@ import {
   QUALITY_PRICE_FACTOR_BP,
   type SALE_MODES,
 } from './economy.config';
-import {
-  fittedMonthlyDemand,
-  fittedPriceFactorBp,
-  targetBuyerFit,
-  type BuyerFit,
-  type TargetBuyer,
-} from './buyers';
+import { fittedPriceFactorBp, targetBuyerFit, type BuyerFit, type TargetBuyer } from './buyers';
 import {
   buildingCost,
   constructionCost,
@@ -35,7 +29,15 @@ import {
 } from './demand';
 import type { Kurus } from './money';
 import { landownerUnits } from './negotiation';
-import { completionSale, monthlyRent, presale, rentYieldBp } from './sales';
+import { listingMonthlyDemand } from './office';
+import {
+  agreedSale,
+  completionSale,
+  monthlyRent,
+  presale,
+  rentYieldBp,
+  type SaleCash,
+} from './sales';
 import { soilFoundationAdjustment, type SoilType } from './survey';
 import { corporateTax, residentialVatRateBp, titleDeedFee, vatFromGross } from './tax';
 import { assertInt, assertNonNegativeMoney } from './validate';
@@ -127,6 +129,15 @@ export function saleProceeds(
     daysUntilCompletion === null
       ? completionSale(askPrice)
       : presale(askPrice, daysUntilCompletion);
+  return proceedsOf(terms, netM2);
+}
+
+/** Proceeds of a sale at a price agreed with a buyer (see agreedSale). */
+export function negotiatedProceeds(price: Kurus, netM2: number, presold: boolean): SaleProceeds {
+  return proceedsOf(agreedSale(price, presold), netM2);
+}
+
+function proceedsOf(terms: SaleCash, netM2: number): SaleProceeds {
   const vat = vatFromGross(terms.price, residentialVatRateBp(netM2));
   const deed = titleDeedFee(terms.price).seller;
   const netAtSigning = terms.cashAtSigning - vat - deed - terms.commission;
@@ -151,6 +162,8 @@ export interface ProjectPreviewInput extends ProjectCostInput {
   saleMode: SaleMode;
   /** What the land cost the company (0 for a floor-for-land deal). */
   landCost: Kurus;
+  /** Company reputation now; it sets how fast units sell. */
+  reputationBp: number;
 }
 
 export interface UnitTypePreview {
@@ -228,7 +241,12 @@ export function projectPreview(input: ProjectPreviewInput): ProjectPreview {
     const toLandowner = landownerUnits(built, input.landownerShareBp);
     const forSale = built - toLandowner;
     const fit = targetBuyerFit(input.targetBuyer, type, input.quality, input.amenities);
-    const monthlyDemand = fittedMonthlyDemand(input.demand[type].monthlyDemand, fit.demandBp);
+    const monthlyDemand = listingMonthlyDemand(
+      input.demand[type].monthlyDemand,
+      fit.demandBp,
+      input.reputationBp,
+      false,
+    );
     const listed = input.unitsOnSale[type];
     assertInt(listed, `unitsOnSale.${type}`);
     let typeRevenue = 0n;

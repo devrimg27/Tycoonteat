@@ -14,7 +14,7 @@ import {
   type StartProjectInput,
 } from '@tycoon/game-core';
 import { defaultDesign } from '../src/game/projects';
-import { openWithSave, rewindSave } from './fixtures';
+import { closeMilestones, milestonesSeen, openWithSave, rewindSave } from './fixtures';
 
 const DAYS = 600;
 
@@ -23,7 +23,7 @@ test('design → preview → build → presales close → cash matches the simul
 }) => {
   test.setTimeout(60_000);
   let state = newGame({ seed: 11, companyName: 'Test Yapı' });
-  state = { ...state, cash: state.cash * 20n };
+  state = milestonesSeen({ ...state, cash: state.cash * 20n });
   const plot = Object.values(state.plots)
     .filter((p) => p.districtId === 'kadikoy')
     .sort((a, b) => b.spec.areaM2 - a.spec.areaM2)[0]!;
@@ -69,6 +69,7 @@ test('design → preview → build → presales close → cash matches the simul
 
   await page.getByRole('button', { name: 'İnşaata başla' }).click();
   await expect(page).toHaveURL(/#\/projeler\/pr\d+$/);
+  await closeMilestones(page, 'İlk projen başladı!');
   await expect(page.getByTestId('phase-foundation')).toHaveClass(/active/);
   const units = page.locator('tbody tr');
   await expect(units).toHaveCount(expected.units);
@@ -76,6 +77,7 @@ test('design → preview → build → presales close → cash matches the simul
 
   // The game is closed for DAYS game days; reopening advances the state analytically.
   await rewindSave(page, DAYS * state.msPerGameDay, page.url().slice(page.url().indexOf('#')));
+  await closeMilestones(page, 'İlk binan tamamlandı!');
   await expect(page.getByText('Tamamlandı').first()).toBeVisible();
   for (const phase of ['foundation', 'structure', 'finishing', 'landscaping']) {
     await expect(page.getByTestId(`phase-${phase}`)).toHaveClass(/done/);

@@ -53,7 +53,7 @@ describe('advance', () => {
       unitIds: project.unitIds,
     });
     for (const id of project.unitIds) expect(after.units[id]!.built).toBe(true);
-    expect(after.inbox.at(-1)).toMatchObject({
+    expect(after.inbox.at(-2)).toMatchObject({
       kind: 'construction_done',
       refId: project.id,
       atMs: project.finishAtMs,

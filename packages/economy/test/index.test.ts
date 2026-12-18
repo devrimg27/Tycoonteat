@@ -19,6 +19,11 @@ describe('@tycoon/economy entry', () => {
       'rollSiteEvents',
       'rollDefect',
       'projectPreview',
+      'reputationAfterDelivery',
+      'salesOfficeCost',
+      'creditScore',
+      'reachedFirstMillion',
+      'respondToAsk',
     ]) {
       expect(entry).toHaveProperty(name);
     }

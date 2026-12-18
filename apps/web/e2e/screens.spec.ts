@@ -1,5 +1,6 @@
-/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-5). */
+/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-6). */
 import { test } from '@playwright/test';
+import { checkMilestones, type GameState } from '@tycoon/game-core';
 import { midGameState, openWithSave } from './fixtures';
 
 const SCREENS = [
@@ -11,7 +12,7 @@ const SCREENS = [
   ['zenginler', '#/zenginler'],
 ] as const;
 
-const OUT = '../../reports/part-5';
+const OUT = '../../reports/part-6';
 
 test.describe('screenshots', () => {
   test.use({ reducedMotion: 'reduce' });
@@ -92,5 +93,53 @@ test.describe('screenshots', () => {
     await page.getByRole('button', { name: 'İstenen fiyata al' }).click();
     await page.waitForTimeout(150);
     await page.screenshot({ path: `${OUT}/pazarlik-anlasma-${size}.png` });
+
+    // Part 6: sales card with the office, a walk-in buyer negotiation, the bank.
+    await page.goto(`/#/projeler/${finished!.id}`);
+    await page.getByTestId('sales-card').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/proje-satis-${size}.png` });
+    await page
+      .getByRole('button', { name: /alıcıyla görüş/ })
+      .first()
+      .click();
+    await page.getByTestId('buyer-talk').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/proje-satis-pazarlik-${size}.png` });
+    await page.getByRole('slider', { name: 'İstediğin fiyat' }).fill('12000');
+    await page.getByRole('button', { name: 'Fiyatı söyle' }).click();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/proje-satis-karsi-teklif-${size}.png` });
+    await page.getByRole('button', { name: 'Teklifi kabul et' }).click();
+    await page.getByTestId('talk-result').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/proje-satis-anlasma-${size}.png` });
+    await page.goto('/#/sirketim');
+    await page.getByTestId('bank').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/sirketim-banka-${size}.png` });
+  });
+
+  test('milestone cards', async ({ page }, info) => {
+    const size = info.project.name === 'desktop' ? '1280x720' : '844x390';
+    const state = midGameState();
+    const unseen = (kind: keyof GameState['milestones']): GameState => {
+      const reached = checkMilestones(state);
+      return {
+        ...reached,
+        milestones: {
+          ...reached.milestones,
+          [kind]: { atMs: state.nowMs - state.msPerGameDay, seen: false },
+        },
+      };
+    };
+    for (const kind of ['first_project', 'first_building', 'first_million'] as const) {
+      await openWithSave(page, unseen(kind), undefined, '#/sehrim');
+      await page.getByTestId('milestone-card').waitFor();
+      await page.waitForTimeout(400);
+      await page.screenshot({
+        path: `${OUT}/kilometre-tasi-${kind.replace('_', '-')}-${size}.png`,
+      });
+    }
   });
 });

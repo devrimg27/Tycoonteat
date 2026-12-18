@@ -14,3 +14,7 @@ export * from './buyers';
 export * from './site';
 export * from './defects';
 export * from './preview';
+export * from './reputation';
+export * from './office';
+export * from './loans';
+export * from './milestones';

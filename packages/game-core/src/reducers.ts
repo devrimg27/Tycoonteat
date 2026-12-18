@@ -19,7 +19,6 @@ import {
   projectCost as economyProjectCost,
   projectGrossM2,
   projectPreview,
-  rentForDays,
   rentYieldBp,
   rollDefect,
   rollSiteEvents,
@@ -43,6 +42,8 @@ import { daysToMs } from './clock';
 import { GameError, mustFind } from './errors';
 import { allocateId } from './ids';
 import { listingSale, unitValue, unitsOnSale } from './market';
+import { withMilestone } from './milestones';
+import { afterUnitCommitted } from './office';
 import { currentSeller, isRefusing } from './sellers';
 import type {
   GameState,
@@ -215,6 +216,7 @@ export function previewProject(state: GameState, input: StartProjectInput): Proj
     saleMode: input.saleMode,
     // A plot still on the market is previewed at its opening asking price.
     landCost: plot.purchasePrice ?? plot.askingPrice,
+    reputationBp: state.reputationBp,
   });
 }
 
@@ -329,6 +331,8 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
     status: 'under_construction',
     unitIds,
     buildingId: null,
+    pricing: { '1+1': 0, '2+1': 0, '3+1': 0, luxury: 0 },
+    salesOffice: null,
   };
   if (input.saleMode === 'presale') {
     const listed = listedByType(state, plot.districtId);
@@ -338,6 +342,7 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
         const sale = listingSale({
           nowMs: state.nowMs,
           msPerGameDay: state.msPerGameDay,
+          reputationBp: state.reputationBp,
           district,
           project,
           unit,
@@ -367,6 +372,7 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
     inbox: [...next.inbox, message],
     projects: { ...next.projects, [projectId]: project },
     plots: { ...next.plots, [plot.id]: { ...plot, projectId } },
+    milestones: withMilestone(next.milestones, 'first_project', state.nowMs),
   };
 }
 
@@ -386,18 +392,21 @@ export function hasOpenDefect(unit: Unit): boolean {
 /**
  * Lists a unit for sale. A built unit is sold on completion terms (all cash at closing);
  * a unit under construction is presold (discount, down payment at closing, rest at delivery).
- * Price, taxes and the closing time are fixed now from packages/economy. With `disclose`, a found
+ * Price, taxes and the closing time are fixed now from packages/economy. Without an explicit
+ * premium the project's asking premium for the unit type applies. With `disclose`, a found
  * defect is disclosed: the price drops and no complaint follows. Otherwise a hidden defect leads
  * to a buyer complaint after handover.
  */
 export function sellUnit(
   state: GameState,
   unitId: string,
-  askingPremiumBp = 0,
+  askingPremiumBp?: number,
   disclose = false,
 ): GameState {
   const unit = availableUnit(state, unitId);
-  if (!Number.isSafeInteger(askingPremiumBp) || askingPremiumBp < -BP_ONE + 1) {
+  const project = mustFind(state.projects, unit.projectId, 'Project');
+  const premium = askingPremiumBp ?? project.pricing[unit.type];
+  if (!Number.isSafeInteger(premium) || premium < -BP_ONE + 1) {
     throw new GameError('INVALID_INPUT', 'askingPremiumBp must be an integer above -10,000');
   }
   if (disclose && !hasOpenDefect(unit)) {
@@ -406,19 +415,20 @@ export function sellUnit(
   const sale = listingSale({
     nowMs: state.nowMs,
     msPerGameDay: state.msPerGameDay,
+    reputationBp: state.reputationBp,
     district: mustFind(state.districts, unit.districtId, 'District'),
-    project: mustFind(state.projects, unit.projectId, 'Project'),
+    project,
     unit,
     listed: unitsOnSale(state, unit),
-    askingPremiumBp,
+    askingPremiumBp: premium,
     disclose,
   });
   const defect: UnitDefect | null =
     disclose && unit.defect !== null ? { ...unit.defect, resolution: 'disclosed' } : unit.defect;
-  return {
-    ...state,
-    units: { ...state.units, [unitId]: { ...unit, status: 'listed', defect, sale } },
-  };
+  return afterUnitCommitted(
+    { ...state, units: { ...state.units, [unitId]: { ...unit, status: 'listed', defect, sale } } },
+    unit,
+  );
 }
 
 /** Cost of repairing a unit's found defect before it is sold. */
@@ -452,55 +462,20 @@ export function rentUnit(state: GameState, unitId: string): GameState {
     throw new GameError('UNIT_NOT_AVAILABLE', `Unit ${unitId} is not available to rent`);
   }
   const rent = monthlyRent(unitValue(state, unit, false), rentYieldBp(unit.type));
-  return {
-    ...state,
-    units: {
-      ...state.units,
-      [unitId]: {
-        ...unit,
-        status: 'rented',
-        lease: { startMs: state.nowMs, monthlyRent: rent, collected: 0n },
+  return afterUnitCommitted(
+    {
+      ...state,
+      units: {
+        ...state.units,
+        [unitId]: {
+          ...unit,
+          status: 'rented',
+          lease: { startMs: state.nowMs, monthlyRent: rent, collected: 0n },
+        },
       },
     },
-  };
-}
-
-/** Rent earned by a lease up to `nowMs` but not yet collected (whole game days only). */
-export function accruedRent(state: GameState, unit: Unit): bigint {
-  if (unit.lease === null) {
-    return 0n;
-  }
-  const days = Math.floor((state.nowMs - unit.lease.startMs) / state.msPerGameDay);
-  return rentForDays(unit.lease.monthlyRent, days) - unit.lease.collected;
-}
-
-/**
- * Moves all accrued rent to cash. Computed analytically from each lease's start, so collecting
- * often or rarely yields exactly the same total.
- */
-export function collectIncome(state: GameState): GameState {
-  let total = 0n;
-  const units: Record<string, Unit> = { ...state.units };
-  for (const unit of Object.values(state.units)) {
-    const due = accruedRent(state, unit);
-    if (due > 0n && unit.lease !== null) {
-      total += due;
-      units[unit.id] = { ...unit, lease: { ...unit.lease, collected: unit.lease.collected + due } };
-    }
-  }
-  if (total === 0n) {
-    return state;
-  }
-  const alloc = allocateId(state, 'm');
-  const message: InboxMessage = {
-    id: alloc.id,
-    atMs: state.nowMs,
-    kind: 'rent_collected',
-    refId: null,
-    amount: total,
-    read: false,
-  };
-  return { ...alloc.state, cash: state.cash + total, units, inbox: [...state.inbox, message] };
+    unit,
+  );
 }
 
 /** Marks an inbox message as read. */

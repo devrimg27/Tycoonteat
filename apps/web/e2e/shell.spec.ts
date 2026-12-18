@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { RICH_LIST_NPCS, type GameState } from '@tycoon/game-core';
+import { formatTL } from '@tycoon/economy';
+import {
+  accruedRent,
+  advance,
+  collectIncome,
+  RICH_LIST_NPCS,
+  type GameState,
+} from '@tycoon/game-core';
 import { midGameState, openWithSave } from './fixtures';
 
 test('a first visit starts a new game with ₺10 Mn on day 1 at the bottom of the rich list', async ({
@@ -70,16 +77,15 @@ test('on open the save is advanced by the real time that passed', async ({ page 
   );
 });
 
-test('collecting rent moves pending rent into cash', async ({ page }) => {
-  const state: GameState = midGameState();
+test('rent and payroll are settled automatically when the game reopens', async ({ page }) => {
+  const s0 = midGameState();
+  // Thirty game days pass inside the save without settling the accounts.
+  const state: GameState = advance(s0, 30 * s0.msPerGameDay);
+  const pending = Object.values(state.units).reduce((sum, u) => sum + accruedRent(state, u), 0n);
+  expect(pending).toBeGreaterThan(0n);
+  const settled = collectIncome(state);
   await openWithSave(page, state, undefined, '#/sirketim');
-  const button = page.getByRole('button', { name: 'Kirayı tahsil et' });
-  await expect(button).toBeEnabled();
-  await button.click();
   await expect(page.getByTestId('pending-rent')).toHaveText('₺0');
-  await expect(button).toBeDisabled();
-  await page.getByRole('button', { name: /Gelen kutusu/ }).click();
-  await expect(
-    page.getByRole('complementary', { name: 'Gelen kutusu' }).locator('li').first(),
-  ).toContainText('Kira tahsil edildi');
+  await expect(page.getByTestId('cash')).toHaveText(formatTL(settled.cash));
+  await expect(page.getByText('Kira ve maaşlar her gün otomatik işlenir.')).toBeVisible();
 });

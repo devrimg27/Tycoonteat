@@ -1,9 +1,24 @@
 /** Net worth and the rich list. */
-import { BP_ONE, REFERENCE_USD_TRY_KURUS, kurusToUsdCents } from '@tycoon/economy';
+import { BP_ONE, REFERENCE_USD_TRY_KURUS, kurusToUsdCents, loanInterest } from '@tycoon/economy';
 import { RICH_LIST_NPCS } from './game.config';
 import { unitValue } from './market';
 import { receivables } from './selectors';
-import type { GameState } from './types';
+import type { GameState, Loan } from './types';
+
+/** What a loan costs to clear at `nowMs`: principal plus interest for the whole days it ran. */
+export function loanDebt(loan: Loan, nowMs: number, msPerGameDay: number): bigint {
+  const days = Math.max(0, Math.floor((nowMs - loan.takenAtMs) / msPerGameDay));
+  return loan.principal + loanInterest(loan.principal, loan.rateBp, days);
+}
+
+/** Principal plus accrued interest of every open loan. */
+export function outstandingDebt(state: GameState): bigint {
+  let total = 0n;
+  for (const loan of state.loans) {
+    total += loanDebt(loan, state.nowMs, state.msPerGameDay);
+  }
+  return total;
+}
 
 /** Breakdown of the company's net worth in kuruş. */
 export interface NetWorth {
@@ -16,11 +31,13 @@ export interface NetWorth {
   construction: bigint;
   /** Finished units that are unsold or rented, at market value without saturation. */
   units: bigint;
+  /** Bank loans with the interest accrued so far. */
+  debt: bigint;
   total: bigint;
 }
 
 /**
- * Net worth: cash + receivables + land + work in progress + finished stock. A listed or sold unit
+ * Net worth: cash + receivables + land + work in progress + finished stock − debt. A listed or sold unit
  * is counted only through its payments, never twice.
  */
 export function netWorth(state: GameState): NetWorth {
@@ -47,13 +64,15 @@ export function netWorth(state: GameState): NetWorth {
     }
   }
   const owed = receivables(state);
+  const debt = outstandingDebt(state);
   return {
     cash: state.cash,
     receivables: owed,
     land,
     construction,
     units,
-    total: state.cash + owed + land + construction + units,
+    debt,
+    total: state.cash + owed + land + construction + units - debt,
   };
 }
 

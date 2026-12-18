@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { markNavigationStart, recordScreenRendered } from './game/renderTiming';
 import { ErrorNotice } from './components/ErrorNotice';
 import { InboxPanel } from './components/InboxPanel';
+import { MilestoneCard } from './components/MilestoneCard';
 import { NavBar } from './components/NavBar';
 import { NewsTicker } from './components/NewsTicker';
 import { TopBar } from './components/TopBar';
@@ -68,6 +69,7 @@ export function App() {
       </main>
       {inboxOpen && <InboxPanel onClose={() => setInboxOpen(false)} />}
       <NewsTicker />
+      <MilestoneCard />
     </div>
   );
 }

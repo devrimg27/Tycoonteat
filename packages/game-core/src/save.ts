@@ -67,10 +67,60 @@ export function migrateV2ToV3(raw: Record<string, unknown>): Record<string, unkn
   return { ...raw, projects, units };
 }
 
+/**
+ * Version 3 → 4 (Part 6): projects gain per-type asking premiums (0) and a sales office slot
+ * (none); sales are marked as broker sales; the company gains a loan book (empty), a credit
+ * history (clean) and milestones. Milestones already reached in the save are recorded at the time
+ * they happened and marked as seen, so no old moment pops up as new.
+ */
+export function migrateV3ToV4(raw: Record<string, unknown>): Record<string, unknown> {
+  const projects: Record<string, Record<string, unknown>> = {};
+  let firstProject: number | null = null;
+  for (const [id, project] of Object.entries(
+    raw['projects'] as Record<string, Record<string, unknown>>,
+  )) {
+    projects[id] = {
+      ...project,
+      pricing: { '1+1': 0, '2+1': 0, '3+1': 0, luxury: 0 },
+      salesOffice: null,
+    };
+    const started = project['startedAtMs'] as number;
+    firstProject = firstProject === null ? started : Math.min(firstProject, started);
+  }
+  let firstBuilding: number | null = null;
+  for (const building of Object.values(
+    raw['buildings'] as Record<string, Record<string, unknown>>,
+  )) {
+    const done = building['completedAtMs'] as number;
+    firstBuilding = firstBuilding === null ? done : Math.min(firstBuilding, done);
+  }
+  const units: Record<string, Record<string, unknown>> = {};
+  for (const [id, unit] of Object.entries(
+    raw['units'] as Record<string, Record<string, unknown>>,
+  )) {
+    const sale = unit['sale'] as Record<string, unknown> | null;
+    units[id] = { ...unit, sale: sale === null ? null : { ...sale, channel: 'broker' } };
+  }
+  const seen = (atMs: number | null) => (atMs === null ? null : { atMs, seen: true });
+  return {
+    ...raw,
+    projects,
+    units,
+    loans: [],
+    credit: { repaidLoans: 0, latePayments: 0 },
+    milestones: {
+      first_project: seen(firstProject),
+      first_building: seen(firstBuilding),
+      first_million: null,
+    },
+  };
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1ToV2,
   2: migrateV2ToV3,
+  3: migrateV3ToV4,
 };
 
 const BIGINT_TAG = '$bigint';
@@ -152,7 +202,16 @@ const NUMBER_FIELDS = [
   'nextId',
   'reputationBp',
 ] as const;
-const RECORD_FIELDS = ['company', 'districts', 'plots', 'projects', 'buildings', 'units'] as const;
+const RECORD_FIELDS = [
+  'company',
+  'districts',
+  'plots',
+  'projects',
+  'buildings',
+  'units',
+  'credit',
+  'milestones',
+] as const;
 
 /** Checks the top-level shape of a migrated save so a corrupt file fails loudly on load. */
 export function assertStateShape(
@@ -172,7 +231,9 @@ export function assertStateShape(
   if (typeof raw['cash'] !== 'bigint') {
     throw new GameError('INVALID_INPUT', 'Save field cash must be a bigint');
   }
-  if (!Array.isArray(raw['inbox'])) {
-    throw new GameError('INVALID_INPUT', 'Save field inbox must be an array');
+  for (const field of ['inbox', 'loans'] as const) {
+    if (!Array.isArray(raw[field])) {
+      throw new GameError('INVALID_INPUT', `Save field ${field} must be an array`);
+    }
   }
 }

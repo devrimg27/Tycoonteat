@@ -14,6 +14,8 @@ import {
 import {
   GameError,
   advance,
+  checkMilestones,
+  collectIncome,
   loadGame,
   newGame,
   saveGame,
@@ -39,6 +41,14 @@ export interface GameApi {
 
 const GameContext = createContext<GameApi | null>(null);
 
+/**
+ * Lets game time pass: events from advance(), then rent in and payroll out (analytic, so how often
+ * this runs never changes the totals), then the milestone check.
+ */
+export function passTime(state: GameState, elapsedMs: number): GameState {
+  return checkMilestones(collectIncome(advance(state, elapsedMs)));
+}
+
 /** Restores the saved game advanced to `nowRealMs`, or starts a new one. */
 export async function restoreOrCreate(
   storage: SaveStorage,
@@ -50,7 +60,7 @@ export async function restoreOrCreate(
     return newGame({ seed, companyName: tr.defaultCompanyName });
   }
   const elapsed = Math.max(0, Math.floor(nowRealMs - stored.savedAtRealMs));
-  return advance(loadGame(stored.json), elapsed);
+  return passTime(loadGame(stored.json), elapsed);
 }
 
 /** Random 32-bit seed for a new game. */
@@ -107,7 +117,7 @@ export function GameProvider({
       const elapsed = Math.max(0, Math.floor(t - lastTickRef.current));
       lastTickRef.current = t;
       setState((s) => {
-        const next = s === null ? s : advance(s, elapsed);
+        const next = s === null ? s : passTime(s, elapsed);
         stateRef.current = next;
         return next;
       });
@@ -131,7 +141,7 @@ export function GameProvider({
       const current = stateRef.current;
       if (current === null) return;
       try {
-        const next = reducer(current);
+        const next = checkMilestones(reducer(current));
         stateRef.current = next;
         setState(next);
         setError(null);

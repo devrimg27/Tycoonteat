@@ -119,3 +119,75 @@ export const dialogue: Record<OwnerTrait, TraitDialogue> = {
 export function pickLine<T>(lines: readonly T[], seed: number): T {
   return lines[Math.abs(seed) % lines.length] as T;
 }
+
+/** Lines of a walk-in buyer at the sales office; the price is the buyer's current bid. */
+export interface BuyerDialogue {
+  greeting: readonly Line[];
+  counter: readonly Line[];
+  insulted: readonly Line[];
+  accepted: readonly Line[];
+  left: readonly string[];
+}
+
+export const buyerTraitHint: Record<OwnerTrait, string> = {
+  stubborn: 'Teklifini zor yükseltir, sabırlıdır.',
+  hasty: 'Hemen taşınmak ister, fazla bekletme.',
+  suspicious: 'Fahiş fiyata çok bozulur.',
+};
+
+export const buyerDialogue: Record<OwnerTrait, BuyerDialogue> = {
+  stubborn: {
+    greeting: [
+      (p) => `Daireyi gezdim, fena değil. Ben ${p} veririm, fazlası olmaz.`,
+      (p) => `Piyasayı biliyorum. ${p} bence yeterli bir fiyat.`,
+    ],
+    counter: [
+      (p) => `Biraz daha çıkayım: ${p}. Daha fazlası zor.`,
+      (p) => `Peki, ${p} diyelim. Ama bu son değil, bilesin.`,
+    ],
+    insulted: [
+      (p) => `O fiyata saray satılır! Benim teklifim hâlâ ${p}.`,
+      (p) => `Ciddi misiniz? ${p}, o kadar.`,
+    ],
+    accepted: [
+      (p) => `Anlaştık: ${p}. Tapu randevusunu alalım.`,
+      (p) => `Tamam, ${p}. Hayırlı olsun.`,
+    ],
+    left: ['Ben başka projelere bakayım. İyi günler.'],
+  },
+  hasty: {
+    greeting: [
+      (p) => `Hemen taşınmamız lazım! ${p} veririm, bugün imzalayalım.`,
+      (p) => `Çok beğendik. ${p} nakit hazır, hızlıca bitirelim.`,
+    ],
+    counter: [(p) => `Tamam, ${p}! Hadi uzatmayalım.`, (p) => `${p} olsun, eşim de çok istiyor.`],
+    insulted: [
+      (p) => `Vaktimiz yok ama o kadar da değil! ${p}.`,
+      (p) => `Bu fiyat olmaz. ${p} diyorum.`,
+    ],
+    accepted: [
+      (p) => `Süper, ${p}! Anahtarları ne zaman alırız?`,
+      (p) => `Oldu bu iş: ${p}. Teşekkürler!`,
+    ],
+    left: ['Beklemeye vaktimiz yok, başka yere bakıyoruz.'],
+  },
+  suspicious: {
+    greeting: [
+      (p) => `İskân durumu ne? Neyse… ${p} veririm, o da çok.`,
+      (p) => `Müteahhitlere pek güvenmem. Teklifim ${p}.`,
+    ],
+    counter: [
+      (p) => `Hmm… ${p}. Ama her şeyi sözleşmeye yazacağız.`,
+      (p) => `Biraz çıkarım: ${p}. Daha fazlası şüpheli.`,
+    ],
+    insulted: [
+      (p) => `Beni enayi mi sandınız? ${p}, o kadar!`,
+      (p) => `Bu fiyat kazık. Teklifim ${p}.`,
+    ],
+    accepted: [
+      (p) => `Peki, ${p}. Avukatım her şeye bakacak.`,
+      (p) => `Tamam… ${p}. Ama kusur çıkarsa haberiniz olsun.`,
+    ],
+    left: ['Bu işte bir terslik var. Ben gidiyorum.'],
+  },
+};

@@ -309,10 +309,7 @@ describe('rentUnit / collectIncome', () => {
     expect(accruedRent(later, later.units[unitId]!)).toBe((rent * 45n) / 30n);
     const collected = collectIncome(later);
     expect(collected.cash).toBe(later.cash + (rent * 45n) / 30n);
-    expect(collected.inbox.at(-1)).toMatchObject({
-      kind: 'rent_collected',
-      amount: (rent * 45n) / 30n,
-    });
+    expect(collected.inbox).toBe(later.inbox);
     expect(collectIncome(collected)).toBe(collected);
   });
   it('collecting often or once yields the same total', () => {

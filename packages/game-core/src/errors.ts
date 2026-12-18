@@ -13,7 +13,16 @@ export type GameErrorCode =
   | 'INVALID_INPUT'
   | 'OWNER_REFUSES'
   | 'NO_FLOOR_FOR_LAND_OFFER'
-  | 'NO_DEFECT';
+  | 'NO_DEFECT'
+  | 'OPEN_DEFECT'
+  | 'OFFICE_OPEN'
+  | 'NO_OFFICE'
+  | 'NOTHING_TO_SELL'
+  | 'NO_BUYER_WAITING'
+  | 'TALK_IN_PROGRESS'
+  | 'NO_TALK'
+  | 'LOAN_LIMIT'
+  | 'NOT_ENOUGH_CREDIT';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

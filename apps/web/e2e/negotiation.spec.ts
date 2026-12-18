@@ -2,12 +2,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { applyBp, formatTL, titleDeedFee } from '@tycoon/economy';
 import { makeOffer, newGame, type GameState, type Plot } from '@tycoon/game-core';
-import { openWithSave } from './fixtures';
+import { milestonesSeen, openWithSave } from './fixtures';
 
 /** A fresh company with enough cash for any plot. */
 function freshGame(): GameState {
   const s = newGame({ seed: 2026, companyName: 'Pazarlık A.Ş.' });
-  return { ...s, cash: s.cash * 30n };
+  return milestonesSeen({ ...s, cash: s.cash * 30n });
 }
 
 function plotWith(state: GameState, trait: 'stubborn' | 'hasty' | 'suspicious'): Plot {

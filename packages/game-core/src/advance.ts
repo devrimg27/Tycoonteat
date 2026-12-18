@@ -1,21 +1,38 @@
 /**
  * Applies elapsed time analytically. Nothing is simulated day by day: every pending event
- * (survey result, site event, construction finish, sale closing, payment, buyer complaint) has a
+ * (survey result, site event, construction finish, sale closing, payment, buyer complaint, loan
+ * maturity) has a
  * fixed time stored in the state, and advance() applies exactly those that fall inside the window
  * in a total order. Applying an event may schedule new ones (a finished building lists its units
- * in completion-sale mode); they join the same time-ordered queue. Rent is a rate: it accrues from
- * each lease's start and is computed on collection.
+ * in completion-sale mode); they join the same time-ordered queue. Rent and payroll are rates: they
+ * accrue from a start time and are settled on collection, when an office closes and before a loan
+ * falls due (the bank sees the cash the company really has).
  *
  * Because every event time is fixed when the event is scheduled and events apply in a total order,
  * splitting a window never changes the result: advance(s, a + b) equals advance(advance(s, a), b).
  */
-import { reputationAfterComplaint, type UnitType } from '@tycoon/economy';
+import {
+  deliveryReputationDeltaBp,
+  leadIntervalMs,
+  reanchorLeads,
+  reputationAfterComplaint,
+  reputationAfterDelivery,
+  type MilestoneKind,
+  type UnitType,
+} from '@tycoon/economy';
+import { settle } from './accounts';
+import { loanDueAtMaturity } from './bank';
+import { withMilestone } from './milestones';
+import { closedOffice } from './office';
 import { assertElapsed } from './clock';
 import { idNumber } from './ids';
 import { listingSale } from './market';
 import type {
   Building,
   Complaint,
+  CreditHistory,
+  Loan,
+  Milestone,
   District,
   GameState,
   InboxMessage,
@@ -36,6 +53,7 @@ const RANK = {
   saleClose: 3,
   payment: 4,
   complaint: 5,
+  loanDue: 6,
 } as const;
 
 type EventKind = keyof typeof RANK;
@@ -44,7 +62,7 @@ export interface PendingEvent {
   kind: EventKind;
   atMs: number;
   rank: number;
-  /** Id of the plot, project or unit the event belongs to. */
+  /** Id of the plot, project, unit or loan the event belongs to. */
   id: string;
   entity: number;
   /** Site event or payment index; 0 otherwise. */
@@ -63,6 +81,9 @@ interface World {
   buildings: Record<string, Building>;
   units: Record<string, Unit>;
   inbox: InboxMessage[];
+  loans: Loan[];
+  credit: CreditHistory;
+  milestones: Record<MilestoneKind, Milestone | null>;
   /** Listed units per district and type, built on first use and kept up to date. */
   listed: Map<string, number> | null;
 }
@@ -116,6 +137,11 @@ export function dueEvents(state: GameState, targetMs: number): PendingEvent[] {
   for (const unit of Object.values(state.units)) {
     if (unit.sale !== null) {
       saleEvents(unit, unit.sale, targetMs, events);
+    }
+  }
+  for (const loan of state.loans) {
+    if (loan.dueAtMs <= targetMs) {
+      events.push(event('loanDue', loan.dueAtMs, loan.id));
     }
   }
   return events.sort(compareEvents);
@@ -255,6 +281,18 @@ function completeProject(world: World, projectId: string, queue: EventQueue, tar
   if (defects > 0) {
     notify(world, project.finishAtMs, 'defects_found', projectId, null, String(defects));
   }
+  world.milestones = withMilestone(world.milestones, 'first_building', project.finishAtMs);
+  // Delivery moves reputation: quality, and on time or late against the promised date.
+  const lateDays = Math.ceil(
+    Math.max(0, project.finishAtMs - project.plannedFinishAtMs) / world.msPerGameDay,
+  );
+  const delta = deliveryReputationDeltaBp(project.quality, lateDays);
+  setReputation(
+    world,
+    reputationAfterDelivery(world.reputationBp, project.quality, lateDays),
+    project.finishAtMs,
+  );
+  notify(world, project.finishAtMs, 'reputation', projectId, null, String(delta));
   if (project.saleMode !== 'completion') {
     return;
   }
@@ -271,11 +309,12 @@ function completeProject(world: World, projectId: string, queue: EventQueue, tar
     const sale = listingSale({
       nowMs: project.finishAtMs,
       msPerGameDay: world.msPerGameDay,
+      reputationBp: world.reputationBp,
       district,
-      project: completed,
+      project: world.projects[projectId] as Project,
       unit,
       listed,
-      askingPremiumBp: 0,
+      askingPremiumBp: completed.pricing[unit.type],
       disclose: false,
     });
     counts.set(key, listed + 1);
@@ -287,6 +326,63 @@ function completeProject(world: World, projectId: string, queue: EventQueue, tar
       queue.push(item);
     }
   }
+  closeOfficeIfDone(world, projectId, project.finishAtMs);
+}
+
+/** Closes a project's sales office once nothing is left to sell (payroll paid up to `atMs`). */
+function closeOfficeIfDone(world: World, projectId: string, atMs: number): void {
+  const project = world.projects[projectId] as Project;
+  if (project.salesOffice === null) {
+    return;
+  }
+  if (project.unitIds.some((id) => (world.units[id] as Unit).status === 'unsold')) {
+    return;
+  }
+  const closed = closedOffice(project, atMs, world.msPerGameDay);
+  world.cash -= closed.paid;
+  world.projects[projectId] = closed.project;
+  notify(world, atMs, 'office_closed', projectId, null);
+}
+
+/**
+ * Sets the reputation at `atMs`. Walk-in buyers arrive faster or slower from then on: every
+ * office's arrival interval is recomputed and the buyers already waiting keep waiting.
+ */
+function setReputation(world: World, reputationBp: number, atMs: number): void {
+  world.reputationBp = reputationBp;
+  for (const project of Object.values(world.projects)) {
+    const office = project.salesOffice;
+    if (office === null) continue;
+    const interval = leadIntervalMs(office.agents, reputationBp, world.msPerGameDay);
+    world.projects[project.id] = {
+      ...project,
+      salesOffice: {
+        ...office,
+        leadIntervalMs: interval,
+        leadsAnchorMs: reanchorLeads(office.leadsAnchorMs, atMs, office.leadIntervalMs, interval),
+      },
+    };
+  }
+}
+
+/**
+ * A loan falls due: rent and payroll are settled up to now, then the bank collects principal and
+ * interest. If the cash does not cover it the payment counts as late (the balance goes negative).
+ */
+function loanDue(world: World, loanId: string): void {
+  const loan = world.loans.find((l) => l.id === loanId) as Loan;
+  const settled = settle(world.units, world.projects, loan.dueAtMs, world.msPerGameDay);
+  world.units = settled.units;
+  world.projects = settled.projects;
+  world.cash += settled.rent - settled.payroll;
+  const due = loanDueAtMaturity(loan);
+  const late = world.cash < due;
+  world.cash -= due;
+  world.loans = world.loans.filter((l) => l.id !== loanId);
+  world.credit = late
+    ? { ...world.credit, latePayments: world.credit.latePayments + 1 }
+    : { ...world.credit, repaidLoans: world.credit.repaidLoans + 1 };
+  notify(world, loan.dueAtMs, late ? 'loan_late' : 'loan_repaid', loanId, due);
 }
 
 function closeSale(world: World, unitId: string): void {
@@ -314,7 +410,7 @@ function fileComplaint(world: World, unitId: string): void {
   const sale = unit.sale as Sale;
   const complaint = sale.complaint as Complaint;
   world.cash -= complaint.amount;
-  world.reputationBp = reputationAfterComplaint(world.reputationBp);
+  setReputation(world, reputationAfterComplaint(world.reputationBp), complaint.atMs);
   world.units[unitId] = { ...unit, sale: { ...sale, complaint: { ...complaint, done: true } } };
   notify(world, complaint.atMs, 'complaint', unitId, complaint.amount);
 }
@@ -338,6 +434,9 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     buildings: { ...state.buildings },
     units: { ...state.units },
     inbox: [...state.inbox],
+    loans: state.loans,
+    credit: state.credit,
+    milestones: state.milestones,
     listed: null,
   };
   const queue = new EventQueue(events);
@@ -361,6 +460,9 @@ export function advance(state: GameState, elapsedMs: number): GameState {
       case 'complaint':
         fileComplaint(world, next.id);
         break;
+      case 'loanDue':
+        loanDue(world, next.id);
+        break;
     }
   }
   return {
@@ -373,6 +475,9 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     buildings: world.buildings,
     units: world.units,
     inbox: world.inbox,
+    loans: world.loans,
+    credit: world.credit,
+    milestones: world.milestones,
     nowMs: targetMs,
   };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import {
   fittedUnitPrice,
+  negotiatedProceeds,
   projectCost,
   projectGrossM2,
   projectPreview,
@@ -43,6 +44,7 @@ const input: ProjectPreviewInput = {
   targetBuyer: 'family',
   saleMode: 'completion',
   landCost: tl(1_000_000),
+  reputationBp: 5_000,
 };
 
 describe('projectGrossM2', () => {
@@ -202,5 +204,32 @@ describe('projectPreview', () => {
         },
       ),
     );
+  });
+});
+
+describe('projectPreview and reputation', () => {
+  it('sells faster with a better reputation, at the same prices', () => {
+    const mid = projectPreview({ ...input, mix: { ...input.mix, '2+1': 12 } });
+    const high = projectPreview({
+      ...input,
+      mix: { ...input.mix, '2+1': 12 },
+      reputationBp: 10_000,
+    });
+    const low = projectPreview({ ...input, mix: { ...input.mix, '2+1': 12 }, reputationBp: 0 });
+    expect(high.sellOutDays).toBeLessThan(mid.sellOutDays);
+    expect(low.sellOutDays).toBeGreaterThan(mid.sellOutDays);
+    expect(high.profit).toBe(mid.profit);
+  });
+});
+
+describe('negotiatedProceeds', () => {
+  it('matches a completion sale for a finished unit and keeps the price for a presale', () => {
+    expect(negotiatedProceeds(tl(3_000_000), 95, false)).toEqual(
+      saleProceeds(tl(3_000_000), 95, null),
+    );
+    const pre = negotiatedProceeds(tl(3_000_000), 95, true);
+    expect(pre.price).toBe(tl(3_000_000));
+    expect(pre.atDelivery).toBe(tl(1_500_000));
+    expect(pre.net).toBe(saleProceeds(tl(3_000_000), 95, null).net);
   });
 });

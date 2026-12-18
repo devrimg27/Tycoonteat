@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  agreedSale,
   completionSale,
   impliedYieldBp,
   monthlyRent,
@@ -67,5 +68,24 @@ describe('rent', () => {
     expect(impliedYieldBp(tl(30_000), 0n)).toBe(0);
     expect(() => impliedYieldBp(-1n, 1n)).toThrow(RangeError);
     expect(() => impliedYieldBp(1n, -1n)).toThrow(RangeError);
+  });
+});
+
+describe('agreedSale', () => {
+  it('takes all cash at signing for a finished unit', () => {
+    expect(agreedSale(tl(1_000_000), false)).toEqual({
+      price: tl(1_000_000),
+      cashAtSigning: tl(1_000_000),
+      cashAtDelivery: 0n,
+      commission: tl(20_000),
+      netProceeds: tl(980_000),
+    });
+  });
+
+  it('splits a presold unit into a down payment and the rest at delivery', () => {
+    const s = agreedSale(tl(1_000_000), true);
+    expect(s.cashAtSigning).toBe(tl(500_000));
+    expect(s.cashAtDelivery).toBe(tl(500_000));
+    expect(() => agreedSale(-1n, true)).toThrow(RangeError);
   });
 });

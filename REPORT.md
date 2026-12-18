@@ -232,7 +232,7 @@ pnpm --filter @tycoon/web e2e                 # builds, serves on :4173, runs Pl
 
 ## Part 5 — project and construction
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
@@ -288,6 +288,67 @@ All under 100 ms (raw numbers in `reports/part-5/perf-*.json`).
 - Site-event costs are charged when they happen even if cash is short, so cash can go below zero (loans arrive in Part 6). The preview shows these events as risks, not as cost.
 - The preview prices completion-sale and hold projects at today's market; listings by other projects can change before the building is finished.
 - Rented units with a hidden defect never cause a complaint; rebar jumps are one-off events, not a commodity market (Part 10).
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web dev                 # http://localhost:5173
+pnpm --filter @tycoon/web e2e                 # builds, serves on :4173, runs Playwright (screenshots + perf)
+```
+
+## Part 6 — sales, rent, reputation
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Prices per unit type** (Satış card on the project page): a stepper for each type from −20 % to +30 % of the market price. Above the market a unit sells later, below it faster; the card shows the price and the expected days to sell. Broker listings, completion listings and "Boştakileri sat" use these prices.
+- **Sales office**: opened from the Satış card (setup ₺150.000 + ₺10.000 per unit), 1–5 sales agents at ₺45.000 per month each. The office adds 20 % listing demand and brings walk-in buyers: 2 leads per agent per month, scaled by reputation, at most 3 waiting. Leads are stored as an anchor time, so waiting buyers are computed in O(1) while the game is closed. The office closes itself (with an inbox message) when no unsold unit is left.
+- **Buyer negotiation** with the same engine as plot negotiation (economy `negotiation.ts` now has one `respond` for both sides): each walk-in buyer has a name, a trait (inatçı / aceleci / şüpheci) with its own reserve and opening ranges, patience hearts and trait dialogue. The player names a price with a slider ("Fiyatı söyle"), the buyer counters, accepts or walks away; "Teklifi kabul et" closes at the buyer's last bid. Reputation moves every buyer's reserve. An agreed office sale closes after the usual deed time.
+- **Rent and payroll are settled automatically**: rent accrues per whole game day and agent salaries are paid per whole day, both analytically (one formula per unit / office) on every tick, when the game is reopened after being closed, and just before a loan falls due. The manual "Kirayı tahsil et" button is gone.
+- **Reputation** (0–100 %): delivery quality (economy −1, standard +0.5, premium +1.5, luxury +2.5 points), on-time delivery +2 points, lateness −0.6 points per week up to −6, complaints −1.5 points. It changes sale speed (×0.70 at 0 % to ×1.30 at 100 %), buyers' reserve prices, the loan rate (through the credit score) and how large a share land owners ask in floor-for-land deals. Şirketim shows the level and its current effects.
+- **Bank loans with a credit score** (0–1000): reputation (400 points), leverage (300), history (150 base + 30 per repaid loan, −150 per late payment). New companies start at 650. Rate = 18 % + 0.2 % per missing point; debt limit up to 150 % of equity; 1 % origination fee; 6 / 12 / 24 month terms; simple interest on whole days. Loans can be repaid early (interest to date). At maturity the loan is repaid automatically from cash (rent and payroll are settled first); if cash is short the payment still goes out, cash goes negative and it counts as a late payment (credit history and inbox message). Debt appears in the net-worth breakdown.
+- **Milestones** (first project, first building, first million = net worth ₺1 million above the starting capital): a card pops up with an illustration, the company, day and net worth; "Paylaş" uses the Web Share API with a 1080×1350 PNG when the device supports it, otherwise "Kartı indir" downloads the PNG.
+- **Save schema v4** with a v3 → v4 migration: market pricing, no office, broker channel for past sales, no loans, clean credit, past first project / first building recorded as already seen.
+- New inbox messages: reputation change at delivery, office closed, loan taken, loan repaid, late loan payment.
+
+**Tests**
+
+- packages/economy 191, packages/game-core 125, apps/web 32 Vitest tests — all pass.
+- Playwright: 32 runs = 16 tests × desktop 1280×720 and phone 844×390, all pass. New in this part:
+  - **new game → buy plot → design → build → sell all units**: a brand-new game with a fixed seed, buys the starter plot through negotiation, designs a hold project, starts it, closes the game until the building is done, lists every unit with "Boştakileri sat", closes the game for 200 days and checks that every unit is sold and paid, profit > 0 and profit = `projectPreview(...).profit` from packages/economy minus the site-event extra costs (the only cost the preview shows as a risk, not a cost), and the cash on screen.
+  - **sales office**: open the office, hire an agent, wait for buyers, talk to a buyer, ask 110 %, accept the counter offer; the sale shows as "Ofis satışı".
+  - **bank**: take a loan at the offered rate and amount, check cash and debt, repay early.
+  - Earlier specs updated: milestone cards are closed where a test reaches them; the rent test now checks automatic settling on reopen.
+- `advance` benchmark (5,000 units, 30 real days): median ≈ 26 ms (now also loan maturities and reputation-driven lead re-anchoring), under the 50 ms limit.
+
+**Coverage:** packages/economy and packages/game-core 100 % statements, branches, functions and lines.
+
+**Render time with 5,000 units** (worst frame of 3 navigations):
+
+| Screen                   | 1280×720 | 844×390 |
+| ------------------------ | -------- | ------- |
+| Şehrim                   | 20,2 ms  | 22,9 ms |
+| Arsalar                  | 47,6 ms  | 33,4 ms |
+| Projeler                 | 33,5 ms  | 33,5 ms |
+| Proje (500-unit project) | 31,9 ms  | 55,4 ms |
+| Piyasa                   | 17,5 ms  | 24,8 ms |
+| Şirketim                 | 55,3 ms  | 49,5 ms |
+| Zenginler                | 28,3 ms  | 27,2 ms |
+
+All under 100 ms (raw numbers in `reports/part-6/perf-*.json`).
+
+**Screenshots** (`reports/part-6/`, each in `1280x720` and `844x390`, checked visually): `proje-satis-*` (Satış card: prices per type, office with agents and waiting buyers), `proje-satis-pazarlik-*` (walk-in buyer talk), `proje-satis-karsi-teklif-*` (counter offer after asking 120 %), `proje-satis-anlasma-*` (deal), `sirketim-*` (debt, payroll, reputation and its effects), `sirketim-banka-*` (credit score, rate, limit, loan quote, open loan), `kilometre-tasi-first-project-*`, `kilometre-tasi-first-building-*`, `kilometre-tasi-first-million-*` (milestone cards), `kilometre-tasi-paylasim-karti.png` (the 1080×1350 shareable image), plus the earlier screens retaken: `proje-detay-*`, `proje-tasarla-*`, `projeler-*`, `arsalar-*`, `pazarlik-*`, `sehrim-*`, `inbox-*`, `piyasa-*`, `zenginler-*`.
+
+**Known limits**
+
+- Until the server arrives (Part 9) all of this runs on the client: the first-million milestone and the automatic rent / payroll settling happen on the client tick and when the save is reopened.
+- The lead rate of an office is recomputed when reputation or the agent count changes; buyers already waiting stay.
+- One buyer talk at a time per project; a buyer who walks away is gone (the lead is used).
+- A late loan payment drives cash below zero instead of rolling the loan over; there is no penalty interest or repossession.
+- Sharing uses the Web Share API with files only where the browser supports it (most phones); desktop browsers download the PNG.
 
 **Commands**
 

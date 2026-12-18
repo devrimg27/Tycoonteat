@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { BP_ONE, formatTL, type SiteEventKind } from '@tycoon/economy';
 import {
+  buyersWaiting,
   expectedFinishAtMs,
   hasOpenDefect,
   idNumber,
@@ -13,6 +14,7 @@ import {
   repairDefect,
   revealedDelayDays,
   sellUnit,
+  startBuyerTalk,
   unitValue,
   type GameState,
   type Project,
@@ -31,6 +33,7 @@ import {
 import { tr } from '../i18n/tr';
 import { BuildingArt } from './BuildingArt';
 import { Icon, type IconName } from './Icon';
+import { SalesPanel } from './SalesPanel';
 
 const EVENT_ICON: Record<SiteEventKind, IconName> = {
   rebar_jump: 'cash',
@@ -77,7 +80,16 @@ function defectText(unit: Unit): string {
   return tr.detail.defect;
 }
 
-function UnitRow({ state, unit }: { state: GameState; unit: Unit }) {
+function UnitRow({
+  state,
+  unit,
+  canTalk,
+}: {
+  state: GameState;
+  unit: Unit;
+  /** A buyer waits at the office and nobody is talking yet. */
+  canTalk: boolean;
+}) {
   const { act } = useGame();
   const open = hasOpenDefect(unit);
   const sale = unit.sale;
@@ -96,6 +108,9 @@ function UnitRow({ state, unit }: { state: GameState; unit: Unit }) {
             · {tr.detail.closes(dayNumber(state, sale.closesAtMs))}
           </span>
         )}
+        {sale?.channel === 'office' && (
+          <span className="tag tag-blue">{tr.sales.channelOffice}</span>
+        )}
         {sale?.complaint?.done === true && (
           <span className="tag tag-red">{tr.detail.complaintDone}</span>
         )}
@@ -108,6 +123,17 @@ function UnitRow({ state, unit }: { state: GameState; unit: Unit }) {
         <div className="unit-actions">
           {unit.status === 'unsold' && !open && (
             <>
+              {canTalk && (
+                <button
+                  type="button"
+                  className="talk"
+                  aria-label={tr.sales.talkTo(`#${idNumber(unit.id)}`)}
+                  onClick={() => act((s) => startBuyerTalk(s, unit.projectId, unit.id))}
+                >
+                  <Icon name="handshake" size={14} />
+                  {tr.sales.talk}
+                </button>
+              )}
               <button
                 type="button"
                 className="ghost"
@@ -139,7 +165,7 @@ function UnitRow({ state, unit }: { state: GameState; unit: Unit }) {
               <button
                 type="button"
                 className="ghost"
-                onClick={() => act((s) => sellUnit(s, unit.id, 0, true))}
+                onClick={() => act((s) => sellUnit(s, unit.id, undefined, true))}
               >
                 {tr.detail.sellDisclosed}
               </button>
@@ -246,6 +272,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
   const pages = pageCount(units.length);
   const current = Math.min(page, pages - 1);
   const shown = units.slice(current * UNITS_PER_PAGE, (current + 1) * UNITS_PER_PAGE);
+  const canTalk = project.salesOffice?.talk === null && buyersWaiting(state, project) > 0;
   const floors = Math.max(
     1,
     Math.min(state.plots[project.plotId]?.spec.floorLimit ?? 1, Math.ceil(units.length / 2)),
@@ -329,82 +356,85 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
             )}
           </article>
         </div>
-        <article className="card units-card">
-          <div className="card-title">
-            <h2>
-              {tr.detail.units} ({units.length})
-            </h2>
-            <div className="bulk">
-              <button
-                type="button"
-                className="ghost"
-                disabled={sellable.length === 0}
-                onClick={() => act((s) => sellable.reduce((st, id) => sellUnit(st, id), s))}
-              >
-                {tr.detail.sellAll}
-              </button>
-              <button
-                type="button"
-                className="ghost"
-                disabled={rentable.length === 0}
-                onClick={() => act((s) => rentable.reduce((st, id) => rentUnit(st, id), s))}
-              >
-                {tr.detail.rentAll}
-              </button>
+        <div className="detail-main">
+          <SalesPanel project={project} />
+          <article className="card units-card">
+            <div className="card-title">
+              <h2>
+                {tr.detail.units} ({units.length})
+              </h2>
+              <div className="bulk">
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={sellable.length === 0}
+                  onClick={() => act((s) => sellable.reduce((st, id) => sellUnit(st, id), s))}
+                >
+                  {tr.detail.sellAll}
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={rentable.length === 0}
+                  onClick={() => act((s) => rentable.reduce((st, id) => rentUnit(st, id), s))}
+                >
+                  {tr.detail.rentAll}
+                </button>
+              </div>
             </div>
-          </div>
-          {anyOpenDefect && (
-            <p className="small defect-note">
-              <Icon name="alert" size={14} /> {tr.detail.defectNote}
-            </p>
-          )}
-          <div className="table-wrap">
-            <table className="table units-table">
-              <thead>
-                <tr>
-                  <th>{tr.detail.unit}</th>
-                  <th>{tr.detail.type}</th>
-                  <th>{tr.detail.status}</th>
-                  <th className="num">{tr.detail.price}</th>
-                  <th>{tr.detail.defect}</th>
-                  <th>{tr.detail.actions}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((unit) => (
-                  <UnitRow key={unit.id} state={state} unit={unit} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {pages > 1 && (
-            <div className="pager">
-              <button
-                type="button"
-                className="ghost"
-                disabled={current === 0}
-                onClick={() => setPage(current - 1)}
-              >
-                ‹ {tr.detail.prev}
-              </button>
-              <span className="small muted">
-                {tr.detail.pageOf(
-                  current * UNITS_PER_PAGE + 1,
-                  current * UNITS_PER_PAGE + shown.length,
-                  units.length,
-                )}
-              </span>
-              <button
-                type="button"
-                className="ghost"
-                disabled={current === pages - 1}
-                onClick={() => setPage(current + 1)}
-              >
-                {tr.detail.next} ›
-              </button>
+            {anyOpenDefect && (
+              <p className="small defect-note">
+                <Icon name="alert" size={14} /> {tr.detail.defectNote}
+              </p>
+            )}
+            <div className="table-wrap">
+              <table className="table units-table">
+                <thead>
+                  <tr>
+                    <th>{tr.detail.unit}</th>
+                    <th>{tr.detail.type}</th>
+                    <th>{tr.detail.status}</th>
+                    <th className="num">{tr.detail.price}</th>
+                    <th>{tr.detail.defect}</th>
+                    <th>{tr.detail.actions}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((unit) => (
+                    <UnitRow key={unit.id} state={state} unit={unit} canTalk={canTalk} />
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
-        </article>
+            {pages > 1 && (
+              <div className="pager">
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={current === 0}
+                  onClick={() => setPage(current - 1)}
+                >
+                  ‹ {tr.detail.prev}
+                </button>
+                <span className="small muted">
+                  {tr.detail.pageOf(
+                    current * UNITS_PER_PAGE + 1,
+                    current * UNITS_PER_PAGE + shown.length,
+                    units.length,
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={current === pages - 1}
+                  onClick={() => setPage(current + 1)}
+                >
+                  {tr.detail.next} ›
+                </button>
+              </div>
+            )}
+          </article>
+        </div>
       </div>
     </>
   );

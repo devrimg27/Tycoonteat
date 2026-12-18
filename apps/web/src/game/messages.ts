@@ -2,6 +2,7 @@
 import { formatTL, type SiteEventKind } from '@tycoon/economy';
 import { idNumber, type GameState, type InboxMessage } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
+import { formatPercentBp } from './format';
 
 function districtName(state: GameState, districtId: string | undefined): string {
   return (districtId === undefined ? undefined : state.districts[districtId]?.name) ?? '';
@@ -68,6 +69,22 @@ export function messageText(state: GameState, message: InboxMessage): string {
     }
     case 'rent_collected':
       return tr.messages.rentCollected(formatTL(message.amount ?? 0n));
+    case 'reputation': {
+      const delta = Number(message.detail ?? 0);
+      const district = districtName(state, state.projects[ref]?.districtId);
+      const points = `${delta >= 0 ? '+' : '−'}${formatPercentBp(Math.abs(delta))}`;
+      return delta >= 0
+        ? tr.messages.reputationUp(district, points)
+        : tr.messages.reputationDown(district, points);
+    }
+    case 'office_closed':
+      return tr.messages.officeClosed(districtName(state, state.projects[ref]?.districtId));
+    case 'loan_taken':
+      return tr.messages.loanTaken(formatTL(message.amount ?? 0n));
+    case 'loan_repaid':
+      return tr.messages.loanRepaid(formatTL(message.amount ?? 0n));
+    case 'loan_late':
+      return tr.messages.loanLate(formatTL(message.amount ?? 0n));
     case 'plot_bought':
       return tr.messages.plotBought(
         tr.plots.number(idNumber(ref)),

@@ -1,13 +1,17 @@
 /** Game states for end-to-end tests, built with the real game-core reducers. */
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { buildableAreaM2 } from '@tycoon/economy';
 import {
   advance,
   buyPlot,
+  checkMilestones,
   collectIncome,
   commissionSurvey,
   newGame,
+  openSalesOffice,
   rentUnit,
+  setAgents,
+  takeLoan,
   saveGame,
   sellUnit,
   startProject,
@@ -17,6 +21,16 @@ import {
 } from '@tycoon/game-core';
 
 const DAY = 60_000;
+
+/** Marks every reached milestone as seen, so no card covers the screen under test. */
+export function milestonesSeen(state: GameState): GameState {
+  const milestones = { ...checkMilestones(state).milestones };
+  for (const kind of Object.keys(milestones) as (keyof typeof milestones)[]) {
+    const m = milestones[kind];
+    if (m !== null) milestones[kind] = { ...m, seen: true };
+  }
+  return { ...state, milestones };
+}
 
 /** Market plots of a district, largest buildable area first. */
 function plotsIn(state: GameState, districtId: string): Plot[] {
@@ -49,7 +63,7 @@ export function midGameState(): GameState {
   const first = Object.values(s.projects)[0]!;
   const clean = first.unitIds.filter((id) => s.units[id]!.defect === null);
   clean.slice(0, 5).forEach((id) => (s = rentUnit(s, id)));
-  clean.slice(5, 10).forEach((id) => (s = sellUnit(s, id)));
+  clean.slice(5, 7).forEach((id) => (s = sellUnit(s, id)));
   const kadikoy = plotsIn(s, 'kadikoy')[0]!;
   s = buyPlot(s, kadikoy.id);
   s = startProject(s, {
@@ -66,8 +80,11 @@ export function midGameState(): GameState {
   s = buyPlot(s, atasehir.id);
   s = advance(s, 45 * DAY);
   s = collectIncome(s);
+  // Part 6: a sales office with two agents at the finished building and a bank loan.
+  s = setAgents(openSalesOffice(s, first.id), first.id, 2);
+  s = takeLoan(s, 2_000_000_000n, 12);
   s = advance(s, 20 * DAY);
-  return s;
+  return milestonesSeen(collectIncome(s));
 }
 
 /** A company with `count` units spread over large projects, with rentals, listings and active sites. */
@@ -113,7 +130,7 @@ export function largeState(count: number): GameState {
     }
     ids.slice(300, 400).forEach((id) => (s = sellUnit(s, id)));
   }
-  return s;
+  return milestonesSeen(s);
 }
 
 /** Writes a save into the app's IndexedDB from a blank page on the same origin, then opens the app. */
@@ -176,4 +193,24 @@ export async function rewindSave(page: Page, ms: number, hash: string): Promise<
   }, ms);
   await page.goto(`/${hash}`);
   await page.getByTestId('cash').waitFor();
+}
+
+/** Close milestone cards until `last` has been seen and no other card follows it. */
+export async function closeMilestones(page: Page, last: string): Promise<string[]> {
+  const seen: string[] = [];
+  const card = page.getByTestId('milestone-card');
+  // Close cards until the expected one has been seen and no other card follows it.
+  for (;;) {
+    const shown = await card
+      .waitFor({ state: 'visible', timeout: seen.includes(last) ? 1_500 : 10_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!shown) break;
+    const title = (await card.getByRole('heading').textContent()) ?? '';
+    await card.getByRole('button', { name: 'Devam et' }).click();
+    await expect(card.filter({ hasText: title })).toHaveCount(0);
+    seen.push(title);
+  }
+  expect(seen).toContain(last);
+  return seen;
 }

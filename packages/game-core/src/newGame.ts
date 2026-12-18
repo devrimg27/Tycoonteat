@@ -27,10 +27,11 @@ import {
   type DistrictSeed,
 } from './game.config';
 import { GameError } from './errors';
+import { noMilestones } from './milestones';
 import { createSeller } from './sellers';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export interface NewGameOptions {
   seed: number;
@@ -160,5 +161,8 @@ export function newGame(options: NewGameOptions): GameState {
     buildings: {},
     units: {},
     inbox: [{ id: `m${nextId}`, atMs: 0, kind: 'welcome', refId: null, amount: null, read: false }],
+    loans: [],
+    credit: { repaidLoans: 0, latePayments: 0 },
+    milestones: noMilestones(),
   };
 }
