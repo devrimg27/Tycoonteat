@@ -8,7 +8,14 @@ import { OwnerAvatar, moodFor } from '../components/OwnerAvatar';
 import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
 import { formatArea, formatDistance, formatEmsal, formatPercentBp } from '../game/format';
-import { districtMonthlyDemand, mapDistricts, refusalDaysLeft, sellerNow } from '../game/plots';
+import {
+  districtMonthlyDemand,
+  mapDistricts,
+  refusalDaysLeft,
+  rivalInterest,
+  rivalName,
+  sellerNow,
+} from '../game/plots';
 import { projectHash } from '../game/projects';
 import { traitName } from '../i18n/dialogue.tr';
 import { tr } from '../i18n/tr';
@@ -49,11 +56,13 @@ function PlotCard({
   const seller = sellerNow(state, plot);
   const demand = districtMonthlyDemand(state, plot.districtId);
   const mine = plot.owner === 'player';
+  const rivalOwned = plot.owner === 'rival';
+  const interest = rivalInterest(state, plot);
   const refusing = seller === null ? 0 : refusalDaysLeft(state, seller);
   const surveyBusy = plot.survey?.status === 'pending';
   return (
     <article
-      className={`card plot-card${mine ? ' mine' : ''}`}
+      className={`card plot-card${mine ? ' mine' : ''}${rivalOwned ? ' rival' : ''}`}
       style={{ '--accent': districtColor(plot.districtId) } as React.CSSProperties}
       data-testid={`plot-${plot.id}`}
     >
@@ -68,14 +77,32 @@ function PlotCard({
               ? tr.plots.floorForLandTag(formatPercentBp(plot.landShareBp))
               : tr.plots.owned}
           </span>
+        ) : rivalOwned ? (
+          <span className="tag tag-red" data-testid="rival-owned">
+            {tr.plots.rivalOwned(rivalName(plot.rival?.rivalId ?? ''))}
+          </span>
         ) : (
           <span className="tag tag-yellow">{tr.plots.forSale}</span>
         )}
       </header>
+      {interest !== null && (
+        <p className="rival-interest small" data-testid="rival-interest">
+          <Icon name="alert" size={13} />
+          {tr.plots.rivalWants(interest.name, interest.daysLeft)}
+        </p>
+      )}
       <div className="plot-price">
-        <span className="muted small">{mine ? tr.plots.paid : tr.plots.ask}</span>
+        <span className="muted small">
+          {mine ? tr.plots.paid : rivalOwned ? tr.plots.rivalPrice : tr.plots.ask}
+        </span>
         <strong>
-          {formatTL(mine ? (plot.purchasePrice ?? 0n) : (seller?.negotiator.currentAsk ?? 0n))}
+          {formatTL(
+            mine
+              ? (plot.purchasePrice ?? 0n)
+              : rivalOwned
+                ? plot.askingPrice
+                : (seller?.negotiator.currentAsk ?? 0n),
+          )}
         </strong>
       </div>
       <dl className="facts">
@@ -112,7 +139,7 @@ function PlotCard({
           {tr.plots.soil}: <strong>{soilText(plot)}</strong>
         </span>
       </div>
-      {!surveyBusy && plot.projectId === null && (
+      {!surveyBusy && !rivalOwned && plot.projectId === null && (
         <div className="survey-buttons">
           {(['cheap', 'detailed'] as const).map((kind) => (
             <button key={kind} type="button" className="ghost" onClick={() => onSurvey(kind)}>
@@ -212,9 +239,11 @@ export function PlotsScreen() {
     0,
     ...Object.keys(state.districts).map((id) => districtMonthlyDemand(state, id)),
   );
+  // Market plots first, then the company's own, then those rivals bought.
+  const order = { market: 0, player: 1, rival: 2 } as const;
   const plots = Object.values(state.plots)
     .filter((p) => district === null || p.districtId === district)
-    .sort((a, b) => Number(a.owner === 'player') - Number(b.owner === 'player'));
+    .sort((a, b) => order[a.owner] - order[b.owner]);
   const deal = dealPlot === null ? undefined : state.plots[dealPlot];
   return (
     <section className="screen" aria-labelledby="plots-title">

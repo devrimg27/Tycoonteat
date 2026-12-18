@@ -119,9 +119,10 @@ export async function shareMilestoneCard(
 
 /** The card of the earliest milestone the player has not closed yet, over the game. */
 export function MilestoneCard() {
-  const { state, act } = useGame();
+  const { state, act, slot } = useGame();
   const kind = unseenMilestone(state);
-  if (kind === null) return null;
+  // Milestones celebrate the main company; the weekly challenge starts rich and short.
+  if (kind === null || slot === 'challenge') return null;
   const data = milestoneCardData(state, kind);
   const canShareFiles = typeof navigator.canShare === 'function';
   return (

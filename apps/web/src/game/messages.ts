@@ -1,5 +1,5 @@
 /** Turkish text of inbox messages, built from structured game-core messages. */
-import { formatTL, type SiteEventKind } from '@tycoon/economy';
+import { RIVALS, formatTL, type SiteEventKind } from '@tycoon/economy';
 import {
   DECISION_KINDS,
   digestCounts,
@@ -111,5 +111,32 @@ export function messageText(state: GameState, message: InboxMessage): string {
         districtName(state, state.plots[ref]?.districtId),
         formatTL(message.amount ?? 0n),
       );
+    case 'rival_bought': {
+      const plot = state.plots[ref];
+      return tr.messages.rivalBought(
+        RIVALS.find((r) => r.id === message.detail)?.name ?? '',
+        tr.plots.number(idNumber(ref)),
+        districtName(state, plot?.districtId),
+        formatTL(message.amount ?? 0n),
+      );
+    }
+    case 'contract_won': {
+      const contract = state.contracts[ref];
+      return tr.messages.contractWon(
+        contract ? tr.tenders.kinds[contract.kind] : '',
+        districtName(state, contract?.districtId),
+        formatTL(message.amount ?? 0n),
+      );
+    }
+    case 'contract_done': {
+      const contract = state.contracts[ref];
+      return tr.messages.contractDone(
+        contract ? tr.tenders.kinds[contract.kind] : '',
+        districtName(state, contract?.districtId),
+        formatTL(message.amount ?? 0n),
+      );
+    }
+    case 'dividend':
+      return tr.messages.dividend(message.detail ?? '', formatTL(message.amount ?? 0n));
   }
 }

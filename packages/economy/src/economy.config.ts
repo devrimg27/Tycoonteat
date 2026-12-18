@@ -752,3 +752,244 @@ export const MARKET = {
     },
   } satisfies Record<(typeof MARKET_ASSETS)[number], MarketAssetConfig>,
 } as const;
+
+/** How an NPC rival holding behaves in plots, tenders and on the stock market. */
+export const RIVAL_PERSONALITIES = ['aggressive', 'cautious', 'opportunist'] as const;
+
+export interface RivalPersonalityProfile {
+  /** Relative weight of this rival when a market plot draws a rival bidder. */
+  plotAppetite: number;
+  /** Game days after a plot is listed before this rival buys it, [min, max]. */
+  plotDelayDays: readonly [number, number];
+  /** Margin over the cost estimate this rival bids in a tender, in bp, [min, max]. */
+  tenderMarginBp: readonly [number, number];
+  /** Stock trading style: buys cheap / sells dear, follows the trend, or trades against it. */
+  stockStyle: 'value' | 'momentum' | 'contrarian';
+  /** Chance per tick and company that this rival trades. */
+  tradeChanceBp: number;
+  /** Size of one order as a share of the market depth. */
+  orderDepthBp: number;
+  /** Value style: trades only when the price is this far from fair value. */
+  valueGapBp: number;
+}
+
+export const RIVAL_PROFILES = {
+  aggressive: {
+    plotAppetite: 5,
+    plotDelayDays: [8, 20],
+    tenderMarginBp: [-400, 400],
+    stockStyle: 'momentum',
+    tradeChanceBp: 1_500,
+    orderDepthBp: 8,
+    valueGapBp: 0,
+  },
+  cautious: {
+    plotAppetite: 2,
+    plotDelayDays: [25, 60],
+    tenderMarginBp: [600, 1_500],
+    stockStyle: 'value',
+    tradeChanceBp: 800,
+    orderDepthBp: 5,
+    valueGapBp: 500,
+  },
+  opportunist: {
+    plotAppetite: 3,
+    plotDelayDays: [15, 35],
+    tenderMarginBp: [100, 900],
+    stockStyle: 'contrarian',
+    tradeChanceBp: 1_000,
+    orderDepthBp: 6,
+    valueGapBp: 0,
+  },
+} as const satisfies Record<(typeof RIVAL_PERSONALITIES)[number], RivalPersonalityProfile>;
+
+/** A fictional NPC rival holding (no real people or companies). */
+export interface RivalConfig {
+  id: string;
+  name: string;
+  personality: (typeof RIVAL_PERSONALITIES)[number];
+  /** Wealth outside the stock market and tenders (real estate, other businesses), in US cents. */
+  baseWealthUsdCents: bigint;
+  /** Kuruş the rival has for stock trading and tender work at the start. */
+  tradingCash: bigint;
+}
+
+const USD = 100n;
+/** A rival keeps this share of its wealth (at the reference dollar rate) in cash for trading. */
+const RIVAL_CASH_SHARE = 10n;
+
+function rival(
+  id: string,
+  name: string,
+  personality: RivalConfig['personality'],
+  dollars: bigint,
+): RivalConfig {
+  return {
+    id,
+    name,
+    personality,
+    baseWealthUsdCents: dollars * USD,
+    tradingCash: (dollars * REFERENCE_USD_TRY_KURUS) / RIVAL_CASH_SHARE,
+  };
+}
+
+/**
+ * NPC rival holdings, richest first. Their net worth on the rich list is the base wealth plus what
+ * their stocks, trading cash and tender contracts are worth now. The top sits at a few billion
+ * dollars, the real-world scale.
+ */
+export const RIVALS: readonly RivalConfig[] = [
+  rival('npc-lodos', 'Lodos Holding', 'cautious', 3_200_000_000n),
+  rival('npc-yildizkent', 'Yıldızkent Grup', 'aggressive', 2_450_000_000n),
+  rival('npc-maviliman', 'Mavi Liman Holding', 'opportunist', 1_900_000_000n),
+  rival('npc-gokdere', 'Gökdere Yatırım', 'cautious', 1_350_000_000n),
+  rival('npc-ayazma', 'Ayazma Holding', 'aggressive', 980_000_000n),
+  rival('npc-camlitepe', 'Çamlıtepe Grup', 'opportunist', 720_000_000n),
+  rival('npc-karaburun', 'Karaburun Yatırım', 'cautious', 510_000_000n),
+  rival('npc-gumuskoy', 'Gümüşköy Holding', 'aggressive', 365_000_000n),
+  rival('npc-saricam', 'Sarıçam Grup', 'opportunist', 240_000_000n),
+  rival('npc-defne', 'Defne Yapı Holding', 'cautious', 160_000_000n),
+  rival('npc-kumsal', 'Kumsal İnşaat', 'aggressive', 98_000_000n),
+  rival('npc-ardic', 'Ardıç Gayrimenkul', 'opportunist', 61_000_000n),
+  rival('npc-meltem', 'Meltem Yapı', 'cautious', 37_000_000n),
+  rival('npc-sedir', 'Sedir Konut', 'aggressive', 22_000_000n),
+  rival('npc-poyraz', 'Poyraz İnşaat', 'opportunist', 12_500_000n),
+  rival('npc-kayalar', 'Kayalar Taahhüt', 'cautious', 6_800_000n),
+  rival('npc-ihlamur', 'Ihlamur Yapı', 'aggressive', 3_400_000n),
+  rival('npc-dere', 'Dere Boyu İnşaat', 'opportunist', 1_600_000n),
+  rival('npc-kirec', 'Kireçburnu Yapı', 'cautious', 780_000n),
+  rival('npc-tas', 'Taşocağı Müteahhitlik', 'aggressive', 390_000n),
+];
+
+/** Chance that a newly listed market plot draws a rival who will buy it unless the player is faster. */
+export const RIVAL_PLOT_BID_CHANCE_BP = 3_500;
+
+/** Ticker symbols of the listed NPC companies. */
+export const STOCK_SYMBOLS = ['MRCMT', 'BGZGY', 'ANDLJ', 'KZLDM', 'YSLTK', 'KYCAM'] as const;
+
+/** A fictional company listed on the stock market. Prices are kuruş per share. */
+export interface StockConfig {
+  name: string;
+  /** Sector label key (see the Turkish strings). */
+  sector: 'cement' | 'reit' | 'logistics' | 'steel' | 'housing' | 'glass';
+  shares: bigint;
+  /** Book value (equity) at listing, in kuruş. */
+  initialBook: bigint;
+  /** Fair price as a multiple of book value per share, in bp (13,000 = 1.3×). */
+  priceToBookBp: number;
+  /** Average annual return on equity; each quarter draws a regime around it. */
+  baseRoeBp: number;
+  /** Rival holding that owns a founder block, and its share of the company. */
+  founder: { rivalId: string; sharesBp: number };
+}
+
+export const STOCKS = {
+  MRCMT: {
+    name: 'Marmara Çimento A.Ş.',
+    sector: 'cement',
+    shares: 200_000_000n,
+    initialBook: 1_600_000_000_000n, // ₺16 Mr
+    priceToBookBp: 13_000,
+    baseRoeBp: 1_600,
+    founder: { rivalId: 'npc-lodos', sharesBp: 2_000 },
+  },
+  BGZGY: {
+    name: 'Boğaziçi Gayrimenkul Y.O.',
+    sector: 'reit',
+    shares: 500_000_000n,
+    initialBook: 3_000_000_000_000n, // ₺30 Mr
+    priceToBookBp: 9_000,
+    baseRoeBp: 1_100,
+    founder: { rivalId: 'npc-yildizkent', sharesBp: 2_500 },
+  },
+  ANDLJ: {
+    name: 'Anadolu Lojistik A.Ş.',
+    sector: 'logistics',
+    shares: 150_000_000n,
+    initialBook: 600_000_000_000n, // ₺6 Mr
+    priceToBookBp: 16_000,
+    baseRoeBp: 2_000,
+    founder: { rivalId: 'npc-maviliman', sharesBp: 2_200 },
+  },
+  KZLDM: {
+    name: 'Kızıldemir Çelik A.Ş.',
+    sector: 'steel',
+    shares: 300_000_000n,
+    initialBook: 1_800_000_000_000n, // ₺18 Mr
+    priceToBookBp: 11_000,
+    baseRoeBp: 1_400,
+    founder: { rivalId: 'npc-gokdere', sharesBp: 1_800 },
+  },
+  YSLTK: {
+    name: 'Yeşiltepe Konut A.Ş.',
+    sector: 'housing',
+    shares: 80_000_000n,
+    initialBook: 240_000_000_000n, // ₺2,4 Mr
+    priceToBookBp: 14_000,
+    baseRoeBp: 1_800,
+    founder: { rivalId: 'npc-ayazma', sharesBp: 1_500 },
+  },
+  KYCAM: {
+    name: 'Kuyucak Cam Sanayi A.Ş.',
+    sector: 'glass',
+    shares: 60_000_000n,
+    initialBook: 90_000_000_000n, // ₺900 Mn
+    priceToBookBp: 12_000,
+    baseRoeBp: 1_500,
+    founder: { rivalId: 'npc-camlitepe', sharesBp: 1_200 },
+  },
+} as const satisfies Record<(typeof STOCK_SYMBOLS)[number], StockConfig>;
+
+export const STOCK_MARKET = {
+  /** One game year in real milliseconds (1 game day = 1 real minute): earnings accrue at this pace. */
+  yearMs: 365 * 60_000,
+  /** Earnings regimes change every quarter; dividends are paid at the end of each quarter. */
+  quarterMs: (365 * 60_000) / 4,
+  /** Dividend payout share of a quarter's profit until the controlling shareholder changes it. */
+  defaultPayoutBp: 7_000,
+  /** Holding at least this share of a company gives control (51 %). */
+  controlBp: 5_100,
+  /** No rival may hold more than this share of a company (players can always take control). */
+  rivalMaxBp: 3_000,
+  /** Quarter regimes: chance weight and multiplier of the base return on equity (bp). */
+  regimes: [
+    { weight: 2, roeFactorBp: 18_000 },
+    { weight: 5, roeFactorBp: 10_000 },
+    { weight: 2, roeFactorBp: 4_000 },
+    { weight: 1, roeFactorBp: -6_000 },
+  ],
+  /** Price model of every stock; the equilibrium is the company's fair value per share. */
+  model: {
+    impactBp: 10_000,
+    capBp: 2_000,
+    reversionBp: 300,
+    noiseBp: 20,
+    interventionBp: 0,
+    interventionPullBp: 0,
+  },
+  /** Market depth as a share of the company's shares, plus this many shares per active player. */
+  depthShareBp: 3_000,
+  depthPerPlayerShareBp: 1,
+} as const;
+
+export const TENDERS = {
+  /** A new public tender opens this often (real milliseconds). */
+  intervalMs: 20 * 60_000,
+  /** Bids are taken for this long; then the lowest valid bid wins. */
+  biddingMs: 15 * 60_000,
+  /** Building size range, m². */
+  m2: [3_000, 15_000] as const,
+  /** Contract duration in game days, [min, max]. */
+  durationDays: [60, 150] as const,
+  /** Highest bid accepted, as a share of the cost estimate. */
+  ceilingBp: 12_000,
+  /** Lower bids are refused as abnormally low (aşırı düşük teklif). */
+  floorBp: 8_500,
+  /** Players need at least this reputation to bid. */
+  minReputationBp: 4_000,
+  /** Rivals bidding in one tender, [min, max]. */
+  rivalBidders: [2, 4] as const,
+} as const;
+
+/** What a public tender builds (the Turkish title comes from the strings file). */
+export const TENDER_KINDS = ['social_housing', 'school', 'hospital', 'urban_renewal'] as const;

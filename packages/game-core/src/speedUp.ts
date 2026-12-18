@@ -3,6 +3,7 @@
  * still ahead) moves closer by a fixed share. Payments already agreed with presale buyers keep
  * their contracted handover date.
  */
+import { withEntries } from './ledger';
 import { SPEED_UP, compressedAtMs, speedUpCost } from '@tycoon/economy';
 import { GameError, mustFind } from './errors';
 import { expectedFinishAtMs, workProgressBpAt } from './market';
@@ -55,8 +56,7 @@ export function speedUpProject(state: GameState, projectId: string): GameState {
     ),
   };
   return {
-    ...state,
-    cash: state.cash - cost,
+    ...withEntries(state, [{ flow: 'speed_up', amount: -cost, project: projectId }]),
     projects: { ...state.projects, [projectId]: sped },
   };
 }

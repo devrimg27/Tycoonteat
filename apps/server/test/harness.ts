@@ -16,6 +16,7 @@ import { loadConfig, type Config } from '../src/config';
 import { connectDb, type Database } from '../src/db/client';
 import { googleVerifier } from '../src/google';
 import { ensureMarket } from '../src/market';
+import { ensureStocks } from '../src/stocks';
 import { DATABASE_URL, REDIS_URL } from './env';
 
 export const GOOGLE_CLIENT_ID = 'test-client.apps.googleusercontent.com';
@@ -67,6 +68,7 @@ export function useHarness(overrides: Partial<Config> = {}, google = true): Harn
       () => clock.now,
     );
     await ensureMarket(database.db, clock.now);
+    await ensureStocks(database.db, clock.now);
     const app = await buildApp({
       db: database.db,
       redis,

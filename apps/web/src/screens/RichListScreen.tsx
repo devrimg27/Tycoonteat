@@ -1,9 +1,17 @@
-import { useEffect, useRef } from 'react';
-import { formatUSD } from '@tycoon/economy';
-import { richList, type RichListEntry } from '@tycoon/game-core';
+/**
+ * Zenginler: "Türkiye'nin En Zenginleri" — every player's company and the fictional rival
+ * holdings, ranked by the server — and the weekly challenge with its own fair leaderboard.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { formatTL, formatUSD } from '@tycoon/economy';
 import { nameHash } from '../components/OwnerAvatar';
+import { districtName } from '../components/TendersView';
+import type { ChallengeBoard, GameServer, RichEntry, RichList } from '../game/api';
+import { formatCountdown, useBoard, useNow, type Board } from '../game/boards';
 import { useGame } from '../game/GameContext';
+import { formatCount } from '../game/format';
 import { tr } from '../i18n/tr';
+import { SCREEN_META } from './routes';
 
 const AVATAR_COLORS = ['#1f6fb2', '#2e9e6b', '#7b5ea7', '#d9542b', '#e0a800', '#3f4b5b'] as const;
 
@@ -28,29 +36,122 @@ function Avatar({ name, player = false }: { name: string; player?: boolean }) {
 
 const PODIUM_ORDER = [1, 0, 2] as const;
 
-/** The company just above the player and how close the player is to it (bp of its worth). */
+/** The viewer's entry: on the list, or the one the server added below it. */
+export function myEntry(list: RichList): RichEntry | null {
+  return list.entries.find((e) => e.you) ?? list.you;
+}
+
+/** The company just above the viewer and how close the viewer is to it (bp of its worth). */
 export function nextRival(
-  list: readonly RichListEntry[],
+  list: RichList,
 ): { name: string; gap: bigint; progressBp: number } | null {
-  const me = list.findIndex((e) => e.isPlayer);
-  const above = list[me - 1];
-  const player = list[me];
-  if (above === undefined || player === undefined) return null;
+  const me = myEntry(list);
+  if (me === null) return null;
+  const index = list.entries.findIndex((e) => e.you);
+  const above = index === -1 ? list.entries[list.entries.length - 1] : list.entries[index - 1];
+  if (above === undefined || above.netWorthUsdCents <= 0n) return null;
   return {
     name: above.name,
-    gap: above.netWorthUsdCents - player.netWorthUsdCents,
-    progressBp: Number((player.netWorthUsdCents * 10_000n) / above.netWorthUsdCents),
+    gap: above.netWorthUsdCents - me.netWorthUsdCents,
+    progressBp: Number((me.netWorthUsdCents * 10_000n) / above.netWorthUsdCents),
   };
 }
 
+export const RICH_TABS = {
+  list: '#/zenginler',
+  challenge: '#/zenginler/yarisma',
+} as const;
+
+export type RichTab = keyof typeof RICH_TABS;
+
+export function richTab(hash: string): RichTab {
+  return hash.startsWith(RICH_TABS.challenge) ? 'challenge' : 'list';
+}
+
+function useRichTab() {
+  const [tab, setTab] = useState(() => richTab(window.location.hash));
+  useEffect(() => {
+    const onHash = () => setTab(richTab(window.location.hash));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  return tab;
+}
+
+/** How often the rich list refreshes (real ms). */
+export const RICH_LIST_MS = 30_000;
+
+export const loadRichList = (server: GameServer, token: string) => server.richList(token);
+export const loadChallenge = (server: GameServer, token: string) => server.challenge(token);
+
 export function RichListScreen() {
-  const { state } = useGame();
-  const list = richList(state);
+  const tab = useRichTab();
+  return (
+    <section className="screen" aria-labelledby="rich-title">
+      <div className="screen-head">
+        <h1 id="rich-title">{tr.rich.title}</h1>
+      </div>
+      <nav className="chips tabs" aria-label={tr.rich.title}>
+        {(['list', 'challenge'] as const).map((id) => (
+          <a
+            key={id}
+            href={RICH_TABS[id]}
+            className={`chip${tab === id ? ' active' : ''}`}
+            aria-current={tab === id ? 'page' : undefined}
+          >
+            {tr.rich.tabs[id]}
+          </a>
+        ))}
+      </nav>
+      {tab === 'challenge' ? <ChallengeView /> : <RichListView />}
+    </section>
+  );
+}
+
+function RichRow({
+  e,
+  rowRef,
+}: {
+  e: RichEntry;
+  rowRef?: React.Ref<HTMLTableRowElement> | undefined;
+}) {
+  return (
+    <tr
+      ref={rowRef}
+      className={e.you ? 'mine' : undefined}
+      data-testid={e.you ? 'rich-player' : undefined}
+    >
+      <td className="num">
+        <span className={`rank-badge${e.rank <= 3 ? ` medal-${e.rank}` : ''}`}>
+          {formatCount(e.rank)}
+        </span>
+      </td>
+      <td>
+        <span className="rich-name">
+          <Avatar name={e.name} player={e.you} />
+          <span className="rich-name-text">{e.name}</span>
+          {e.you ? (
+            <span className="tag tag-yellow">{tr.rich.you}</span>
+          ) : e.kind === 'rival' ? (
+            <span className="tag">{tr.rich.rival}</span>
+          ) : null}
+        </span>
+      </td>
+      <td className="num">{formatTL(e.netWorth)}</td>
+      <td className="num">{formatUSD(e.netWorthUsdCents)}</td>
+    </tr>
+  );
+}
+
+function RichListView() {
+  const board = useBoard(loadRichList, RICH_LIST_MS);
   const playerRow = useRef<HTMLTableRowElement>(null);
   const listBox = useRef<HTMLDivElement>(null);
+  const loaded = board.data !== null;
   // Open the list with the player's own row centred in the list box (only the list scrolls, the
   // podium stays in view), after the web font has settled row heights.
   useEffect(() => {
+    if (!loaded) return;
     let active = true;
     const fontsReady = 'fonts' in document ? document.fonts.ready : Promise.resolve();
     void fontsReady.then(() => {
@@ -62,86 +163,197 @@ export function RichListScreen() {
     return () => {
       active = false;
     };
-  }, []);
-  const podium = PODIUM_ORDER.map((i) => list[i]).filter((e) => e !== undefined);
-  const me = list.find((e) => e.isPlayer);
+  }, [loaded]);
+  const list = board.data;
+  if (list === null) {
+    return (
+      <p className="muted" data-testid="rich-waiting">
+        {board.failed ? tr.rich.failed : tr.rich.loading}
+      </p>
+    );
+  }
+  const podium = PODIUM_ORDER.map((i) => list.entries[i]).filter((e) => e !== undefined);
+  const me = myEntry(list);
   const rival = nextRival(list);
+  const total = list.entries.length + (list.you === null ? 0 : 1);
   return (
-    <section className="screen" aria-labelledby="rich-title">
-      <div className="screen-head">
-        <h1 id="rich-title">{tr.rich.title}</h1>
-      </div>
-      <div className="rich-layout">
-        <div className="rich-side">
-          <div className="card podium" aria-hidden="true">
-            {podium.map((e) => (
-              <div key={e.id} className={`podium-step rank-${e.rank}`}>
-                <Avatar name={e.name} player={e.isPlayer} />
-                <span className="podium-name">{e.name}</span>
-                <span className="podium-worth">{formatUSD(e.netWorthUsdCents)}</span>
-                <div className="podium-block">{e.rank}</div>
+    <div className="rich-layout">
+      <div className="rich-side">
+        <div className="card podium" aria-hidden="true">
+          {podium.map((e) => (
+            <div key={`${e.rank}-${e.name}`} className={`podium-step rank-${e.rank}`}>
+              <Avatar name={e.name} player={e.you} />
+              <span className="podium-name">{e.name}</span>
+              <span className="podium-worth">{formatUSD(e.netWorthUsdCents)}</span>
+              <div className="podium-block">{e.rank}</div>
+            </div>
+          ))}
+        </div>
+        {me !== null && (
+          <article className="card my-place">
+            <h2>{tr.rich.yourPlace}</h2>
+            <div className="my-place-row">
+              <Avatar name={me.name} player />
+              <div>
+                <strong data-testid="my-rank">
+                  {tr.rich.rankOf(me.rank, Math.max(total, me.rank))}
+                </strong>
+                <span className="muted small">
+                  {formatTL(me.netWorth)} · {formatUSD(me.netWorthUsdCents)}
+                </span>
               </div>
-            ))}
-          </div>
-          {me !== undefined && (
-            <article className="card my-place">
-              <h2>{tr.rich.yourPlace}</h2>
-              <div className="my-place-row">
-                <Avatar name={me.name} player />
-                <div>
-                  <strong>{tr.rich.rankOf(me.rank, list.length)}</strong>
-                  <span className="muted small">{formatUSD(me.netWorthUsdCents)}</span>
+            </div>
+            {rival === null ? (
+              <p className="small">{tr.rich.top}</p>
+            ) : (
+              <>
+                <div className="meter">
+                  <div style={{ width: `${Math.min(100, rival.progressBp / 100)}%` }} />
                 </div>
-              </div>
-              {rival === null ? (
-                <p className="small">{tr.rich.top}</p>
-              ) : (
-                <>
-                  <div className="meter">
-                    <div style={{ width: `${rival.progressBp / 100}%` }} />
-                  </div>
-                  <p className="small">{tr.rich.nextTarget(rival.name, formatUSD(rival.gap))}</p>
-                </>
-              )}
-            </article>
-          )}
-        </div>
-        <div className="table-wrap" ref={listBox}>
-          <table className="table rich-table">
-            <thead>
-              <tr>
-                <th className="num">{tr.rich.rank}</th>
-                <th>{tr.rich.name}</th>
-                <th className="num">{tr.rich.netWorth}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((e) => (
-                <tr
-                  key={e.id}
-                  ref={e.isPlayer ? playerRow : undefined}
-                  className={e.isPlayer ? 'mine' : undefined}
-                  data-testid={e.isPlayer ? 'rich-player' : undefined}
-                >
-                  <td className="num">
-                    <span className={`rank-badge${e.rank <= 3 ? ` medal-${e.rank}` : ''}`}>
-                      {e.rank}
-                    </span>
-                  </td>
-                  <td>
-                    <span className="rich-name">
-                      <Avatar name={e.name} player={e.isPlayer} />
-                      {e.name}
-                      {e.isPlayer && <span className="tag tag-yellow">{tr.rich.you}</span>}
-                    </span>
-                  </td>
-                  <td className="num">{formatUSD(e.netWorthUsdCents)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                <p className="small">
+                  {rival.gap > 0n
+                    ? tr.rich.nextTarget(rival.name, formatUSD(rival.gap))
+                    : tr.rich.tied(rival.name)}
+                </p>
+              </>
+            )}
+          </article>
+        )}
+        <p className="muted small">{tr.rich.note}</p>
       </div>
-    </section>
+      <div className="table-wrap" ref={listBox}>
+        <table className="table rich-table">
+          <thead>
+            <tr>
+              <th className="num">{tr.rich.rank}</th>
+              <th>{tr.rich.name}</th>
+              <th className="num">{tr.rich.tl}</th>
+              <th className="num">{tr.rich.usd}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.entries.map((e) => (
+              <RichRow key={`${e.rank}-${e.name}`} e={e} rowRef={e.you ? playerRow : undefined} />
+            ))}
+            {list.you !== null && (
+              <>
+                <tr className="gap-row" aria-hidden="true">
+                  <td colSpan={4}>⋯</td>
+                </tr>
+                <RichRow e={list.you} rowRef={playerRow} />
+              </>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function ChallengeStatus({ board }: { board: Board<ChallengeBoard> }) {
+  const { slot, switchSlot } = useGame();
+  const now = useNow();
+  const data = board.data as ChallengeBoard;
+  const serverNow = data.atMs + (now - board.fetchedAt);
+  const ends = data.yourEndsAtRealMs;
+  const go = async (to: 'main' | 'challenge') => {
+    const failed = await switchSlot(to);
+    if (failed === null && to === 'challenge') window.location.hash = SCREEN_META.city.hash;
+    void board.reload();
+  };
+  return (
+    <article className="card challenge-card" data-testid="challenge-card">
+      <h2>{tr.challenge.title(data.week)}</h2>
+      <p>{tr.challenge.rules(formatTL(data.cash), districtName(data.districtId), data.days)}</p>
+      <p className="muted small">{tr.challenge.fair}</p>
+      {ends !== null && (
+        <p className="small" data-testid="challenge-time">
+          {ends > serverNow
+            ? tr.challenge.timeLeft(formatCountdown(ends - serverNow))
+            : tr.challenge.ended}
+        </p>
+      )}
+      {slot === 'challenge' ? (
+        <>
+          <p className="small good">{tr.challenge.playing}</p>
+          <button type="button" className="ghost" onClick={() => void go('main')}>
+            {tr.challenge.backToMain}
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="primary"
+          onClick={() => void go('challenge')}
+          data-testid="challenge-join"
+        >
+          {ends === null ? tr.challenge.join : tr.challenge.play}
+        </button>
+      )}
+      {ends === null && <p className="muted small">{tr.challenge.notJoined}</p>}
+    </article>
+  );
+}
+
+function ChallengeView() {
+  const board = useBoard(loadChallenge);
+  const data = board.data;
+  if (data === null) {
+    return (
+      <p className="muted" data-testid="challenge-waiting">
+        {board.failed ? tr.rich.failed : tr.rich.loading}
+      </p>
+    );
+  }
+  const rows = data.you === null ? data.entries : [...data.entries, data.you];
+  return (
+    <div className="rich-layout">
+      <div className="rich-side">
+        <ChallengeStatus board={board} />
+      </div>
+      <div className="table-wrap">
+        <table className="table rich-table" data-testid="challenge-board">
+          <thead>
+            <tr>
+              <th className="num">{tr.rich.rank}</th>
+              <th>{tr.rich.name}</th>
+              <th className="num">{tr.challenge.score}</th>
+              <th>{tr.plots.status}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={4} className="muted">
+                  {tr.challenge.empty}
+                </td>
+              </tr>
+            )}
+            {rows.map((e) => (
+              <tr key={`${e.rank}-${e.name}`} className={e.you ? 'mine' : undefined}>
+                <td className="num">
+                  <span className={`rank-badge${e.rank <= 3 ? ` medal-${e.rank}` : ''}`}>
+                    {formatCount(e.rank)}
+                  </span>
+                </td>
+                <td>
+                  <span className="rich-name">
+                    <Avatar name={e.name} player={e.you} />
+                    <span className="rich-name-text">{e.name}</span>
+                    {e.you && <span className="tag tag-yellow">{tr.rich.you}</span>}
+                  </span>
+                </td>
+                <td className="num">{formatTL(e.score)}</td>
+                <td>
+                  <span className={`tag ${e.finished ? 'tag-green' : 'tag-blue'}`}>
+                    {e.finished ? tr.challenge.finished : tr.challenge.running}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }

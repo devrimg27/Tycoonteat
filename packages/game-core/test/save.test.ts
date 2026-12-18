@@ -68,10 +68,10 @@ describe('saveGame / loadGame', () => {
 });
 
 describe('migration hook', () => {
-  it('is at schema version 6 and returns a current save unchanged', async () => {
-    expect(SCHEMA_VERSION).toBe(6);
-    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4', '5']);
-    const raw = { schemaVersion: 6, a: 1 };
+  it('is at schema version 7 and returns a current save unchanged', async () => {
+    expect(SCHEMA_VERSION).toBe(7);
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4', '5', '6']);
+    const raw = { schemaVersion: 7, a: 1 };
     expect(migrate(raw)).toBe(raw);
   });
   it('migrates a version 1 save: clean titles, no land share, deterministic sellers', async () => {
@@ -87,7 +87,7 @@ describe('migration hook', () => {
     const v1 = JSON.stringify({ ...current, schemaVersion: 1, plots: v1Plots });
     const a = loadGame(v1);
     const b = loadGame(v1);
-    expect(a.schemaVersion).toBe(6);
+    expect(a.schemaVersion).toBe(7);
     expect(saveGame(a)).toBe(saveGame(b));
     for (const plot of Object.values(a.plots)) {
       expect(plot.titleStatus).toBe('clean');
@@ -118,8 +118,8 @@ describe('migration hook', () => {
   });
   it('loadGame applies the injected migrations', async () => {
     const current = JSON.parse(saveGame(richGame()));
-    const v1Like = { ...current, schemaVersion: 5 };
-    const migrations: Record<number, Migration> = { 5: (r) => ({ ...r, injected: true }) };
+    const v1Like = { ...current, schemaVersion: 6 };
+    const migrations: Record<number, Migration> = { 6: (r) => ({ ...r, injected: true }) };
     const loaded = loadGame(JSON.stringify(v1Like), migrations) as unknown as Record<
       string,
       unknown
@@ -131,7 +131,7 @@ describe('migration hook', () => {
     expect(() => migrate({})).toThrow(GameError);
     expect(() => migrate({ schemaVersion: 0 })).toThrow(/schemaVersion/);
     expect(() => migrate({ schemaVersion: 1.5 })).toThrow(/schemaVersion/);
-    expect(() => migrate({ schemaVersion: 7 })).toThrow(/newer/);
+    expect(() => migrate({ schemaVersion: 8 })).toThrow(/newer/);
     expect(() => migrate({ schemaVersion: 1 }, {}, 2)).toThrow(
       /No migration from schema version 1/,
     );

@@ -8,17 +8,49 @@ import {
   GameError,
   applyIntent,
   loadGame,
+  netWorth,
+  netWorthUsdCents,
   newGame,
   passTime,
   saveGame,
   setMarket,
+  setStocks,
   type GameState,
   type Intent,
 } from '@tycoon/game-core';
-import { MILESTONE_KINDS, type MarketPrices } from '@tycoon/economy';
+import { MILESTONE_KINDS, type MarketPrices, type StockPrices } from '@tycoon/economy';
 import type { Db } from './db/client';
 import { accounts, games, idempotencyKeys } from './db/schema';
 import { readPrices } from './market';
+import { readStockPrices } from './stocks';
+
+/** The slot of an account's main game; a weekly challenge game's slot is its ISO week. */
+export const MAIN = 'main';
+
+/** The shared prices a game is valued at (a challenge game keeps the market it started with). */
+export interface SharedPrices {
+  market: MarketPrices;
+  stocks: StockPrices;
+}
+
+export async function readShared(db: Db | Tx): Promise<SharedPrices> {
+  return { market: await readPrices(db), stocks: await readStockPrices(db) };
+}
+
+/** A game priced at the shared market, unless it is a challenge game. */
+export function priced(state: GameState, prices: SharedPrices): GameState {
+  if (state.challenge !== null) return state;
+  return setStocks(setMarket(state, prices.market), prices.stocks);
+}
+
+/** Columns that mirror a stored state for the rich list and leaderboards. */
+export function summary(state: GameState) {
+  return {
+    companyName: state.company.name,
+    netWorth: netWorth(state).total,
+    netWorthUsdCents: netWorthUsdCents(state),
+  };
+}
 
 /** A game as the API returns it: the state at `serverNowMs` and its version. */
 export interface GameSnapshot {
@@ -43,14 +75,14 @@ export type ImportResult =
 export type GameRow = typeof games.$inferSelect;
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
-/** The state of a stored game advanced to `nowMs`, priced at the shared market's `prices`. */
+/** The state of a stored game advanced to `nowMs`, priced at the shared `prices`. */
 export function advanced(
   row: Pick<GameRow, 'state' | 'savedAtRealMs'>,
   nowMs: number,
-  prices: MarketPrices,
+  prices: SharedPrices,
 ): GameState {
   const state = loadGame(row.state);
-  return setMarket(passTime(state, Math.max(0, nowMs - row.savedAtRealMs)), prices);
+  return priced(passTime(state, Math.max(0, nowMs - row.savedAtRealMs)), prices);
 }
 
 export function requestHash(body: string): string {
@@ -64,18 +96,34 @@ export async function createGame(
   companyName: string,
   nowMs: number,
 ): Promise<void> {
-  const state = newGame({ seed: randomInt(0, 2 ** 32), companyName });
+  const state = priced(newGame({ seed: randomInt(0, 2 ** 32), companyName }), await readShared(db));
   await db.insert(games).values({
     accountId,
+    slot: MAIN,
     state: saveGame(state),
     version: 0,
     savedAtRealMs: nowMs,
+    ...summary(state),
   });
 }
 
-export async function lockGame(tx: Tx, accountId: string): Promise<GameRow> {
-  const [row] = await tx.select().from(games).where(eq(games.accountId, accountId)).for('update');
-  if (row === undefined) throw new Error(`account ${accountId} has no game`);
+function gameOf(accountId: string, slot: string) {
+  return and(eq(games.accountId, accountId), eq(games.slot, slot));
+}
+
+export async function lockGame(tx: Tx, accountId: string, slot: string = MAIN): Promise<GameRow> {
+  const [row] = await tx.select().from(games).where(gameOf(accountId, slot)).for('update');
+  if (row === undefined) throw new Error(`account ${accountId} has no game in ${slot}`);
+  return row;
+}
+
+/** The stored game of a slot, or undefined. */
+export async function findGame(
+  db: Db | Tx,
+  accountId: string,
+  slot: string,
+): Promise<GameRow | undefined> {
+  const [row] = await db.select().from(games).where(gameOf(accountId, slot));
   return row;
 }
 
@@ -90,13 +138,14 @@ export async function syncGame(
   accountId: string,
   nowMs: number,
   checkpointMs: number,
+  slot: string = MAIN,
 ): Promise<GameSnapshot> {
-  const [row] = await db.select().from(games).where(eq(games.accountId, accountId));
-  if (row === undefined) throw new Error(`account ${accountId} has no game`);
+  const row = await findGame(db, accountId, slot);
+  if (row === undefined) throw new Error(`account ${accountId} has no game in ${slot}`);
   const before = loadGame(row.state);
-  const state = setMarket(
+  const state = priced(
     passTime(before, Math.max(0, nowMs - row.savedAtRealMs)),
-    await readPrices(db),
+    await readShared(db),
   );
   // A milestone the player is about to see is stored at once: its time depends on when it was
   // noticed, so a later recomputation from an older checkpoint could move it.
@@ -106,10 +155,15 @@ export async function syncGame(
   if (newMilestone || nowMs - row.savedAtRealMs >= checkpointMs) {
     await db
       .update(games)
-      .set({ state: saveGame(state), savedAtRealMs: nowMs, updatedAt: new Date(nowMs) })
+      .set({
+        state: saveGame(state),
+        savedAtRealMs: nowMs,
+        updatedAt: new Date(nowMs),
+        ...summary(state),
+      })
       .where(
         and(
-          eq(games.accountId, accountId),
+          gameOf(accountId, slot),
           eq(games.version, row.version),
           eq(games.savedAtRealMs, row.savedAtRealMs),
         ),
@@ -140,6 +194,7 @@ export async function store(
   version: number,
   nowMs: number,
   extra: Partial<Pick<GameRow, 'importClosed'>> = {},
+  slot: string = MAIN,
 ): Promise<void> {
   await tx
     .update(games)
@@ -148,9 +203,10 @@ export async function store(
       version,
       savedAtRealMs: nowMs,
       updatedAt: new Date(nowMs),
+      ...summary(state),
       ...extra,
     })
-    .where(eq(games.accountId, accountId));
+    .where(gameOf(accountId, slot));
 }
 
 /**
@@ -163,12 +219,13 @@ export async function applyAction(
   accountId: string,
   input: { key: string; bodyHash: string; version: number; intent: Intent },
   nowMs: number,
+  slot: string = MAIN,
 ): Promise<ActionResult> {
   return db.transaction(async (tx) => {
-    const row = await lockGame(tx, accountId);
+    const row = await lockGame(tx, accountId, slot);
     const seen = await previous(tx, accountId, input.key, input.bodyHash);
     if (seen === 'other') return { kind: 'key_reused' };
-    const state = advanced(row, nowMs, await readPrices(tx));
+    const state = advanced(row, nowMs, await readShared(tx));
     const snapshot = (s: GameState, version: number): GameSnapshot => ({
       version,
       serverNowMs: nowMs,
@@ -188,7 +245,15 @@ export async function applyAction(
       throw e;
     }
     const version = row.version + 1;
-    await store(tx, accountId, next, version, nowMs, { importClosed: true });
+    await store(
+      tx,
+      accountId,
+      next,
+      version,
+      nowMs,
+      slot === MAIN ? { importClosed: true } : {},
+      slot,
+    );
     await tx
       .insert(idempotencyKeys)
       .values({ accountId, key: input.key, requestHash: input.bodyHash, version });
@@ -218,13 +283,13 @@ export async function importLocalSave(
         snapshot: {
           version: row.version,
           serverNowMs: nowMs,
-          state: advanced(row, nowMs, await readPrices(tx)),
+          state: advanced(row, nowMs, await readShared(tx)),
         },
       };
     }
     if (row.importClosed || row.version !== 0) return { kind: 'closed' };
     const savedAt = Math.min(Math.max(0, input.savedAtRealMs), nowMs);
-    const state = setMarket(passTime(local, nowMs - savedAt), await readPrices(tx));
+    const state = priced(passTime(local, nowMs - savedAt), await readShared(tx));
     const version = row.version + 1;
     await store(tx, accountId, state, version, nowMs, { importClosed: true });
     await tx.update(accounts).set({ importedLocalSave: true }).where(eq(accounts.id, accountId));
@@ -240,7 +305,7 @@ export async function importOpen(db: Db, accountId: string): Promise<boolean> {
   const [row] = await db
     .select({ importClosed: games.importClosed, version: games.version })
     .from(games)
-    .where(eq(games.accountId, accountId));
+    .where(gameOf(accountId, MAIN));
   return row !== undefined && !row.importClosed && row.version === 0;
 }
 

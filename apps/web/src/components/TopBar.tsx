@@ -1,7 +1,9 @@
 import { formatTL, formatUSD } from '@tycoon/economy';
 import { useMemo } from 'react';
-import { gameDay, richList, unreadMessages, type RichListEntry } from '@tycoon/game-core';
+import { gameDay, netWorthUsdCents, unreadMessages } from '@tycoon/game-core';
+import { useBoard } from '../game/boards';
 import { useGame } from '../game/GameContext';
+import { RICH_LIST_MS, loadChallenge, loadRichList, myEntry } from '../screens/RichListScreen';
 import { formatCount } from '../game/format';
 import { tr } from '../i18n/tr';
 import { Icon, type IconName } from './Icon';
@@ -32,6 +34,18 @@ function Stat({
   );
 }
 
+/** The company's place: on the rich list, or on this week's board in the challenge. */
+function useRank(slot: 'main' | 'challenge'): number | null {
+  const rich = useBoard(loadRichList, RICH_LIST_MS);
+  const challenge = useBoard(loadChallenge, RICH_LIST_MS);
+  if (slot === 'challenge') {
+    const board = challenge.data;
+    if (board === null) return null;
+    return (board.entries.find((e) => e.you) ?? board.you)?.rank ?? null;
+  }
+  return rich.data === null ? null : (myEntry(rich.data)?.rank ?? null);
+}
+
 export function TopBar({
   inboxOpen,
   onToggleInbox,
@@ -39,16 +53,30 @@ export function TopBar({
   inboxOpen: boolean;
   onToggleInbox: () => void;
 }) {
-  const { state } = useGame();
+  const { state, slot } = useGame();
   const unread = unreadMessages(state).length;
   const day = gameDay(state);
-  // Net worth reads cash, plots, projects, units, districts and loans (interest by whole days);
-  // the clock ticks every second but these change far less often.
-  const player = useMemo(
-    () => richList(state).find((e) => e.isPlayer) as RichListEntry,
+  // Net worth reads cash, plots, projects, units, districts, loans (interest by whole days),
+  // holdings, shares and contracts; the state is new on every sync but these change less often.
+  const worthUsd = useMemo(
+    () => netWorthUsdCents(state),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.cash, state.plots, state.projects, state.units, state.districts, state.loans, day],
+    [
+      state.cash,
+      state.plots,
+      state.projects,
+      state.units,
+      state.districts,
+      state.loans,
+      state.market,
+      state.holdings,
+      state.stocks,
+      state.shares,
+      state.contracts,
+      day,
+    ],
   );
+  const rank = useRank(slot);
   return (
     <header className="topbar">
       <div className="brand" title={state.company.name}>
@@ -68,14 +96,14 @@ export function TopBar({
         <Stat
           icon="worth"
           label={tr.top.netWorth}
-          value={formatUSD(player.netWorthUsdCents)}
+          value={formatUSD(worthUsd)}
           testId="net-worth"
           tone="gold"
         />
         <Stat
           icon="rich"
           label={tr.top.rank}
-          value={`#${formatCount(player.rank)}`}
+          value={rank === null ? '—' : `#${formatCount(rank)}`}
           testId="rank"
           tone="purple"
         />

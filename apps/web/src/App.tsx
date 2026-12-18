@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { markNavigationStart, recordScreenRendered } from './game/renderTiming';
+import { ChallengeBanner } from './components/ChallengeBanner';
 import { ErrorNotice } from './components/ErrorNotice';
 import { InboxPanel } from './components/InboxPanel';
 import { MilestoneCard } from './components/MilestoneCard';
@@ -63,6 +64,7 @@ export function App() {
       <TopBar inboxOpen={inboxOpen} onToggleInbox={() => setInboxOpen((open) => !open)} />
       <NavBar current={screen} />
       <main className="content" ref={mainRef}>
+        <ChallengeBanner />
         <ErrorNotice />
         <Screen key={screen} />
         <ScreenTimer screen={screen} />

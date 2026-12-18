@@ -20,3 +20,6 @@ export * from './loans';
 export * from './milestones';
 export * from './managers';
 export * from './exchange';
+export * from './rivals';
+export * from './stocks';
+export * from './tenders';

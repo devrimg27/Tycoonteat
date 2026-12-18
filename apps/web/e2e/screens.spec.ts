@@ -1,4 +1,4 @@
-/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-10). */
+/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-11). */
 import { test } from '@playwright/test';
 import { checkMilestones, newGame, type GameState } from '@tycoon/game-core';
 import { openCity, tapLot } from './city-helpers';
@@ -9,11 +9,24 @@ const SCREENS = [
   ['arsalar', '#/arsalar'],
   ['projeler', '#/projeler'],
   ['piyasa', '#/piyasa'],
+  ['piyasa-borsa', '#/piyasa/borsa'],
+  ['piyasa-ihale', '#/piyasa/ihale'],
   ['sirketim', '#/sirketim'],
-  ['zenginler', '#/zenginler'],
+  ['sirketim-finans', '#/sirketim/finans'],
+  ['zenginler-liste', '#/zenginler'],
+  ['zenginler-yarisma-tab', '#/zenginler/yarisma'],
 ] as const;
 
-const OUT = '../../reports/part-10';
+/** What each screen waits for before its screenshot (data from the server). */
+const READY: Partial<Record<string, string>> = {
+  '#/piyasa/borsa': 'stock-company',
+  '#/piyasa/ihale': 'contracts',
+  '#/sirketim/finans': 'income-statement',
+  '#/zenginler': 'rich-player',
+  '#/zenginler/yarisma': 'challenge-card',
+};
+
+const OUT = '../../reports/part-11';
 
 test.describe('screenshots', () => {
   test.use({ reducedMotion: 'reduce' });
@@ -29,6 +42,8 @@ test.describe('screenshots', () => {
         await page.locator('[data-testid="city-view"][data-status="ready"]').waitFor();
       }
       if (hash === '#/piyasa') await page.getByTestId('feed-status').getByText('Canlı').waitFor();
+      const ready = READY[hash];
+      if (ready !== undefined) await page.getByTestId(ready).waitFor();
       await page.waitForTimeout(150);
       await page.screenshot({ path: `${OUT}/${name}-${size}.png` });
     }

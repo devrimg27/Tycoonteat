@@ -148,11 +148,12 @@ describe('schema v6', () => {
     delete json['market'];
     delete json['holdings'];
     json['schemaVersion'] = 5;
+    delete json['ledger'];
     expect(migrateV5ToV6({ a: 1 })).toEqual({
       a: 1,
       market: equilibriumPrices(),
       holdings: noHoldings(),
     });
-    expect(saveGame(loadGame(JSON.stringify(json)))).toBe(saveGame(s));
+    expect(loadGame(JSON.stringify(json))).toEqual(s);
   });
 });

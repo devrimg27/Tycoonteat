@@ -40,19 +40,46 @@ export function marketDepth(asset: MarketAsset, activePlayers: number): bigint {
   return c.baseDepth + c.depthPerPlayer * BigInt(activePlayers);
 }
 
+/**
+ * How a price moves: the parameters of MarketAssetConfig that shape impact, band, reversion and
+ * noise, around an equilibrium that may itself move (a listed company's fair value does).
+ */
+export interface PriceModel {
+  equilibrium: bigint;
+  impactBp: number;
+  capBp: number;
+  reversionBp: number;
+  noiseBp: number;
+  interventionBp: number;
+  interventionPullBp: number;
+}
+
+function model(asset: MarketAsset): PriceModel {
+  return config(asset);
+}
+
 /** Deviation of `price` from equilibrium in bp (truncated toward zero). */
 export function deviationBp(asset: MarketAsset, price: bigint): number {
-  const eq = config(asset).equilibrium;
-  return Number(((price - eq) * BP) / eq);
+  return modelDeviationBp(model(asset), price);
+}
+
+/** Deviation of `price` from the model's equilibrium in bp (truncated toward zero). */
+export function modelDeviationBp(m: PriceModel, price: bigint): number {
+  return Number(((price - m.equilibrium) * BP) / m.equilibrium);
 }
 
 /** Lowest and highest price the market allows (equilibrium ± cap). */
 export function priceBand(asset: MarketAsset): { low: bigint; high: bigint } {
-  const c = config(asset);
-  const cap = BigInt(c.capBp);
+  return modelBand(model(asset));
+}
+
+/** Lowest and highest price a model allows (equilibrium ± cap). */
+export function modelBand(m: PriceModel): { low: bigint; high: bigint } {
+  assertPrice(m.equilibrium);
+  const cap = BigInt(m.capBp);
   return {
-    low: (c.equilibrium * (BP - cap) + BP - 1n) / BP,
-    high: (c.equilibrium * (BP + cap)) / BP,
+    low: (m.equilibrium * (BP - cap) + BP - 1n) / BP,
+    high: (m.equilibrium * (BP + cap)) / BP,
   };
 }
 
@@ -72,13 +99,23 @@ export function maxOrderQuantity(
   depth: bigint,
   side: 'buy' | 'sell',
 ): bigint {
+  return modelMaxQuantity(model(asset), price, depth, side);
+}
+
+/** `maxOrderQuantity` for any price model. */
+export function modelMaxQuantity(
+  m: PriceModel,
+  price: bigint,
+  depth: bigint,
+  side: 'buy' | 'sell',
+): bigint {
   assertPrice(price);
   assertDepth(depth);
-  const band = priceBand(asset);
+  const band = modelBand(m);
   const room = side === 'buy' ? band.high - price : price - band.low;
   if (room <= 0n) return 0n;
   // ceil(P × k × u / (BP × D)) <= room  <=>  P × k × u <= room × BP × D
-  return (room * BP * depth) / (price * BigInt(config(asset).impactBp));
+  return (room * BP * depth) / (price * BigInt(m.impactBp));
 }
 
 export type OrderQuote =
@@ -99,11 +136,21 @@ export type OrderQuote =
  * Fills an order against the market: P_new = P × (1 + k × Q / D). The price moves linearly while
  * the order fills, so the average fill is the midpoint (P + P_new) / 2 = P × (1 + k × Q / 2D).
  * Every rounding goes against the trader (the move is rounded away from zero and a buyer pays the
- * half kuruş), so neither splitting an order nor a quick round trip makes money. Orders that would push the price past the band
- * are refused.
+ * half kuruş), so neither splitting an order nor a quick round trip makes money. Orders that would
+ * push the price past the band are refused.
  */
 export function quoteOrder(
   asset: MarketAsset,
+  price: bigint,
+  depth: bigint,
+  quantity: bigint,
+): OrderQuote {
+  return modelQuote(model(asset), price, depth, quantity);
+}
+
+/** `quoteOrder` for any price model. */
+export function modelQuote(
+  m: PriceModel,
   price: bigint,
   depth: bigint,
   quantity: bigint,
@@ -113,16 +160,16 @@ export function quoteOrder(
   if (quantity === 0n) throw new RangeError('quantity must not be zero');
   const buy = quantity > 0n;
   const units = buy ? quantity : -quantity;
-  const k = BigInt(config(asset).impactBp);
+  const k = BigInt(m.impactBp);
   const den = BP * depth;
   const move = ceilDiv(price * k * units, den);
   const newPrice = buy ? price + move : price - move;
-  const band = priceBand(asset);
+  const band = modelBand(m);
   if (newPrice > band.high || newPrice < band.low) {
     return {
       ok: false,
       reason: 'MARKET_CAP',
-      maxQuantity: maxOrderQuantity(asset, price, depth, buy ? 'buy' : 'sell'),
+      maxQuantity: modelMaxQuantity(m, price, depth, buy ? 'buy' : 'sell'),
     };
   }
   // The fill runs along the price path from P to P_new: units × (P + P_new) / 2.
@@ -139,7 +186,12 @@ export function quoteOrder(
 
 /** Clamps a price into the band. */
 export function clampToBand(asset: MarketAsset, price: bigint): bigint {
-  const band = priceBand(asset);
+  return modelClamp(model(asset), price);
+}
+
+/** Clamps a price into a model's band. */
+export function modelClamp(m: PriceModel, price: bigint): bigint {
+  const band = modelBand(m);
   return price < band.low ? band.low : price > band.high ? band.high : price;
 }
 
@@ -154,23 +206,27 @@ export interface TickResult {
  * (FX only) trades against a move beyond its threshold. The result stays inside the band.
  */
 export function tickPrice(asset: MarketAsset, price: bigint, rng: Rng): TickResult {
+  return modelTick(model(asset), price, rng);
+}
+
+/** `tickPrice` for any price model. */
+export function modelTick(m: PriceModel, price: bigint, rng: Rng): TickResult {
   assertPrice(price);
-  const c = config(asset);
-  const noise = randomInt(rng, 2 * c.noiseBp + 1) - c.noiseBp;
+  const noise = randomInt(rng, 2 * m.noiseBp + 1) - m.noiseBp;
   let next = (price * (BP + BigInt(noise))) / BP;
-  next += ((c.equilibrium - next) * BigInt(c.reversionBp)) / BP;
+  next += ((m.equilibrium - next) * BigInt(m.reversionBp)) / BP;
   let interventionBp: number | null = null;
-  if (c.interventionBp > 0) {
-    const threshold = (c.equilibrium * BigInt(c.interventionBp)) / BP;
-    const gap = next - c.equilibrium;
+  if (m.interventionBp > 0) {
+    const threshold = (m.equilibrium * BigInt(m.interventionBp)) / BP;
+    const gap = next - m.equilibrium;
     const excess = gap > threshold ? gap - threshold : gap < -threshold ? gap + threshold : 0n;
     if (excess !== 0n) {
       const before = next;
-      next -= (excess * BigInt(c.interventionPullBp)) / BP;
+      next -= (excess * BigInt(m.interventionPullBp)) / BP;
       interventionBp = Number(((next - before) * BP) / before);
     }
   }
-  return { price: clampToBand(asset, next), interventionBp };
+  return { price: modelClamp(m, next), interventionBp };
 }
 
 /** Fixed-point scale for `revertTicks`. */

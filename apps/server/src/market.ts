@@ -28,7 +28,15 @@ import {
   marketPrices,
   marketTrades,
 } from './db/schema';
-import { advanced, lockGame, previous, store, type GameSnapshot, type Tx } from './games';
+import {
+  advanced,
+  lockGame,
+  previous,
+  readShared,
+  store,
+  type GameSnapshot,
+  type Tx,
+} from './games';
 
 type Conn = Db | Tx;
 
@@ -180,6 +188,17 @@ export async function runTick(db: Db, nowMs: number): Promise<TickOutcome | null
   });
 }
 
+/** At most `maxPoints` of a series: the first point of each of maxPoints − 1 equal buckets, then the latest. */
+export function thinPoints(points: [number, bigint][], maxPoints: number): [number, bigint][] {
+  if (points.length <= maxPoints) return points;
+  const step = points.length / maxPoints;
+  const thinned = points
+    .filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step))
+    .slice(0, maxPoints - 1);
+  thinned.push(points[points.length - 1] as [number, bigint]);
+  return thinned;
+}
+
 /** Price points of the last `windowMs`, at most `maxPoints` per asset (evenly thinned). */
 export async function priceHistory(
   db: Db,
@@ -195,18 +214,7 @@ export async function priceHistory(
   const history = {} as Record<MarketAsset, [number, bigint][]>;
   for (const asset of MARKET_ASSETS) history[asset] = [];
   for (const row of rows) history[row.asset as MarketAsset]?.push([row.atMs, row.price]);
-  for (const asset of MARKET_ASSETS) {
-    const points = history[asset];
-    if (points.length > maxPoints) {
-      const step = points.length / maxPoints;
-      // The first point of each of maxPoints − 1 equal buckets, then the latest point.
-      const thinned = points
-        .filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step))
-        .slice(0, maxPoints - 1);
-      thinned.push(points[points.length - 1] as [number, bigint]);
-      history[asset] = thinned;
-    }
-  }
+  for (const asset of MARKET_ASSETS) history[asset] = thinPoints(history[asset], maxPoints);
   return history;
 }
 
@@ -260,7 +268,7 @@ export async function executeTrade(
       .where(eq(marketAssets.asset, input.asset))
       .for('update');
     if (asset === undefined) throw new Error(`market asset ${input.asset} missing`);
-    const state = advanced(row, nowMs, await readPrices(tx));
+    const state = advanced(row, nowMs, await readShared(tx));
     if (seen === 'same') return { kind: 'replayed', snapshot: snapshot(state, row.version) };
     if (input.version !== row.version) {
       return { kind: 'conflict', snapshot: snapshot(state, row.version) };

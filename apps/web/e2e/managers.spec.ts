@@ -110,11 +110,12 @@ test('bulk build on every idle plot, then speed up every site', async ({ page })
   await expect(bulk).toContainText(`${sites.length} şantiyenin kalan süresi`);
   const before = saved.cash;
   await bulk.getByRole('button', { name: 'Tümünü hızlandır' }).click();
+  // Every site gets one more overtime order (the site chief may have ordered one already).
   await expect
-    .poll(
-      async () =>
-        Object.values((await savedState(page)).projects).filter((p) => p.speedUps === 1).length,
-    )
+    .poll(async () => {
+      const now = await savedState(page);
+      return sites.filter((site) => now.projects[site.id]!.speedUps === site.speedUps + 1).length;
+    })
     .toBe(sites.length);
   saved = await savedState(page);
   expect(saved.cash).toBeLessThan(before);

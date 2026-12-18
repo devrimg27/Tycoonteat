@@ -41,21 +41,42 @@ export const sessions = pgTable(
   (t) => [index('sessions_account_idx').on(t.accountId)],
 );
 
-/** One saved game per account: the authoritative state. */
-export const games = pgTable('games', {
-  accountId: uuid('account_id')
-    .primaryKey()
-    .references(() => accounts.id, { onDelete: 'cascade' }),
-  /** saveGame() output of the state at `savedAtRealMs`. */
-  state: text('state').notNull(),
-  /** Bumped by every player action; a request carrying an older version is refused. */
-  version: integer('version').notNull(),
-  /** Real time (ms since epoch) the stored state corresponds to. */
-  savedAtRealMs: bigint('saved_at_real_ms', { mode: 'number' }).notNull(),
-  /** The one-time import of a local save is used up (or no longer possible). */
-  importClosed: boolean('import_closed').notNull().default(false),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+/**
+ * Saved games: the authoritative state. Every account has its main game (slot 'main') and one
+ * game per weekly challenge it joined (slot = the ISO week, e.g. '2026-W51').
+ */
+export const games = pgTable(
+  'games',
+  {
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    slot: text('slot').notNull().default('main'),
+    /** saveGame() output of the state at `savedAtRealMs`. */
+    state: text('state').notNull(),
+    /** Bumped by every player action; a request carrying an older version is refused. */
+    version: integer('version').notNull(),
+    /** Real time (ms since epoch) the stored state corresponds to. */
+    savedAtRealMs: bigint('saved_at_real_ms', { mode: 'number' }).notNull(),
+    /** The one-time import of a local save is used up (or no longer possible). */
+    importClosed: boolean('import_closed').notNull().default(false),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Company name and net worth of the stored state, for the rich list and leaderboards. */
+    companyName: text('company_name').notNull().default(''),
+    netWorth: bigint('net_worth', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
+    /** A challenge game ends at this real time (null for a main game). */
+    endsAtRealMs: bigint('ends_at_real_ms', { mode: 'number' }),
+    netWorthUsdCents: bigint('net_worth_usd_cents', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
+  },
+  (t) => [
+    primaryKey({ columns: [t.accountId, t.slot] }),
+    index('games_slot_worth_idx').on(t.slot, t.netWorth),
+  ],
+);
 
 /** Results of requests by idempotency key, so a retried request is answered, not re-applied. */
 export const idempotencyKeys = pgTable(
@@ -142,4 +163,140 @@ export const marketNews = pgTable(
     moveBp: integer('move_bp').notNull(),
   },
   (t) => [index('market_news_at_idx').on(t.atMs)],
+);
+
+/** Listed NPC companies: book value, price, payout policy and the controlling player, if any. */
+export const stockCompanies = pgTable('stock_companies', {
+  symbol: text('symbol').primaryKey(),
+  /** Equity at the start of the current quarter, kuruş. */
+  book: bigint('book', { mode: 'bigint' }).notNull(),
+  /** Kuruş per share. */
+  price: bigint('price', { mode: 'bigint' }).notNull(),
+  /** Price move of the last tick, bp. */
+  lastMoveBp: integer('last_move_bp').notNull().default(0),
+  /** Last stock tick applied (real time / MARKET.tickMs). */
+  tick: bigint('tick', { mode: 'number' }).notNull(),
+  /** Earnings accrue on `book` from this real time until the quarter ends. */
+  earningsFromMs: bigint('earnings_from_ms', { mode: 'number' }).notNull(),
+  /** The quarter now running (earnings and dividends of earlier quarters are settled). */
+  quarter: integer('quarter').notNull(),
+  /** Share of a quarter's profit paid as dividend, bp. */
+  payoutBp: integer('payout_bp').notNull(),
+  /** Account that holds 51 % or more, or null. */
+  controllerId: uuid('controller_id').references(() => accounts.id, { onDelete: 'set null' }),
+  /** Profit of the last settled quarter, kuruş (negative for a loss). */
+  lastProfit: bigint('last_profit', { mode: 'bigint' })
+    .notNull()
+    .default(sql`0`),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Shares held: by players (holder = account id) and by rivals (holder = rival id). */
+export const stockPositions = pgTable(
+  'stock_positions',
+  {
+    holderKind: text('holder_kind').notNull(),
+    holderId: text('holder_id').notNull(),
+    symbol: text('symbol').notNull(),
+    shares: bigint('shares', { mode: 'bigint' }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.holderKind, t.holderId, t.symbol] }),
+    index('stock_positions_symbol_idx').on(t.symbol),
+  ],
+);
+
+/** Price history of the stocks for charts. */
+export const stockPrices = pgTable(
+  'stock_prices',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    symbol: text('symbol').notNull(),
+    atMs: bigint('at_ms', { mode: 'number' }).notNull(),
+    price: bigint('price', { mode: 'bigint' }).notNull(),
+  },
+  (t) => [index('stock_prices_symbol_at_idx').on(t.symbol, t.atMs)],
+);
+
+/** Audit log of every stock trade, by players and rivals. */
+export const stockTrades = pgTable(
+  'stock_trades',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    holderKind: text('holder_kind').notNull(),
+    holderId: text('holder_id').notNull(),
+    symbol: text('symbol').notNull(),
+    /** Signed shares: positive bought, negative sold. */
+    quantity: bigint('quantity', { mode: 'bigint' }).notNull(),
+    total: bigint('total', { mode: 'bigint' }).notNull(),
+    priceBefore: bigint('price_before', { mode: 'bigint' }).notNull(),
+    priceAfter: bigint('price_after', { mode: 'bigint' }).notNull(),
+    atMs: bigint('at_ms', { mode: 'number' }).notNull(),
+  },
+  (t) => [index('stock_trades_at_idx').on(t.atMs)],
+);
+
+/** Dividends owed to players, credited to their games one by one (exactly once). */
+export const stockDividends = pgTable(
+  'stock_dividends',
+  {
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    symbol: text('symbol').notNull(),
+    quarter: integer('quarter').notNull(),
+    amount: bigint('amount', { mode: 'bigint' }).notNull(),
+    paid: boolean('paid').notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ columns: [t.accountId, t.symbol, t.quarter] }),
+    index('stock_dividends_unpaid_idx').on(t.paid),
+  ],
+);
+
+/** NPC rival holdings: the cash each one trades and builds with. */
+export const rivals = pgTable('rivals', {
+  id: text('id').primaryKey(),
+  cash: bigint('cash', { mode: 'bigint' }).notNull(),
+});
+
+/** Public tenders: one opens every TENDERS.intervalMs; the lowest valid bid wins at the close. */
+export const tenders = pgTable(
+  'tenders',
+  {
+    /** Tender number: opening real time / TENDERS.intervalMs. */
+    id: integer('id').primaryKey(),
+    kind: text('kind').notNull(),
+    districtId: text('district_id').notNull(),
+    m2: integer('m2').notNull(),
+    durationDays: integer('duration_days').notNull(),
+    estimate: bigint('estimate', { mode: 'bigint' }).notNull(),
+    ceiling: bigint('ceiling', { mode: 'bigint' }).notNull(),
+    floor: bigint('floor', { mode: 'bigint' }).notNull(),
+    opensAtMs: bigint('opens_at_ms', { mode: 'number' }).notNull(),
+    closesAtMs: bigint('closes_at_ms', { mode: 'number' }).notNull(),
+    /** 'open', 'awarded' or 'void' (no bidder could take it). */
+    status: text('status').notNull(),
+    winnerKind: text('winner_kind'),
+    winnerId: text('winner_id'),
+    winningBid: bigint('winning_bid', { mode: 'bigint' }),
+  },
+  (t) => [index('tenders_status_idx').on(t.status, t.closesAtMs)],
+);
+
+/** Sealed bids: one per bidder and tender. */
+export const tenderBids = pgTable(
+  'tender_bids',
+  {
+    tenderId: integer('tender_id')
+      .notNull()
+      .references(() => tenders.id, { onDelete: 'cascade' }),
+    bidderKind: text('bidder_kind').notNull(),
+    bidderId: text('bidder_id').notNull(),
+    amount: bigint('amount', { mode: 'bigint' }).notNull(),
+    /** Arrival order (ties: earlier wins). */
+    seq: bigserial('seq', { mode: 'number' }).notNull(),
+    atMs: bigint('at_ms', { mode: 'number' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tenderId, t.bidderKind, t.bidderId] })],
 );

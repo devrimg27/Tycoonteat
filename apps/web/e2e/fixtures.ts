@@ -1,5 +1,5 @@
 /** Game states for end-to-end tests, built with the real game-core reducers. */
-import { parseSnapshot } from '../src/game/api';
+import { parseRichList, parseSnapshot, type RichList } from '../src/game/api';
 import { expect, type Page } from '@playwright/test';
 import {
   buildableAreaM2,
@@ -57,7 +57,7 @@ function plotsIn(state: GameState, districtId: string): Plot[] {
  */
 export function midGameState(): GameState {
   let s = newGame({ seed: 2026, companyName: 'Boğaz Yapı A.Ş.' });
-  s = { ...s, cash: s.cash * 45n };
+  s = withCash(s, s.cash * 45n);
   const esenyurt = plotsIn(s, 'esenyurt')[0]!;
   s = commissionSurvey(s, esenyurt.id, 'detailed');
   s = buyPlot(s, esenyurt.id);
@@ -147,9 +147,15 @@ export function largeState(count: number): GameState {
 /** The test server's clock control (apps/server/scripts/e2e.ts). */
 const CLOCK_URL = 'http://127.0.0.1:3101/clock';
 
-async function clock(body: { addMs?: number; offsetMs?: number }): Promise<void> {
+/** Test control of the API: its clock, and stock prices back at fair value. */
+export async function clock(body: {
+  addMs?: number;
+  offsetMs?: number;
+  settleStocks?: boolean;
+}): Promise<{ offsetMs: number; nowMs: number }> {
   const res = await fetch(CLOCK_URL, { method: 'POST', body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`clock control failed: ${res.status}`);
+  return (await res.json()) as { offsetMs: number; nowMs: number };
 }
 
 /**
@@ -233,8 +239,11 @@ export function cityState(count: number, daysApart = 1, districtId = 'kadikoy'):
   const emptyLots = Math.max(1, Math.floor(count / 20));
   const tiers: SubcontractorTier[] = ['premium', 'standard', 'cheap'];
   const qualities = ['economy', 'standard', 'premium', 'luxury'] as const;
+  // Ids come from the game's own counter, so plots listed later (after a rival buy) never clash.
+  const ids = Array.from({ length: count }, (_, i) => `p${s.nextId + i}`);
+  s = { ...s, nextId: s.nextId + count };
   for (let i = 0; i < count; i++) {
-    const id = `p${1000 + i}`;
+    const id = ids[i]!;
     const plot: Plot = {
       ...template,
       id,
@@ -249,7 +258,7 @@ export function cityState(count: number, daysApart = 1, districtId = 'kadikoy'):
     s = buyPlot(s, id);
   }
   for (let i = 0; i < count - emptyLots; i++) {
-    const plot = s.plots[`p${1000 + i}`]!;
+    const plot = s.plots[ids[i]!]!;
     const units = Math.max(1, Math.floor(buildableAreaM2(plot.spec) / 130));
     s = startProject(s, {
       plotId: plot.id,
@@ -297,7 +306,7 @@ export function withManager(
  */
 export function managedState(): GameState {
   let s = midGameState();
-  s = { ...s, cash: s.cash + 40_000_000_000n };
+  s = withCash(s, s.cash + 80_000_000_000n);
   for (const plot of plotsIn(s, 'esenyurt').slice(0, 2)) s = buyPlot(s, plot.id);
   for (const plot of plotsIn(s, 'besiktas').slice(0, 2)) s = buyPlot(s, plot.id);
   s = setPolicy(s, 'esenyurt', {
@@ -311,6 +320,25 @@ export function managedState(): GameState {
   s = advance(s, 40 * DAY);
   s = searchCandidates(s);
   return milestonesSeen(collectIncome(s));
+}
+
+/** The server's rich list as this page's account sees it. */
+export async function serverRichList(page: Page): Promise<RichList> {
+  const token = await page.evaluate(() => localStorage.getItem('tycoon.token'));
+  const res = await page.request.get('/api/richlist', {
+    headers: { authorization: `Bearer ${token ?? ''}` },
+  });
+  if (!res.ok()) throw new Error(`GET /api/richlist failed: ${res.status()}`);
+  return parseRichList(await res.json());
+}
+
+/** Sets the cash of a test company, keeping its books consistent (opening cash moves too). */
+export function withCash(state: GameState, cash: bigint): GameState {
+  return {
+    ...state,
+    cash,
+    ledger: { ...state.ledger, openingCash: state.ledger.openingCash + cash - state.cash },
+  };
 }
 
 /** The game as the server has it now, for this page's account. */

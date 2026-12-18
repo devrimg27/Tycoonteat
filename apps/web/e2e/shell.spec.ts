@@ -1,14 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { formatTL, formatUSD } from '@tycoon/economy';
+import { RIVALS, formatTL, formatUSD } from '@tycoon/economy';
 import {
   accruedRent,
   advance,
   collectIncome,
   netWorthUsdCents,
-  RICH_LIST_NPCS,
   type GameState,
 } from '@tycoon/game-core';
-import { midGameState, openWithSave, savedState } from './fixtures';
+import { midGameState, openWithSave, savedState, serverRichList } from './fixtures';
 
 test('a first visit starts a new game with ₺10 Mn on day 1 at the bottom of the rich list', async ({
   page,
@@ -16,7 +15,14 @@ test('a first visit starts a new game with ₺10 Mn on day 1 at the bottom of th
   await page.goto('/');
   await expect(page.getByTestId('cash')).toHaveText('₺10\u00a0Mn');
   await expect(page.getByTestId('day')).toHaveText('1');
-  await expect(page.getByTestId('rank')).toHaveText(`#${RICH_LIST_NPCS.length + 1}`);
+  // Below every rival holding (the smallest is worth $390.000); other test players may be richer.
+  await expect(async () => {
+    const list = await serverRichList(page);
+    const me = list.entries.find((e) => e.you) ?? list.you;
+    expect(me).not.toBeNull();
+    expect(me!.rank).toBeGreaterThan(RIVALS.length);
+    await expect(page.getByTestId('rank')).toHaveText(`#${me!.rank}`, { timeout: 100 });
+  }).toPass();
   // ₺10 Mn in dollars at the live USD/TRY rate of the shared market (~$235.000).
   await expect(async () => {
     const shown = await page.getByTestId('net-worth').textContent();

@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { REFERENCE_USD_TRY_KURUS, kurusToUsdCents } from '@tycoon/economy';
 import {
-  RICH_LIST_NPCS,
   START_CASH,
   advance,
   buyPlot,
   netWorth,
   netWorthUsdCents,
-  playerRank,
   receivables,
   rentUnit,
-  richList,
   sellUnit,
   startProject,
   unitValue,
@@ -44,6 +41,8 @@ describe('netWorth', () => {
       construction: 0n,
       units: 0n,
       holdings: 0n,
+      shares: 0n,
+      contracts: 0n,
       debt: 0n,
       total: START_CASH,
     });
@@ -77,37 +76,5 @@ describe('netWorth', () => {
   it('converts to USD at the reference rate', () => {
     const s = newGame({ seed: 1, companyName: 'A' });
     expect(netWorthUsdCents(s)).toBe(kurusToUsdCents(START_CASH, REFERENCE_USD_TRY_KURUS));
-  });
-});
-
-describe('rich list', () => {
-  it('a new company starts at the bottom', () => {
-    const s = newGame({ seed: 1, companyName: 'Benim A.Ş.' });
-    const list = richList(s);
-    expect(list).toHaveLength(RICH_LIST_NPCS.length + 1);
-    expect(list.at(-1)).toMatchObject({
-      isPlayer: true,
-      name: 'Benim A.Ş.',
-      rank: RICH_LIST_NPCS.length + 1,
-    });
-    expect(playerRank(s)).toBe(RICH_LIST_NPCS.length + 1);
-    expect(list.map((e) => e.rank)).toEqual(list.map((_, i) => i + 1));
-  });
-  it('places a rich player by net worth and ranks ties after the NPC', () => {
-    const s = { ...newGame({ seed: 1, companyName: 'A' }), cash: 10n ** 16n };
-    expect(playerRank(s)).toBe(1);
-    const tie = {
-      ...s,
-      cash: (RICH_LIST_NPCS[1]!.netWorthUsdCents * REFERENCE_USD_TRY_KURUS) / 100n,
-    };
-    expect(playerRank(tie)).toBe(3);
-  });
-  it('NPC names are fictional companies and sorted richest first', () => {
-    for (let i = 1; i < RICH_LIST_NPCS.length; i++) {
-      expect(RICH_LIST_NPCS[i]!.netWorthUsdCents).toBeLessThan(
-        RICH_LIST_NPCS[i - 1]!.netWorthUsdCents,
-      );
-    }
-    expect(RICH_LIST_NPCS[0]!.netWorthUsdCents).toBeLessThan(10_000_000_000n * 100n);
   });
 });

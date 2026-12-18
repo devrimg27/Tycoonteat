@@ -7,6 +7,8 @@ import {
   applyBp,
   equilibriumPrices,
   createRng,
+  listingPrices,
+  rivalPlotInterest,
   TITLE_STATUSES,
   plotAskingPrice,
   randomInt,
@@ -28,19 +30,47 @@ import {
   type DistrictSeed,
 } from './game.config';
 import { GameError } from './errors';
+import { idNumber } from './ids';
+import { openLedger } from './ledger';
+import { noShares } from './stocks';
 import { defaultPolicy } from './managers';
 import { noMilestones } from './milestones';
 import { createSeller } from './sellers';
 import { noHoldings } from './trading';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export interface NewGameOptions {
   seed: number;
   companyName: string;
   /** Real milliseconds per game day; defaults to one minute. */
   msPerGameDay?: number;
+  /** Districts of the world (ids from DISTRICTS); defaults to all of them. */
+  districtIds?: readonly string[];
+  /** Market plots per district; defaults to PLOTS_PER_DISTRICT. */
+  plotsPerDistrict?: number;
+  /** Cash at the start; defaults to START_CASH. */
+  startCash?: bigint;
+}
+
+/**
+ * The rival holding (if any) that wants a plot listed at `listedAtMs`, and when it buys it. Drawn
+ * from its own generator seeded by the game seed and the plot's id, so it never shifts the game's
+ * main random sequence.
+ */
+export function rivalInterestFor(
+  seed: number,
+  plotId: string,
+  listedAtMs: number,
+  msPerGameDay: number,
+): Plot['rival'] {
+  const interest = rivalPlotInterest(
+    createRng((seed ^ Math.imul(idNumber(plotId), 0x9e3779b1)) >>> 0),
+  );
+  return interest === null
+    ? null
+    : { rivalId: interest.rivalId, atMs: listedAtMs + interest.delayDays * msPerGameDay };
 }
 
 /** Uniform integer in an inclusive range. */
@@ -79,8 +109,8 @@ export function districtDemand(seed: DistrictSeed): DistrictDemand {
   return Object.fromEntries(entries) as DistrictDemand;
 }
 
-/** Generates one market plot of a district. */
-export function generatePlot(rng: Rng, seed: DistrictSeed, id: string): Plot {
+/** Generates one market plot of a district, listed at `listedAtMs` (no rival interest yet). */
+export function generatePlot(rng: Rng, seed: DistrictSeed, id: string, listedAtMs = 0): Plot {
   const spec = {
     areaM2: randomInRange(rng, seed.plotAreaM2),
     emsalBp: seed.emsalChoicesBp[randomInt(rng, seed.emsalChoicesBp.length)] as number,
@@ -101,6 +131,8 @@ export function generatePlot(rng: Rng, seed: DistrictSeed, id: string): Plot {
     landShareBp: 0,
     trueSoil,
     owner: 'market',
+    listedAtMs,
+    rival: null,
     purchasedAtMs: null,
     purchasePrice: null,
     survey: null,
@@ -125,18 +157,23 @@ export function newGame(options: NewGameOptions): GameState {
   const districts: Record<string, District> = {};
   const plots: Record<string, Plot> = {};
   let nextId = 1;
-  for (const seed of DISTRICTS) {
+  const only = options.districtIds;
+  const seeds = only === undefined ? DISTRICTS : DISTRICTS.filter((d) => only.includes(d.id));
+  if (seeds.length === 0) throw new GameError('INVALID_INPUT', 'no known district');
+  const perDistrict = options.plotsPerDistrict ?? PLOTS_PER_DISTRICT;
+  const startCash = options.startCash ?? START_CASH;
+  for (const seed of seeds) {
     districts[seed.id] = {
       id: seed.id,
       name: seed.name,
       landBasePricePerM2: seed.landBasePricePerM2,
       demand: districtDemand(seed),
     };
-    for (let i = 0; i < PLOTS_PER_DISTRICT; i++) {
+    for (let i = 0; i < perDistrict; i++) {
       const id = `p${nextId++}`;
       plots[id] = generatePlot(rng, seed, id);
     }
-    if (seed.id === STARTER_PLOTS.districtId) {
+    if (seed.id === STARTER_PLOTS.districtId && only === undefined) {
       const starterSeed: DistrictSeed = {
         ...seed,
         plotAreaM2: STARTER_PLOTS.plotAreaM2,
@@ -148,6 +185,9 @@ export function newGame(options: NewGameOptions): GameState {
       }
     }
   }
+  for (const plot of Object.values(plots)) {
+    plot.rival = rivalInterestFor(options.seed, plot.id, 0, msPerGameDay);
+  }
   return {
     schemaVersion: SCHEMA_VERSION,
     seed: options.seed,
@@ -156,7 +196,7 @@ export function newGame(options: NewGameOptions): GameState {
     nowMs: 0,
     nextId: nextId + 1,
     company: { name },
-    cash: START_CASH,
+    cash: startCash,
     reputationBp: START_REPUTATION_BP,
     districts,
     plots,
@@ -173,5 +213,10 @@ export function newGame(options: NewGameOptions): GameState {
     decisions: [],
     market: equilibriumPrices(),
     holdings: noHoldings(),
+    stocks: listingPrices(),
+    shares: noShares(),
+    contracts: {},
+    ledger: openLedger(startCash),
+    challenge: null,
   };
 }

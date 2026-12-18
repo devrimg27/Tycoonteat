@@ -1,8 +1,9 @@
 /** Net worth and the rich list. */
 import { BP_ONE, loanInterest } from '@tycoon/economy';
-import { RICH_LIST_NPCS } from './game.config';
 import { unitValue } from './market';
 import { receivables } from './selectors';
+import { contractsInProgress } from './contracts';
+import { sharesValue } from './stocks';
 import { holdingsValue, toUsdCents } from './trading';
 import type { GameState, Loan } from './types';
 
@@ -34,13 +35,18 @@ export interface NetWorth {
   units: bigint;
   /** FX, gold and materials held, at the quoted market prices. */
   holdings: bigint;
+  /** Shares of listed companies at the quoted stock prices. */
+  shares: bigint;
+  /** Cost spent on public tender contracts still being built. */
+  contracts: bigint;
   /** Bank loans with the interest accrued so far. */
   debt: bigint;
   total: bigint;
 }
 
 /**
- * Net worth: cash + receivables + land + work in progress + finished stock + market holdings − debt. A listed or sold unit
+ * Net worth: cash + receivables + land + work in progress + finished stock + market holdings +
+ * shares + tender work in progress − debt. A listed or sold unit
  * is counted only through its payments, never twice.
  */
 export function netWorth(state: GameState): NetWorth {
@@ -69,6 +75,8 @@ export function netWorth(state: GameState): NetWorth {
   const owed = receivables(state);
   const debt = outstandingDebt(state);
   const held = holdingsValue(state);
+  const stock = sharesValue(state);
+  const work = contractsInProgress(state);
   return {
     cash: state.cash,
     receivables: owed,
@@ -76,42 +84,14 @@ export function netWorth(state: GameState): NetWorth {
     construction,
     units,
     holdings: held,
+    shares: stock,
+    contracts: work,
     debt,
-    total: state.cash + owed + land + construction + units + held - debt,
+    total: state.cash + owed + land + construction + units + held + stock + work - debt,
   };
 }
 
 /** Net worth in US dollar cents at the shared market's dollar rate. */
 export function netWorthUsdCents(state: GameState): bigint {
   return toUsdCents(state, netWorth(state).total);
-}
-
-export interface RichListEntry {
-  rank: number;
-  id: string;
-  name: string;
-  netWorthUsdCents: bigint;
-  isPlayer: boolean;
-}
-
-/** The rich list with the player placed by net worth (ties rank the NPC first). */
-export function richList(state: GameState): RichListEntry[] {
-  const player = {
-    id: 'player',
-    name: state.company.name,
-    netWorthUsdCents: netWorthUsdCents(state),
-    isPlayer: true,
-  };
-  const npcs = RICH_LIST_NPCS.map((npc) => ({ ...npc, isPlayer: false }));
-  const insertAt = npcs.findIndex((npc) => npc.netWorthUsdCents < player.netWorthUsdCents);
-  const ordered =
-    insertAt === -1
-      ? [...npcs, player]
-      : [...npcs.slice(0, insertAt), player, ...npcs.slice(insertAt)];
-  return ordered.map((entry, i) => ({ ...entry, rank: i + 1 }));
-}
-
-/** The player's rank on the rich list (1 = richest). */
-export function playerRank(state: GameState): number {
-  return (richList(state).find((entry) => entry.isPlayer) as RichListEntry).rank;
 }

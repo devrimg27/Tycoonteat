@@ -3,11 +3,57 @@
  * out. Both accrue analytically from a start time in whole game days, so settling them often or
  * rarely yields exactly the same totals and offline time never has to be simulated.
  */
-import { officeMonthlyPayroll, rentForDays } from '@tycoon/economy';
+import { DAYS_PER_MONTH, officeMonthlyPayroll, rentForDays } from '@tycoon/economy';
+import { LEDGER_MONTHS, monthIndex, withEntries, type Entry, type Flow } from './ledger';
 import type { GameState, Manager, Project, SalesOffice, Unit } from './types';
 
 function wholeDays(fromMs: number, toMs: number, msPerGameDay: number): number {
   return Math.max(0, Math.floor((toMs - fromMs) / msPerGameDay));
+}
+
+/** An accrual at a monthly rate from `sinceMs`, of which `settled` has already been booked. */
+export interface Accrual {
+  monthly: bigint;
+  sinceMs: number;
+  settled: bigint;
+}
+
+/**
+ * Book entries for what an accrual earned (or cost) since it was last settled, up to `nowMs`, one
+ * per month it accrued in, so the books do not depend on how often it is settled. Months already
+ * out of the books (see LEDGER_MONTHS) are booked as one entry: at most 14 entries, O(1).
+ */
+export function accrualEntries(
+  accrual: Accrual,
+  nowMs: number,
+  msPerGameDay: number,
+  flow: Flow,
+  sign: 1n | -1n,
+  project?: string,
+): Entry[] {
+  const earned = (atMs: number) =>
+    rentForDays(accrual.monthly, wholeDays(accrual.sinceMs, atMs, msPerGameDay));
+  const monthMs = DAYS_PER_MONTH * msPerGameDay;
+  const now = monthIndex(nowMs, msPerGameDay);
+  const oldest = now - LEDGER_MONTHS + 1;
+  const out: Entry[] = [];
+  let upper = earned(nowMs);
+  // Month 0 starts at time 0, before any accrual, so the walk always ends there at the latest.
+  for (let k = now; upper > accrual.settled; k -= 1) {
+    const old = k < oldest;
+    const lower = old ? accrual.settled : bigMax(accrual.settled, earned(k * monthMs));
+    if (upper > lower) {
+      const entry: Entry = { flow, amount: sign * (upper - lower), atMs: k * monthMs };
+      if (project !== undefined) entry.project = project;
+      out.push(entry);
+    }
+    upper = lower;
+  }
+  return out.reverse();
+}
+
+function bigMax(a: bigint, b: bigint): bigint {
+  return a > b ? a : b;
 }
 
 /** Rent a unit's lease has earned up to `nowMs` and not yet moved to cash. */
@@ -33,7 +79,8 @@ export function restartPayroll(
   office: SalesOffice,
   nowMs: number,
   msPerGameDay: number,
-): { office: SalesOffice; paid: bigint } {
+  projectId: string,
+): { office: SalesOffice; paid: bigint; entries: Entry[] } {
   const paid = payrollDue(office, nowMs, msPerGameDay);
   const days = wholeDays(office.payrollSinceMs, nowMs, msPerGameDay);
   return {
@@ -43,7 +90,33 @@ export function restartPayroll(
       payrollPaid: 0n,
     },
     paid,
+    entries: payrollEntries(office, nowMs, msPerGameDay, projectId),
   };
+}
+
+/** Book entries of an office's payroll due up to `nowMs`. */
+function payrollEntries(
+  office: SalesOffice,
+  nowMs: number,
+  msPerGameDay: number,
+  projectId: string,
+): Entry[] {
+  const accrual = {
+    monthly: officeMonthlyPayroll(office.agents),
+    sinceMs: office.payrollSinceMs,
+    settled: office.payrollPaid,
+  };
+  return accrualEntries(accrual, nowMs, msPerGameDay, 'agents', -1n, projectId);
+}
+
+/** Book entries of a manager's salary due up to `nowMs`. */
+function salaryEntries(manager: Manager, nowMs: number, msPerGameDay: number): Entry[] {
+  const accrual = {
+    monthly: manager.monthlySalary,
+    sinceMs: manager.payrollSinceMs,
+    settled: manager.payrollPaid,
+  };
+  return accrualEntries(accrual, nowMs, msPerGameDay, 'managers', -1n);
 }
 
 /** Salary a manager is owed up to `nowMs` and has not been paid yet. */
@@ -60,7 +133,7 @@ export function restartSalary(
   manager: Manager,
   nowMs: number,
   msPerGameDay: number,
-): { manager: Manager; paid: bigint } {
+): { manager: Manager; paid: bigint; entries: Entry[] } {
   const paid = salaryDue(manager, nowMs, msPerGameDay);
   const days = wholeDays(manager.payrollSinceMs, nowMs, msPerGameDay);
   return {
@@ -70,6 +143,7 @@ export function restartSalary(
       payrollPaid: 0n,
     },
     paid,
+    entries: salaryEntries(manager, nowMs, msPerGameDay),
   };
 }
 
@@ -80,6 +154,8 @@ export interface Settlement {
   rent: bigint;
   /** Sales agents' and managers' pay. */
   payroll: bigint;
+  /** The same money for the books, by month: rent and agents' pay per project, managers' pay. */
+  entries: Entry[];
 }
 
 /** Moves all accrued rent in and all accrued payroll and salaries out, as of `nowMs`. */
@@ -92,6 +168,7 @@ export function settle(
 ): Settlement {
   let rent = 0n;
   let payroll = 0n;
+  const entries: Entry[] = [];
   let nextUnits = units;
   let nextProjects = projects;
   for (const unit of Object.values(units)) {
@@ -99,6 +176,12 @@ export function settle(
     if (due > 0n && unit.lease !== null) {
       if (nextUnits === units) nextUnits = { ...units };
       rent += due;
+      const lease = {
+        monthly: unit.lease.monthlyRent,
+        sinceMs: unit.lease.startMs,
+        settled: unit.lease.collected,
+      };
+      entries.push(...accrualEntries(lease, nowMs, msPerGameDay, 'rent', 1n, unit.projectId));
       nextUnits[unit.id] = {
         ...unit,
         lease: { ...unit.lease, collected: unit.lease.collected + due },
@@ -112,6 +195,7 @@ export function settle(
     if (due > 0n) {
       if (nextProjects === projects) nextProjects = { ...projects };
       payroll += due;
+      entries.push(...payrollEntries(office, nowMs, msPerGameDay, project.id));
       nextProjects[project.id] = {
         ...project,
         salesOffice: { ...office, payrollPaid: office.payrollPaid + due },
@@ -119,15 +203,25 @@ export function settle(
     }
   }
   let nextManagers = managers;
+  let salaries = 0n;
   for (const manager of Object.values(managers)) {
     const due = salaryDue(manager, nowMs, msPerGameDay);
     if (due > 0n) {
       if (nextManagers === managers) nextManagers = { ...managers };
-      payroll += due;
+      salaries += due;
+      entries.push(...salaryEntries(manager, nowMs, msPerGameDay));
       nextManagers[manager.id] = { ...manager, payrollPaid: manager.payrollPaid + due };
     }
   }
-  return { units: nextUnits, projects: nextProjects, managers: nextManagers, rent, payroll };
+  payroll += salaries;
+  return {
+    units: nextUnits,
+    projects: nextProjects,
+    managers: nextManagers,
+    rent,
+    payroll,
+    entries,
+  };
 }
 
 /**
@@ -146,8 +240,7 @@ export function collectIncome(state: GameState): GameState {
     return state;
   }
   return {
-    ...state,
-    cash: state.cash + result.rent - result.payroll,
+    ...withEntries(state, result.entries),
     units: result.units,
     projects: result.projects,
     managers: result.managers,

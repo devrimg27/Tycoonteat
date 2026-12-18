@@ -5,8 +5,11 @@ import { cleanup } from './cleanup';
 import type { Config } from './config';
 import { connectDb, runMigrations } from './db/client';
 import { googleVerifier, remoteGoogleKeys } from './google';
+import { backfillSummaries } from './leaderboards';
 import { publish } from './live';
 import { ensureMarket, runTick } from './market';
+import { ensureStocks, payDividends, runStockTick } from './stocks';
+import { runTenders } from './tenders';
 import { MARKET } from '@tycoon/economy';
 
 const HOUR = 3_600_000;
@@ -28,6 +31,8 @@ export async function startServer(
       ? null
       : googleVerifier(remoteGoogleKeys(config.googleJwksUrl), config.googleClientId, now);
   await ensureMarket(db, now());
+  await ensureStocks(db, now());
+  await backfillSummaries(db);
   const app = await buildApp({ db, redis, config, now, google });
   // Every server ticks; the tick number in the market rows makes each tick apply once.
   const ticker = setInterval(() => {
@@ -49,14 +54,23 @@ export async function startServer(
   };
 }
 
-/** One market tick, published to every server's live clients. */
+/**
+ * One market tick, published to every server's live clients: FX and commodities, then the stocks
+ * (quarters, prices, rival orders), dividends owed to players, and the tenders.
+ */
 export async function marketTick(
   db: Parameters<typeof runTick>[0],
   redis: Redis,
   nowMs: number,
 ): Promise<void> {
   const outcome = await runTick(db, nowMs);
-  if (outcome === null) return;
-  await publish(redis, { type: 'tick', view: outcome.view });
-  for (const item of outcome.news) await publish(redis, { type: 'news', item });
+  if (outcome !== null) {
+    await publish(redis, { type: 'tick', view: outcome.view });
+    for (const item of outcome.news) await publish(redis, { type: 'news', item });
+  }
+  const stocks = await runStockTick(db, nowMs);
+  if (stocks !== null) await publish(redis, { type: 'stocks', atMs: nowMs, prices: stocks.prices });
+  await payDividends(db, nowMs);
+  const tenders = await runTenders(db, nowMs);
+  if (tenders.length > 0) await publish(redis, { type: 'tenders', atMs: nowMs });
 }

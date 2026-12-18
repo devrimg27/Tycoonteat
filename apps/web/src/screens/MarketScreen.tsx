@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { UNIT_TYPES, formatTL, formatTLFull } from '@tycoon/economy';
 import { ExchangeView } from '../components/ExchangeView';
 import { Icon } from '../components/Icon';
+import { StocksView } from '../components/StocksView';
+import { TendersView } from '../components/TendersView';
 import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
 import { formatQuote } from '../game/exchange';
@@ -17,6 +19,8 @@ export function barPercent(value: bigint, max: bigint): number {
 
 export const MARKET_TABS = {
   exchange: '#/piyasa',
+  stocks: '#/piyasa/borsa',
+  tenders: '#/piyasa/ihale',
   housing: '#/piyasa/konut',
 } as const;
 
@@ -24,8 +28,14 @@ export type MarketTab = keyof typeof MARKET_TABS;
 
 /** Piyasa tab for a location hash. */
 export function marketTab(hash: string): MarketTab {
-  return hash.startsWith(MARKET_TABS.housing) ? 'housing' : 'exchange';
+  if (hash.startsWith(MARKET_TABS.housing)) return 'housing';
+  if (hash.startsWith(MARKET_TABS.stocks)) return 'stocks';
+  if (hash.startsWith(MARKET_TABS.tenders)) return 'tenders';
+  return 'exchange';
 }
+
+/** Tabs that trade on the shared market: closed in a challenge game, whose market is frozen. */
+const SHARED_TABS: readonly MarketTab[] = ['exchange', 'stocks', 'tenders'];
 
 function useMarketTab() {
   const [tab, setTab] = useState(() => marketTab(window.location.hash));
@@ -38,9 +48,10 @@ function useMarketTab() {
 }
 
 export function MarketScreen() {
-  const { state } = useGame();
+  const { state, slot } = useGame();
   const { snapshot } = useMarket();
   const tab = useMarketTab();
+  const closed = slot === 'challenge' && SHARED_TABS.includes(tab);
   const usd = snapshot?.prices.usd_try ?? state.market.usd_try;
   return (
     <section className="screen" aria-labelledby="market-title">
@@ -52,7 +63,7 @@ export function MarketScreen() {
         </p>
       </div>
       <nav className="chips tabs" aria-label={tr.market.title}>
-        {(['exchange', 'housing'] as const).map((id) => (
+        {(['exchange', 'stocks', 'tenders', 'housing'] as const).map((id) => (
           <a
             key={id}
             href={MARKET_TABS[id]}
@@ -63,7 +74,19 @@ export function MarketScreen() {
           </a>
         ))}
       </nav>
-      {tab === 'housing' ? <HousingView /> : <ExchangeView />}
+      {closed ? (
+        <p className="notice" data-testid="market-closed">
+          {tr.challenge.marketClosed}
+        </p>
+      ) : tab === 'housing' ? (
+        <HousingView />
+      ) : tab === 'stocks' ? (
+        <StocksView />
+      ) : tab === 'tenders' ? (
+        <TendersView />
+      ) : (
+        <ExchangeView />
+      )}
     </section>
   );
 }

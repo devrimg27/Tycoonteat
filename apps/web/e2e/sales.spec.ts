@@ -188,6 +188,7 @@ test('bank: take a loan at the offered rate and repay it early', async ({ page }
   await bank.getByRole('radio', { name: '6 ay' }).click();
   const amountText = await bank.getByTestId('loan-amount').textContent();
   await bank.getByRole('button', { name: 'Kredi çek' }).click();
+  await expect.poll(async () => (await savedState(page)).loans.length).toBe(1);
   const taken = await savedState(page);
   expect(taken.loans).toHaveLength(1);
   const loan = taken.loans[0]!;

@@ -3,6 +3,7 @@
  * debt limit and the rate. Loans are bullet loans with simple interest: principal and interest are
  * due at maturity (an event in advance()) or on early repayment.
  */
+import { withEntries } from './ledger';
 import {
   LOANS,
   creditScore,
@@ -101,8 +102,10 @@ export function takeLoan(state: GameState, principal: bigint, termMonths: number
     dueAtMs: state.nowMs + daysToMs(state, termMonths * 30),
   };
   const next = {
-    ...alloc.state,
-    cash: state.cash + principal - originationFee(principal),
+    ...withEntries(alloc.state, [
+      { flow: 'loan_in', amount: principal },
+      { flow: 'loan_fees', amount: -originationFee(principal) },
+    ]),
     loans: [...state.loans, loan],
   };
   return message(next, 'loan_taken', loan.id, principal);
@@ -119,8 +122,10 @@ export function repayLoan(state: GameState, loanId: string): GameState {
     throw new GameError('INSUFFICIENT_CASH', 'Not enough cash to repay the loan');
   }
   const next: GameState = {
-    ...state,
-    cash: state.cash - due,
+    ...withEntries(state, [
+      { flow: 'loan_repay', amount: -loan.principal },
+      { flow: 'interest', amount: loan.principal - due },
+    ]),
     loans: state.loans.filter((l) => l.id !== loanId),
     credit: { ...state.credit, repaidLoans: state.credit.repaidLoans + 1 },
   };

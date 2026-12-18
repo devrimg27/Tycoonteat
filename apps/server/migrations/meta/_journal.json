@@ -15,6 +15,13 @@
       "when": 1797609859296,
       "tag": "0001_market",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797623547065,
+      "tag": "0002_part11",
+      "breakpoints": true
     }
   ]
 }

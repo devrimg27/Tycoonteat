@@ -1,5 +1,5 @@
 /** View helpers for the Arsalar screen and the negotiation panel. */
-import { UNIT_TYPES, applyBp } from '@tycoon/economy';
+import { RIVALS, UNIT_TYPES, applyBp } from '@tycoon/economy';
 import {
   currentSeller,
   isRefusing,
@@ -20,7 +20,7 @@ export function mapDistricts(state: GameState): MapDistrict[] {
   for (const plot of Object.values(state.plots)) {
     const d = byId.get(plot.districtId) as MapDistrict;
     if (plot.owner === 'player') d.ownedPlots++;
-    else d.marketPlots++;
+    else if (plot.owner === 'market') d.marketPlots++;
   }
   for (const project of Object.values(state.projects)) {
     if (project.status === 'under_construction') {
@@ -59,4 +59,24 @@ export function offerForBp(ask: bigint, bp: number): bigint {
   if (bp >= 10_000) return ask;
   const raw = applyBp(ask, bp);
   return raw - (raw % OFFER_ROUNDING);
+}
+
+/** Name of a rival holding (empty for an unknown id). */
+export function rivalName(rivalId: string): string {
+  return RIVALS.find((r) => r.id === rivalId)?.name ?? '';
+}
+
+/**
+ * The rival holding after a market plot and the whole game days (rounded up) before it buys it,
+ * or null when no rival wants it.
+ */
+export function rivalInterest(
+  state: GameState,
+  plot: Plot,
+): { name: string; daysLeft: number } | null {
+  if (plot.owner !== 'market' || plot.rival === null) return null;
+  return {
+    name: rivalName(plot.rival.rivalId),
+    daysLeft: Math.max(0, Math.ceil((plot.rival.atMs - state.nowMs) / state.msPerGameDay)),
+  };
 }

@@ -18,10 +18,14 @@ import type {
   SaleMode,
   SiteEventKind,
   SoilType,
+  StockPrices,
+  StockSymbol,
   SurveyKind,
   TargetBuyer,
+  TenderKind,
   UnitType,
 } from '@tycoon/economy';
+import type { Ledger } from './ledger';
 import type { SUBCONTRACTOR_TIERS } from '@tycoon/economy';
 
 export type Id = string;
@@ -78,7 +82,15 @@ export interface Plot {
   landShareBp: number;
   /** Actual soil type; never shown to the player directly. */
   trueSoil: SoilType;
-  owner: 'market' | 'player';
+  /** 'rival': an NPC rival holding bought it before the player did. */
+  owner: 'market' | 'player' | 'rival';
+  /** Clock time the plot came on the market. */
+  listedAtMs: number;
+  /**
+   * A rival holding that wants this plot: while the plot is for sale it buys it at `atMs`. Once
+   * the rival bought it, the same record names the buyer.
+   */
+  rival: { rivalId: string; atMs: number } | null;
   purchasedAtMs: number | null;
   purchasePrice: bigint | null;
   /** Latest survey on this plot. */
@@ -264,7 +276,11 @@ export type InboxKind =
   | 'loan_repaid'
   | 'loan_late'
   | 'manager_report'
-  | 'manager_level';
+  | 'manager_level'
+  | 'rival_bought'
+  | 'contract_won'
+  | 'contract_done'
+  | 'dividend';
 
 export interface InboxMessage {
   id: Id;
@@ -406,6 +422,37 @@ export interface GameState {
   market: MarketPrices;
   /** Lots the company holds of each market asset. */
   holdings: Record<MarketAsset, Holding>;
+  /** Stock prices (kuruş per share) as the server last quoted them. */
+  stocks: StockPrices;
+  /** Shares the company holds of each listed company. */
+  shares: Record<StockSymbol, Holding>;
+  /** Public tender contracts won. */
+  contracts: Record<Id, Contract>;
+  /** The company's books (every cash flow by month, project and plot). */
+  ledger: Ledger;
+  /** Set in a weekly challenge game: the week and when the challenge ends. */
+  challenge: Challenge | null;
+}
+
+/** A public tender won: the company builds for `cost` and is paid `bid` on completion. */
+export interface Contract {
+  id: Id;
+  tenderId: string;
+  kind: TenderKind;
+  districtId: Id;
+  m2: number;
+  bid: bigint;
+  cost: bigint;
+  startedAtMs: number;
+  finishAtMs: number;
+  status: 'running' | 'completed';
+}
+
+/** A weekly challenge game: same scenario and cash for everyone, scored at `endsAtMs`. */
+export interface Challenge {
+  /** ISO week, e.g. "2026-W51". */
+  week: string;
+  endsAtMs: number;
 }
 
 /** A market position: lots held and what they cost in total (for the profit shown). */

@@ -22,6 +22,10 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   loan_late: 'alert',
   manager_report: 'people',
   manager_level: 'rich',
+  rival_bought: 'plots',
+  contract_won: 'handshake',
+  contract_done: 'building',
+  dividend: 'worth',
 };
 
 /** Docked side panel with every notification, newest first. Never covers the screen. */

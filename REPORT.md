@@ -738,3 +738,110 @@ pnpm --filter @tycoon/server dev               # API + market ticker + WebSocket
 pnpm --filter @tycoon/web dev                  # http://localhost:5173/#/piyasa (proxies /api incl. WebSocket)
 pnpm --filter @tycoon/web e2e
 ```
+
+## Part 11 — rich list, finance, rivals
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Rival holdings** (`RIVALS` in `economy.config.ts`, `packages/economy/src/rivals.ts`): 20 fictional NPC holdings, named after places and nature, with no real people or companies. Each has a personality:
+  - **aggressive**: buys plots quickly, bids tight in tenders, trades on momentum;
+  - **cautious**: buys plots late, bids with a wide margin, buys value;
+  - **opportunist**: in between, and trades against the trend.
+  - Their wealth ranges from $3.2 billion down to $390 thousand. That is base wealth plus trading cash, shares and tender contracts, all valued at today's prices.
+- **Rivals bid for plots**: 35 % of the market plots listed draw a rival with a purchase date. If the player has not bought the plot by then, the rival buys it and a new plot is listed in its place. Arsalar shows "X Yatırım ilgileniyor • N gün" on such plots and a red "<rival> aldı" tag on lost ones, and the inbox reports the purchase.
+- **Stock market** (`packages/economy/src/stocks.ts`, `apps/server/src/stocks.ts`): six fictional listed companies (cement, REIT, logistics, steel, housing, glass).
+  - Earnings accrue every game year, with quarterly regimes (strong, normal, weak, loss). A dividend is paid at the end of each quarter.
+  - The fair price is book value × P/B. The price uses the same impact, slippage, cap and reversion model as the Part 10 market.
+  - Each rival trades by its personality on every tick and holds at most 30 % of a company.
+  - **Holding 51 % gives control**: the controller sets the dividend payout (0–100 %, in steps of 5). Control is shown on the company card and announced when it is taken or lost.
+  - Shares count in net worth and in the "Hisseler" slice of Şirketim.
+- **Public tenders** (`packages/economy/src/tenders.ts`, `apps/server/src/tenders.ts`): a tender opens every 20 minutes (social housing, school, hospital or urban renewal) with a cost estimate.
+  - Bids are sealed and allowed between 85 % and 120 % of the estimate. 2–4 rivals bid by personality.
+  - Bidding needs at least 40 % reputation and allows one bid per player.
+  - After 15 minutes the lowest valid bid wins. A player who wins gets a contract that pays the bid over 60–150 game days, with the building cost paid up front. A player who cannot pay loses the tender to the next bidder.
+- **Books and financial statements** (game-core `ledger.ts` and `statements.ts`, schema v7): every cash movement is booked with a flow type (and the project, where there is one). From these:
+  - **Income statement**: sales revenue net of VAT, title deed fee and commission, cost of units sold by net m², gross profit, expenses (salaries, office, interest, fees, survey), trading, dividends, net profit;
+  - **Cash flow**: operating, investing and financing, with opening and closing cash that always match the real cash;
+  - **Balance sheet**: cash, land, construction in progress, unsold and rented units, holdings, shares and contracts, against loans; equity;
+  - **Profitability per project**: revenue, cost, profit and margin.
+  - Şirketim → Finans offers the periods this month, last month, this year and all time.
+- **Türkiye'nin En Zenginleri** (`apps/server/src/leaderboards.ts`, `GET /api/richlist`): real players' main games and the 20 rivals, by net worth in TL and USD at the live dollar rate.
+  - The screen shows a podium, "your place" with the gap to the next rival, and a four-column table (rank, company, net worth in TL, in USD).
+  - The top bar's "Sıra" comes from this list (from the challenge board during the challenge).
+- **Weekly challenge** (`packages/game-core/src/challenge.ts`, `/api/challenge`, `/api/challenge/join`, `?slot=challenge` on game and actions):
+  - Every player gets the same world for the ISO week: Kadıköy only, 10 plots, ₺50 million cash, 30 game days.
+  - The game clock stops at day 30, and the score is net worth.
+  - It is a separate game slot, so the main game is untouched. Its leaderboard is separate and fair: everybody starts from the same state.
+  - The FX, stock and tender markets are closed in the challenge (a notice explains this), so outside shared prices cannot change the result.
+  - A banner shows the time left and "Ana oyuna dön".
+- **Server**: migration `0002_part11.sql` adds the tables `rivals`, `stock_companies`, `stock_prices`, `stock_positions`, `stock_trades`, `stock_dividends`, `tenders` and `tender_bids`, and a challenge slot on games. New endpoints:
+  - `GET /api/richlist`;
+  - `GET /api/stocks`, `POST /api/stocks/orders` (Idempotency-Key and version check, like Part 10);
+  - `POST /api/stocks/payout`;
+  - `GET /api/tenders`, `POST /api/tenders/bids`;
+  - `GET /api/challenge`, `POST /api/challenge/join`.
+  - The ticker runs stocks, dividends and tenders once per tick. Prices are pushed over the Part 10 WebSocket.
+- **UI**: Piyasa has four tabs (Döviz ve emtia, Borsa, İhaleler, Konut), and Şirketim has a Finans tab. Zenginler has two tabs (Zenginler listesi, Haftalık yarışma). Arsalar shows rival interest. The inbox has new messages: rival bought, contract won, contract completed, dividend.
+
+**Tests**
+
+| Package / suite    | Tests                               |
+| ------------------ | ----------------------------------- |
+| packages/economy   | 241 passed                          |
+| packages/game-core | 229 passed                          |
+| apps/server        | 69 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 94 passed                           |
+| Playwright e2e     | 72 passed (36 tests × 2 viewports)  |
+
+- The server tests cover:
+  - the rich list order and USD values;
+  - stock orders: fills, and refusals that change nothing (price band, free float, short sales, cash, stale version, bad input);
+  - rivals trading within their 30 % cap;
+  - taking control at 51 % and setting the payout;
+  - quarterly dividends paid to players and rivals;
+  - tender bids (range, reputation, duplicate, closed);
+  - awarding to the lowest bid, and moving to the next bidder when the player cannot pay;
+  - joining the challenge, the frozen clock, the separate leaderboard, and an unknown slot refused.
+- The new e2e `finance.spec.ts` covers:
+  - the Finans statements;
+  - buying 51 % of a company over several orders, taking control and setting payout to 100 %;
+  - bidding in a tender and winning the contract after the close;
+  - rival interest and a rival purchase on Arsalar and in the inbox;
+  - the rich list against the server's list;
+  - joining the weekly challenge, playing in it and going back to the main game.
+
+**Coverage:** packages/economy 100 % statements, branches, functions and lines. packages/game-core 100 % statements, functions and lines, and 99.91 % branches.
+
+**Screenshots** (`reports/part-11/`, each in `1280x720` and `844x390`, checked visually):
+
+- `sirketim-finans-*`, `sirketim-finans-projeler-*`: income statement, cash flow, balance sheet, project profits;
+- `piyasa-borsa-*`, `piyasa-borsa-kontrol-*`, `piyasa-borsa-temettu-*`: stock market, control taken, payout;
+- `piyasa-ihale-*`, `piyasa-ihale-teklif-*`, `piyasa-ihale-sonuc-*`: open tender, bid, contract won;
+- `arsalar-rakipler-*`, `inbox-rakip-*`: rival interest and purchase;
+- `zenginler-*`, `zenginler-liste-*`: rich list;
+- `zenginler-yarisma-*`, `zenginler-yarisma-katildi-*`, `yarisma-sehrim-*`, `yarisma-arsalar-*`, `yarisma-piyasa-kapali-*`: the weekly challenge.
+
+All earlier screens were retaken in the same folder.
+
+**Known limits**
+
+- There is no corporate tax in the income statement.
+- Players are ranked on the rich list by the net worth of their last stored state, which is updated whenever their game is loaded or acts. Rivals are valued live.
+- In the challenge the FX, stock and tender markets are closed and trading is for the main game only. This keeps the board fair, but challenge players cannot use those tools.
+- Taking control takes several orders: each order is capped at the ±20 % price band, as in Part 10.
+- The e2e server's control port can reset stock prices to fair value (`settleStocks`). This is test tooling only and is not part of the real server.
+
+**Commands**
+
+```
+pnpm install
+docker compose up -d db redis
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+export DATABASE_URL=postgres://tycoon:tycoon@localhost:5432/tycoon REDIS_URL=redis://localhost:6379
+pnpm --filter @tycoon/server db:migrate        # adds the stock, tender and challenge tables
+pnpm --filter @tycoon/server dev               # API + market, stock and tender ticker on :3000
+pnpm --filter @tycoon/web dev                  # http://localhost:5173/#/zenginler, #/piyasa/borsa, #/piyasa/ihale, #/sirketim/finans
+pnpm --filter @tycoon/web e2e
+```

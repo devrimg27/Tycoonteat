@@ -27,7 +27,8 @@ export type GameErrorCode =
   | 'NOT_UNDER_CONSTRUCTION'
   | 'SPEED_UP_LIMIT'
   | 'POSITION_LIMIT'
-  | 'NOT_ENOUGH_HOLDINGS';
+  | 'NOT_ENOUGH_HOLDINGS'
+  | 'CHALLENGE_OVER';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

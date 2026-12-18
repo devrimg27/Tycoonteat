@@ -58,6 +58,7 @@ import {
   type StartProjectInput,
 } from '../src/index';
 import { maskPick } from './arbitraries';
+import { noRivals } from './helpers';
 
 const DAY = 1_000;
 
@@ -81,7 +82,7 @@ function company(seed: number, districts: string[], cash = tl(5_000_000_000)): G
   for (const plot of Object.values(s.plots)) {
     if (districts.includes(plot.districtId)) s = buyPlot(s, plot.id);
   }
-  return { ...s, cash };
+  return noRivals({ ...s, cash });
 }
 
 let nextCandidate = 9_000;
@@ -772,13 +773,15 @@ describe('save', () => {
     }
     json.schemaVersion = 4;
     const loaded = loadGame(JSON.stringify(json));
-    expect(loaded.schemaVersion).toBe(6);
+    expect(loaded.schemaVersion).toBe(7);
     expect(loaded.managers).toEqual({});
     expect(loaded.candidates).toEqual([]);
     expect(loaded.decisions).toEqual([]);
     expect(loaded.policies['kadikoy']).toEqual(defaultPolicy());
     expect(only(loaded.projects)[0]).toMatchObject({ speedUps: 0, pace: null, managerId: null });
-    expect(saveGame(loaded)).toBe(saveGame(s));
+    // The v7 migration opens new books and draws rival interest again: everything else is equal.
+    expect(loaded.ledger.openingCash).toBe(s.cash);
+    expect({ ...loaded, plots: s.plots, ledger: s.ledger }).toEqual(s);
   });
 });
 

@@ -17,7 +17,8 @@ import {
 import { dialogue, pickLine, traitHint, traitName } from '../src/i18n/dialogue.tr';
 import { firstSteps } from '../src/screens/CityScreen';
 import { barPercent } from '../src/screens/MarketScreen';
-import { initials, nextRival } from '../src/screens/RichListScreen';
+import { initials, myEntry, nextRival } from '../src/screens/RichListScreen';
+import type { RichEntry, RichList } from '../src/game/api';
 import { assetCounts } from '../src/screens/CompanyScreen';
 
 const DAY = 60_000;
@@ -114,12 +115,31 @@ describe('company and rich list helpers', () => {
     const plot = Object.values(s.plots).find((p) => p.districtId === 'esenyurt')!;
     const counts = assetCounts(buyPlot(s, plot.id));
     expect(counts.map((c) => c.value)).toEqual([1, 0, 0, 0, 0, 0]);
-    const list = [
-      { rank: 1, id: 'a', name: 'A', netWorthUsdCents: 400n, isPlayer: false },
-      { rank: 2, id: 'player', name: 'Ben', netWorthUsdCents: 100n, isPlayer: true },
-    ];
-    expect(nextRival(list)).toEqual({ name: 'A', gap: 300n, progressBp: 2_500 });
-    expect(nextRival([{ ...list[1]!, rank: 1 }])).toBeNull();
+    const entry = (rank: number, name: string, cents: bigint, you: boolean): RichEntry => ({
+      rank,
+      name,
+      kind: you ? 'player' : 'rival',
+      you,
+      netWorth: cents * 40n,
+      netWorthUsdCents: cents,
+    });
+    const a = entry(1, 'A', 400n, false);
+    const me = entry(2, 'Ben', 100n, true);
+    const list = (entries: RichEntry[], you: RichEntry | null = null): RichList => ({
+      entries,
+      you,
+      kurusPerUsd: 4_000n,
+    });
+    expect(nextRival(list([a, me]))).toEqual({ name: 'A', gap: 300n, progressBp: 2_500 });
+    expect(nextRival(list([{ ...me, rank: 1 }]))).toBeNull();
+    // Below the list: the last entry is the next target.
+    expect(nextRival(list([a], { ...me, rank: 90 }))).toEqual({
+      name: 'A',
+      gap: 300n,
+      progressBp: 2_500,
+    });
+    expect(myEntry(list([a], { ...me, rank: 90 }))?.rank).toBe(90);
+    expect(nextRival(list([a]))).toBeNull();
   });
 });
 

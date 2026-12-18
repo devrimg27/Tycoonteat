@@ -183,7 +183,7 @@ describe('trading', () => {
 
   it('refuses an order past the price band and says the most that fits', async () => {
     const token = await guest(h);
-    await fund(token, 10n ** 20n);
+    await fund(token, 10n ** 17n);
     const { version } = await getGame(h, token);
     const p0 = await price('rebar');
     const res = await order(token, version, 'rebar', '9999999');

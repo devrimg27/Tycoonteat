@@ -4,14 +4,26 @@ import websocket from '@fastify/websocket';
 import { eq } from 'drizzle-orm';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
-import { MARKET, MARKET_ASSETS, isMarketAsset, positionLimit } from '@tycoon/economy';
+import {
+  BP_ONE,
+  MARKET,
+  MARKET_ASSETS,
+  STOCKS,
+  STOCK_SYMBOLS,
+  TENDERS,
+  isMarketAsset,
+  isStockSymbol,
+  positionLimit,
+} from '@tycoon/economy';
 import { GameError, parseIntent } from '@tycoon/game-core';
 import type { Config } from './config';
 import type { Db } from './db/client';
 import { accounts } from './db/schema';
 import {
+  MAIN,
   applyAction,
   createGame,
+  findGame,
   importLocalSave,
   importOpen,
   requestHash,
@@ -21,7 +33,10 @@ import {
 } from './games';
 import type { GoogleVerifier } from './google';
 import { LiveHub, liveJson, publish } from './live';
+import { challengeBoard, challengeWeek, joinChallenge, richList } from './leaderboards';
 import { executeTrade, marketView, priceHistory, recentNews } from './market';
+import { executeStockTrade, setPayout, stockViews } from './stocks';
+import { placeBid, tenderViews } from './tenders';
 import { hashPassword, verifyPassword } from './passwords';
 import { createSession, deleteSession, resolveSession, underRateLimit } from './sessions';
 
@@ -301,12 +316,31 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return session(id);
   });
 
+  /** The viewer's account when a valid session comes with the request (public routes). */
+  async function viewer(request: FastifyRequest): Promise<string | null> {
+    const token = bearer(request);
+    return token === null ? null : resolveSession(db, redis, token, now());
+  }
+
+  /** The game slot a request names: the main game, or this week's challenge (?slot=challenge). */
+  async function slotOf(request: FastifyRequest): Promise<string> {
+    const query = request.query as Record<string, unknown>;
+    const asked = query['slot'];
+    if (asked === undefined || asked === 'main') return MAIN;
+    if (asked !== 'challenge') fail(400, 'BAD_REQUEST');
+    const week = challengeWeek(now());
+    if ((await findGame(db, request.accountId, week)) === undefined) fail(404, 'NOT_JOINED');
+    return week;
+  }
+
   app.get('/api/game', { preHandler: authenticate }, async (request, reply) => {
-    const snapshot = await syncGame(db, request.accountId, now(), config.checkpointMs);
-    return sendSnapshot(reply, 200, snapshot);
+    const slot = await slotOf(request);
+    const snapshot = await syncGame(db, request.accountId, now(), config.checkpointMs, slot);
+    return sendSnapshot(reply, 200, snapshot, slot === MAIN ? {} : { slot });
   });
 
   app.post('/api/game/actions', { preHandler: authenticate }, async (request, reply) => {
+    const slot = await slotOf(request);
     const key = idempotencyKey(request);
     exactBody(request.body, ['version', 'intent']);
     const version = field(request.body, 'version');
@@ -320,6 +354,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       request.accountId,
       { key, bodyHash, version, intent },
       now(),
+      slot,
     );
     switch (result.kind) {
       case 'applied':
@@ -442,6 +477,123 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       case 'key_reused':
         return fail(422, 'IDEMPOTENCY_KEY_REUSED');
     }
+  });
+
+  app.get('/api/richlist', async (request, reply) =>
+    reply.type('application/json').send(liveJson(await richList(db, await viewer(request)))),
+  );
+
+  /** Everything the stock screen shows: companies, prices, owners, control and charts. */
+  app.get('/api/stocks', async (request, reply) => {
+    const companies = await stockViews(
+      db,
+      now(),
+      await viewer(request),
+      HISTORY_WINDOW_MS,
+      HISTORY_POINTS,
+    );
+    const shares = Object.fromEntries(STOCK_SYMBOLS.map((s) => [s, STOCKS[s].shares]));
+    return reply.type('application/json').send(liveJson({ atMs: now(), companies, shares }));
+  });
+
+  app.post('/api/stocks/orders', { preHandler: authenticate }, async (request, reply) => {
+    const key = idempotencyKey(request);
+    exactBody(request.body, ['version', 'symbol', 'quantity']);
+    const version = field(request.body, 'version');
+    if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) {
+      fail(400, 'BAD_REQUEST');
+    }
+    const symbol = field(request.body, 'symbol');
+    if (!isStockSymbol(symbol)) fail(400, 'BAD_REQUEST');
+    const raw = field(request.body, 'quantity');
+    const digits = new RegExp(`^-?[1-9][0-9]{0,${MAX_ORDER_DIGITS - 1}}$`);
+    if (typeof raw !== 'string' || !digits.test(raw)) fail(400, 'BAD_REQUEST');
+    const bodyHash = requestHash(JSON.stringify(request.body));
+    const result = await executeStockTrade(
+      db,
+      request.accountId,
+      { key, bodyHash, version, symbol, quantity: BigInt(raw) },
+      now(),
+    );
+    switch (result.kind) {
+      case 'applied': {
+        await publish(redis, {
+          type: 'stocks',
+          atMs: result.snapshot.serverNowMs,
+          prices: result.snapshot.state.stocks,
+        });
+        return sendSnapshot(reply, 200, result.snapshot, {
+          fill: JSON.parse(liveJson(result.fill)) as unknown,
+        });
+      }
+      case 'replayed':
+        return sendSnapshot(reply, 200, result.snapshot, { replayed: true });
+      case 'conflict':
+        return sendSnapshot(reply, 409, result.snapshot, { error: 'VERSION_CONFLICT' });
+      case 'refused':
+        return sendSnapshot(reply, 422, result.snapshot, {
+          error: result.code,
+          ...(result.maxQuantity === null ? {} : { maxQuantity: result.maxQuantity.toString() }),
+        });
+      case 'key_reused':
+        return fail(422, 'IDEMPOTENCY_KEY_REUSED');
+    }
+  });
+
+  /** The controlling shareholder sets the dividend payout, in whole percent. */
+  app.post('/api/stocks/payout', { preHandler: authenticate }, async (request) => {
+    exactBody(request.body, ['symbol', 'payoutBp']);
+    const symbol = field(request.body, 'symbol');
+    const payoutBp = field(request.body, 'payoutBp');
+    if (
+      !isStockSymbol(symbol) ||
+      typeof payoutBp !== 'number' ||
+      !Number.isSafeInteger(payoutBp) ||
+      payoutBp < 0 ||
+      payoutBp > BP_ONE ||
+      payoutBp % 100 !== 0
+    ) {
+      fail(400, 'BAD_REQUEST');
+    }
+    if (!(await setPayout(db, request.accountId, symbol, payoutBp))) fail(403, 'NOT_CONTROLLER');
+    return { ok: true, symbol, payoutBp };
+  });
+
+  app.get('/api/tenders', async (request, reply) => {
+    const list = await tenderViews(db, await viewer(request));
+    return reply.type('application/json').send(
+      liveJson({
+        atMs: now(),
+        minReputationBp: TENDERS.minReputationBp,
+        intervalMs: TENDERS.intervalMs,
+        tenders: list,
+      }),
+    );
+  });
+
+  app.post('/api/tenders/bids', { preHandler: authenticate }, async (request) => {
+    exactBody(request.body, ['tenderId', 'amount']);
+    const tenderId = field(request.body, 'tenderId');
+    const amount = field(request.body, 'amount');
+    if (typeof tenderId !== 'number' || !Number.isSafeInteger(tenderId) || tenderId < 0) {
+      fail(400, 'BAD_REQUEST');
+    }
+    if (typeof amount !== 'string' || !/^[1-9][0-9]{0,17}$/.test(amount)) fail(400, 'BAD_REQUEST');
+    const result = await placeBid(db, request.accountId, tenderId, BigInt(amount), now());
+    if (result.kind === 'refused') fail(422, result.code);
+    return { ok: true, replayed: result.kind === 'replayed' };
+  });
+
+  app.get('/api/challenge', async (request, reply) =>
+    reply
+      .type('application/json')
+      .send(liveJson({ atMs: now(), ...(await challengeBoard(db, await viewer(request), now())) })),
+  );
+
+  /** Joins this week's challenge (once a week) and returns its game. */
+  app.post('/api/challenge/join', { preHandler: authenticate }, async (request, reply) => {
+    const snapshot = await joinChallenge(db, request.accountId, now(), config.checkpointMs);
+    return sendSnapshot(reply, 200, snapshot, { slot: challengeWeek(now()) });
   });
 
   return app;

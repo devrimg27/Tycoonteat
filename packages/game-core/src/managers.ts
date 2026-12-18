@@ -3,6 +3,7 @@
  * district policies they work within, experience and salary demands, and the decision log with its
  * daily inbox digest.
  */
+import { withEntries } from './ledger';
 import {
   MANAGERS,
   QUALITY_LEVELS,
@@ -74,7 +75,9 @@ export function searchCandidates(state: GameState): GameState {
     throw new GameError('INSUFFICIENT_CASH', 'Not enough cash for the recruiter');
   }
   const rng = createRng(state.rngState);
-  let next: GameState = { ...state, cash: state.cash - MANAGERS.recruiterFee };
+  let next: GameState = withEntries(state, [
+    { flow: 'recruiting', amount: -MANAGERS.recruiterFee },
+  ]);
   const candidates: ManagerCandidate[] = [];
   for (let i = 0; i < MANAGERS.candidatesPerSearch; i++) {
     const roll = rollCandidate(rng);
@@ -136,11 +139,17 @@ export function hireManager(
 /** Lets a manager go: salary owed up to now plus severance. */
 export function fireManager(state: GameState, managerId: string): GameState {
   const manager = mustFind(state.managers, managerId, 'Manager');
-  const { paid } = restartSalary(manager, state.nowMs, state.msPerGameDay);
+  const { entries } = restartSalary(manager, state.nowMs, state.msPerGameDay);
   const managers = Object.fromEntries(
     Object.entries(state.managers).filter(([id]) => id !== managerId),
   );
-  return { ...state, cash: state.cash - paid - severancePay(manager.monthlySalary), managers };
+  return {
+    ...withEntries(state, [
+      ...entries,
+      { flow: 'recruiting', amount: -severancePay(manager.monthlySalary) },
+    ]),
+    managers,
+  };
 }
 
 /** Moves a manager to a district (null = unassigned). The new district's position must be free. */
@@ -333,8 +342,7 @@ export function gainExperience(state: GameState, managerId: string, atMs: number
     read: false,
   };
   return {
-    ...alloc.state,
-    cash: state.cash - settled.paid,
+    ...withEntries(alloc.state, settled.entries),
     managers: { ...state.managers, [managerId]: promoted },
     inbox: [...state.inbox, message],
   };

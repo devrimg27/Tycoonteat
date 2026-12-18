@@ -3,6 +3,7 @@
  * server checks its shape with parseIntent() and applies it with applyIntent(). Nothing else can
  * change a saved game, so a client cannot set its cash or any other field directly.
  */
+import { assertChallengeOpen, clampElapsed } from './challenge';
 import {
   AMENITIES,
   MILESTONE_KINDS,
@@ -461,6 +462,7 @@ function reduce(state: GameState, intent: Intent): GameState {
  * then the milestone check. Throws a GameError when the game rules refuse the action.
  */
 export function applyIntent(state: GameState, intent: Intent): GameState {
+  assertChallengeOpen(state);
   return checkMilestones(runManagers(reduce(state, intent)));
 }
 
@@ -469,5 +471,5 @@ export function applyIntent(state: GameState, intent: Intent): GameState {
  * this runs never changes the totals), then the milestone check.
  */
 export function passTime(state: GameState, elapsedMs: number): GameState {
-  return checkMilestones(collectIncome(advance(state, elapsedMs)));
+  return checkMilestones(collectIncome(advance(state, clampElapsed(state, elapsedMs))));
 }

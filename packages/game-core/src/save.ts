@@ -2,11 +2,13 @@
  * Save/load as JSON with a schema version and a migration hook. Bigints are encoded as
  * {"$bigint": "<digits>"} so no money ever passes through a float.
  */
-import { BP_ONE, createRng, equilibriumPrices } from '@tycoon/economy';
+import { BP_ONE, createRng, equilibriumPrices, listingPrices } from '@tycoon/economy';
+import { openLedger } from './ledger';
+import { noShares } from './stocks';
 import { GameError } from './errors';
 import { idNumber } from './ids';
 import { defaultPolicy } from './managers';
-import { SCHEMA_VERSION } from './newGame';
+import { SCHEMA_VERSION, rivalInterestFor } from './newGame';
 import { createSeller } from './sellers';
 import { noHoldings } from './trading';
 import type { GameState } from './types';
@@ -145,6 +147,37 @@ export function migrateV5ToV6(raw: Record<string, unknown>): Record<string, unkn
   return { ...raw, market: equilibriumPrices(), holdings: noHoldings() };
 }
 
+/**
+ * Version 6 → 7 (Part 11): the books open at the current cash (earlier history was not kept);
+ * stocks, shares, tender contracts and the challenge marker start empty; plots gain a listing time
+ * and market plots may draw a rival, as if listed now.
+ */
+export function migrateV6ToV7(raw: Record<string, unknown>): Record<string, unknown> {
+  const seed = raw['seed'] as number;
+  const nowMs = raw['nowMs'] as number;
+  const msPerGameDay = raw['msPerGameDay'] as number;
+  const added = {
+    stocks: listingPrices(),
+    shares: noShares(),
+    contracts: {},
+    ledger: openLedger(raw['cash'] as bigint),
+    challenge: null,
+  };
+  const source = raw['plots'];
+  // A broken save without plots is left for the shape check to refuse.
+  if (typeof source !== 'object' || source === null) return { ...raw, ...added };
+  const plots: Record<string, Record<string, unknown>> = {};
+  for (const [id, plot] of Object.entries(source as Record<string, Record<string, unknown>>)) {
+    const market = plot['owner'] === 'market';
+    plots[id] = {
+      ...plot,
+      listedAtMs: market ? nowMs : 0,
+      rival: market ? rivalInterestFor(seed, id, nowMs, msPerGameDay) : null,
+    };
+  }
+  return { ...raw, plots, ...added };
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1ToV2,
@@ -152,6 +185,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   3: migrateV3ToV4,
   4: migrateV4ToV5,
   5: migrateV5ToV6,
+  6: migrateV6ToV7,
 };
 
 const BIGINT_TAG = '$bigint';
@@ -255,6 +289,10 @@ const RECORD_FIELDS = [
   'milestones',
   'managers',
   'policies',
+  'stocks',
+  'shares',
+  'contracts',
+  'ledger',
 ] as const;
 
 /** Checks the top-level shape of a migrated save so a corrupt file fails loudly on load. */

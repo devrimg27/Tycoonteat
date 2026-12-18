@@ -17,10 +17,14 @@ import {
   reanchorLeads,
   reputationAfterComplaint,
   reputationAfterDelivery,
+  createRng,
   type MilestoneKind,
   type UnitType,
 } from '@tycoon/economy';
 import { settle } from './accounts';
+import { DISTRICTS, type DistrictSeed } from './game.config';
+import { LedgerWriter, trimLedger } from './ledger';
+import { generatePlot, rivalInterestFor } from './newGame';
 import { chiefOnCompletion, chiefOnDelay, lowestWaitCash, managersOnCash } from './automation';
 import { loanDueAtMaturity } from './bank';
 import { withMilestone } from './milestones';
@@ -31,6 +35,7 @@ import { listingSale } from './market';
 import type {
   Building,
   Complaint,
+  Contract,
   CreditHistory,
   Loan,
   Manager,
@@ -57,6 +62,8 @@ const RANK = {
   payment: 4,
   complaint: 5,
   loanDue: 6,
+  contract: 7,
+  rivalBuy: 8,
 } as const;
 
 type EventKind = keyof typeof RANK;
@@ -96,6 +103,8 @@ interface World {
   milestones: Record<MilestoneKind, Milestone | null>;
   /** Listed units per district and type, built on first use and kept up to date. */
   listed: Map<string, number> | null;
+  ledger: LedgerWriter;
+  contracts: Record<string, Contract>;
 }
 
 function event(kind: EventKind, atMs: number, id: string, index = 0): PendingEvent {
@@ -119,6 +128,13 @@ function saleEvents(unit: Unit, sale: Sale, targetMs: number, out: PendingEvent[
   });
   if (sale.complaint !== null && !sale.complaint.done && sale.complaint.atMs <= targetMs) {
     out.push(event('complaint', sale.complaint.atMs, unit.id));
+  }
+}
+
+/** A rival's purchase of a plot still for sale, if it falls in the window. */
+function rivalEvent(plot: Plot, targetMs: number, out: PendingEvent[]): void {
+  if (plot.owner === 'market' && plot.rival !== null && plot.rival.atMs <= targetMs) {
+    out.push(event('rivalBuy', plot.rival.atMs, plot.id));
   }
 }
 
@@ -153,6 +169,14 @@ export function dueEvents(state: GameState, targetMs: number): PendingEvent[] {
     if (loan.dueAtMs <= targetMs) {
       events.push(event('loanDue', loan.dueAtMs, loan.id));
     }
+  }
+  for (const contract of Object.values(state.contracts)) {
+    if (contract.status === 'running' && contract.finishAtMs <= targetMs) {
+      events.push(event('contract', contract.finishAtMs, contract.id));
+    }
+  }
+  for (const plot of Object.values(state.plots)) {
+    rivalEvent(plot, targetMs, events);
   }
   return events.sort(compareEvents);
 }
@@ -265,6 +289,8 @@ function snapshot(world: World, atMs: number): GameState {
     milestones: world.milestones,
     managers: world.managers,
     decisions: world.decisions,
+    ledger: world.ledger.result(),
+    contracts: world.contracts,
     nowMs: atMs,
   };
 }
@@ -287,6 +313,7 @@ function load(world: World, state: GameState): void {
   world.decisions = state.decisions;
   world.waitCash = lowestWaitCash(state.managers);
   world.listed = null;
+  world.ledger = new LedgerWriter(state.ledger, world.msPerGameDay);
 }
 
 /** Queues the site events and the finish of a project under construction that fall in the window. */
@@ -361,6 +388,7 @@ function revealSiteEvent(
   // Overtime moves events: a queued copy whose time no longer matches is stale.
   if (project.status !== 'under_construction' || site.revealed || site.atMs !== due.atMs) return;
   world.cash -= site.extraCost;
+  world.ledger.add(site.atMs, { flow: 'site_events', amount: -site.extraCost, project: projectId });
   const siteEvents = project.siteEvents.map((e, i) => (i === index ? { ...e, revealed: true } : e));
   world.projects[projectId] = { ...project, siteEvents };
   notify(world, site.atMs, 'site_event', projectId, site.extraCost, site.kind);
@@ -463,6 +491,7 @@ function closeOfficeIfDone(world: World, projectId: string, atMs: number): void 
   }
   const closed = closedOffice(project, atMs, world.msPerGameDay);
   world.cash -= closed.paid;
+  for (const entry of closed.entries) world.ledger.add(atMs, entry);
   world.projects[projectId] = closed.project;
   notify(world, atMs, 'office_closed', projectId, null);
 }
@@ -505,9 +534,12 @@ function loanDue(world: World, loanId: string): void {
   world.projects = settled.projects;
   world.managers = settled.managers;
   world.cash += settled.rent - settled.payroll;
+  for (const entry of settled.entries) world.ledger.add(loan.dueAtMs, entry);
   const due = loanDueAtMaturity(loan);
   const late = world.cash < due;
   world.cash -= due;
+  world.ledger.add(loan.dueAtMs, { flow: 'loan_repay', amount: -loan.principal });
+  world.ledger.add(loan.dueAtMs, { flow: 'interest', amount: loan.principal - due });
   world.loans = world.loans.filter((l) => l.id !== loanId);
   world.credit = late
     ? { ...world.credit, latePayments: world.credit.latePayments + 1 }
@@ -531,6 +563,11 @@ function payUnit(world: World, due: PendingEvent, queue: EventQueue, targetMs: n
   const sale = unit.sale as Sale;
   const payment = sale.payments[due.index] as Payment;
   world.cash += payment.amount;
+  world.ledger.add(payment.atMs, {
+    flow: 'unit_sales',
+    amount: payment.amount,
+    project: unit.projectId,
+  });
   const payments = sale.payments.map((p, i) => (i === due.index ? { ...p, paid: true } : p));
   world.units[due.id] = { ...unit, sale: { ...sale, payments } };
   // General managers waiting for cash try again once the company has what they wait for.
@@ -544,9 +581,50 @@ function fileComplaint(world: World, unitId: string): void {
   const sale = unit.sale as Sale;
   const complaint = sale.complaint as Complaint;
   world.cash -= complaint.amount;
+  world.ledger.add(complaint.atMs, {
+    flow: 'compensation',
+    amount: -complaint.amount,
+    project: unit.projectId,
+  });
   setReputation(world, reputationAfterComplaint(world.reputationBp), complaint.atMs);
   world.units[unitId] = { ...unit, sale: { ...sale, complaint: { ...complaint, done: true } } };
   notify(world, complaint.atMs, 'complaint', unitId, complaint.amount);
+}
+
+/** A tender contract is done: the bid is paid in. */
+function finishContract(world: World, contractId: string): void {
+  const contract = world.contracts[contractId] as Contract;
+  world.cash += contract.bid;
+  world.ledger.add(contract.finishAtMs, {
+    flow: 'contract_income',
+    amount: contract.bid,
+    project: contractId,
+  });
+  world.contracts = { ...world.contracts, [contractId]: { ...contract, status: 'completed' } };
+  notify(world, contract.finishAtMs, 'contract_done', contractId, contract.bid);
+}
+
+/**
+ * A rival holding buys a plot the player has not bought: the plot leaves the market and a new
+ * plot of the same district is listed in its place (with its own rival interest, if any).
+ */
+function rivalBuys(world: World, plotId: string, queue: EventQueue, targetMs: number): void {
+  const plot = world.plots[plotId] as Plot;
+  const rival = plot.rival as { rivalId: string; atMs: number };
+  world.plots[plotId] = { ...plot, owner: 'rival', seller: null };
+  notify(world, rival.atMs, 'rival_bought', plotId, plot.askingPrice, rival.rivalId);
+  const seed = DISTRICTS.find((d) => d.id === plot.districtId) as DistrictSeed;
+  const rng = createRng(world.rngState);
+  const id = newId(world, 'p');
+  const fresh = generatePlot(rng, seed, id, rival.atMs);
+  world.rngState = rng.state();
+  world.plots[id] = {
+    ...fresh,
+    rival: rivalInterestFor(world.base.seed, id, rival.atMs, world.msPerGameDay),
+  };
+  const generated: PendingEvent[] = [];
+  rivalEvent(world.plots[id] as Plot, targetMs, generated);
+  for (const item of generated) queue.push(item);
 }
 
 /** Advances the game clock by `elapsedMs`, applying every event that falls in the window. */
@@ -555,7 +633,11 @@ export function advance(state: GameState, elapsedMs: number): GameState {
   const targetMs = state.nowMs + elapsedMs;
   const events = dueEvents(state, targetMs);
   if (events.length === 0) {
-    return { ...state, nowMs: targetMs };
+    return {
+      ...state,
+      nowMs: targetMs,
+      ledger: trimLedger(state.ledger, targetMs, state.msPerGameDay),
+    };
   }
   const world: World = {
     base: state,
@@ -577,6 +659,8 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     credit: state.credit,
     milestones: state.milestones,
     listed: null,
+    ledger: new LedgerWriter(state.ledger, state.msPerGameDay),
+    contracts: state.contracts,
   };
   const queue = new EventQueue(events);
   for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
@@ -602,8 +686,15 @@ export function advance(state: GameState, elapsedMs: number): GameState {
       case 'loanDue':
         loanDue(world, next.id);
         break;
+      case 'contract':
+        finishContract(world, next.id);
+        break;
+      case 'rivalBuy':
+        rivalBuys(world, next.id, queue, targetMs);
+        break;
     }
   }
+  world.ledger.trim(targetMs);
   return {
     ...state,
     cash: world.cash,
@@ -620,6 +711,8 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     rngState: world.rngState,
     managers: world.managers,
     decisions: world.decisions,
+    ledger: world.ledger.result(),
+    contracts: world.contracts,
     nowMs: targetMs,
   };
 }

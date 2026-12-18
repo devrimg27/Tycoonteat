@@ -42,6 +42,7 @@ import {
 import { daysToMs } from './clock';
 import { GameError, mustFind } from './errors';
 import { allocateId } from './ids';
+import { withEntries, type Flow } from './ledger';
 import { listingSale, unitValue, unitsOnSale } from './market';
 import { withMilestone } from './milestones';
 import { managerIn } from './managers';
@@ -61,11 +62,21 @@ import type {
   UnitMix,
 } from './types';
 
-function spend(state: GameState, amount: bigint, what: string): GameState {
+function assertCash(state: GameState, amount: bigint, what: string): void {
   if (state.cash < amount) {
     throw new GameError('INSUFFICIENT_CASH', `Not enough cash for ${what}`);
   }
-  return { ...state, cash: state.cash - amount };
+}
+
+/** Pays `amount` (booked under `flow` for the plot or project) if the cash covers it. */
+function spend(
+  state: GameState,
+  amount: bigint,
+  flow: Flow,
+  ref: { plot?: string; project?: string },
+): GameState {
+  assertCash(state, amount, flow);
+  return withEntries(state, [{ flow, amount: -amount, ...ref }]);
 }
 
 /** Market plot with its seller as seen now (refusal window applied); throws unless for sale. */
@@ -87,7 +98,7 @@ export function transferPlot(
   const plot = mustFind(state.plots, plotId, 'Plot');
   const fee = landShareBp > 0 ? 0n : titleDeedFee(price).buyer;
   const total = price + fee;
-  const paid = spend(state, total, 'plot');
+  const paid = spend(state, total, 'land', { plot: plotId });
   const alloc = allocateId(paid, 'm');
   const message: InboxMessage = {
     id: alloc.id,
@@ -132,7 +143,7 @@ export function commissionSurvey(state: GameState, plotId: string, kind: SurveyK
   if (plot.survey?.status === 'pending') {
     throw new GameError('SURVEY_PENDING', `Plot ${plotId} already has a survey in progress`);
   }
-  const paid = spend(state, surveyCost(kind, plot.spec.areaM2), 'survey');
+  const paid = spend(state, surveyCost(kind, plot.spec.areaM2), 'survey', { plot: plotId });
   const rng = createRng(state.rngState);
   const result = runSurvey(rng, kind, plot.trueSoil);
   return {
@@ -257,7 +268,8 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
   const district = mustFind(state.districts, plot.districtId, 'District');
   const subcontractor = SUBCONTRACTOR_PROFILES[input.subcontractor];
   const cost = economyProjectCost(costInput(state, plot, input));
-  let next = spend(state, cost.total, 'construction');
+  assertCash(state, cost.total, 'construction');
+  let next = state;
   const grossM2 = mixGrossM2(input.mix);
   const durationDays = constructionDurationDays({
     grossM2,
@@ -292,8 +304,10 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
     chiefLevel,
   );
   const projectAlloc = allocateId(next, 'pr');
-  next = projectAlloc.state;
   const projectId = projectAlloc.id;
+  next = withEntries(projectAlloc.state, [
+    { flow: 'construction', amount: -cost.total, project: projectId },
+  ]);
   const units: Record<string, Unit> = { ...next.units };
   const unitIds: string[] = [];
   for (const type of UNIT_TYPES) {
@@ -457,7 +471,7 @@ export function repairCost(state: GameState, unit: Unit): bigint {
 /** Repairs a found defect on an unsold unit; no complaint can follow afterwards. */
 export function repairDefect(state: GameState, unitId: string): GameState {
   const unit = availableUnit(state, unitId);
-  const paid = spend(state, repairCost(state, unit), 'repair');
+  const paid = spend(state, repairCost(state, unit), 'repairs', { project: unit.projectId });
   return {
     ...paid,
     units: {

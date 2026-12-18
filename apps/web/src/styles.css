@@ -1477,7 +1477,7 @@ td .dot {
 
 /* The list scrolls inside its own box so the podium stays in view. */
 .rich-layout .table-wrap {
-  max-height: calc(100dvh - var(--top-h) - var(--ticker-h) - 2 * var(--pad) - 44px);
+  max-height: calc(100dvh - var(--top-h) - var(--ticker-h) - 2 * var(--pad) - 88px);
 }
 
 .podium {
@@ -3603,5 +3603,210 @@ span.bad {
   .quote {
     grid-template-columns: minmax(0, 1fr) 72px minmax(88px, auto);
     gap: 6px;
+  }
+}
+
+/* ---------- Part 11: finance, stocks, tenders, rivals, challenge ---------- */
+
+.card-grid.three {
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  align-items: start;
+}
+
+.statement div {
+  font-size: 13px;
+}
+
+.statement .total {
+  border-bottom: 2px solid var(--line);
+  font-weight: 700;
+}
+
+.statement .total dd {
+  font-weight: 700;
+}
+
+.statement .section-head {
+  padding-top: 8px;
+  font-weight: 600;
+}
+
+.statement .sub {
+  padding: 3px 0 3px 12px;
+  border-bottom-style: dashed;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.statement dd.good {
+  color: #1d6b48;
+}
+
+.statement dd.bad {
+  color: #b5401b;
+}
+
+td.good {
+  color: #1d6b48;
+}
+
+td.bad {
+  color: #b5401b;
+}
+
+.holder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.holder-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+
+.holder-list li.mine {
+  background: var(--yellow-soft);
+}
+
+.holder-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.holder-share {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.tag:not([class*='tag-']) {
+  background: #eef1f5;
+  color: var(--muted);
+}
+
+.quote-name strong .tag {
+  vertical-align: 1px;
+}
+
+.bid-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.contract-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contract-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rival-interest {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--terracotta-soft);
+  color: #7a2a10;
+}
+
+.plot-card.rival {
+  opacity: 0.72;
+}
+
+.notice.challenge-banner {
+  gap: 10px;
+  background: linear-gradient(90deg, #1d3557, #2b4a73);
+  color: #fff;
+}
+
+.notice.challenge-banner .ghost {
+  border-color: rgb(255 255 255 / 50%);
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.notice.challenge-banner .ghost:hover:not(:disabled) {
+  background: rgb(255 255 255 / 22%);
+  border-color: #fff;
+}
+
+.notice.info,
+p.notice {
+  background: var(--blue-soft);
+  color: var(--blue);
+  border: 1px solid var(--blue);
+}
+
+.rich-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gap-row td {
+  text-align: center;
+  color: var(--muted);
+}
+
+.challenge-card .primary,
+.challenge-card .ghost {
+  align-self: flex-start;
+}
+
+.table a {
+  color: var(--blue);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.card h3.subhead {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+@media (max-width: 1023px), (max-height: 559px) {
+  .rich-layout {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr);
+  }
+
+  /* Four columns fit a phone: shorter names, no holding tag (the avatar colour tells). */
+  .rich-table th,
+  .rich-table td {
+    padding: 5px 5px;
+  }
+
+  .rich-table .rich-name-text {
+    max-width: 118px;
+  }
+
+  .rich-table .rich-name .tag:not(.tag-yellow) {
+    display: none;
+  }
+
+  .rich-table .rich-name {
+    gap: 5px;
   }
 }

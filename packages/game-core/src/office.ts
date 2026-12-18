@@ -2,6 +2,7 @@
  * Sales: asking prices per unit type, the sales office with its agents, and negotiation with
  * walk-in buyers (the Part 4 negotiation engine, buyer side). All maths comes from packages/economy.
  */
+import { withEntries, type Entry } from './ledger';
 import {
   OWNER_TRAITS,
   SALES_OFFICE,
@@ -85,7 +86,10 @@ export function openSalesOffice(state: GameState, projectId: string): GameState 
     payrollPaid: 0n,
     talk: null,
   };
-  return withProject({ ...state, cash: state.cash - cost }, { ...project, salesOffice: office });
+  return withProject(
+    withEntries(state, [{ flow: 'sales_office', amount: -cost, project: projectId }]),
+    { ...project, salesOffice: office },
+  );
 }
 
 /** Hires or lets go of agents (1..max). Payroll is settled first; waiting buyers keep waiting. */
@@ -94,7 +98,7 @@ export function setAgents(state: GameState, projectId: string, agents: number): 
   if (!Number.isSafeInteger(agents) || agents < 1 || agents > SALES_OFFICE.maxAgents) {
     throw new GameError('INVALID_INPUT', `Agents must be 1..${SALES_OFFICE.maxAgents}`);
   }
-  const settled = restartPayroll(office, state.nowMs, state.msPerGameDay);
+  const settled = restartPayroll(office, state.nowMs, state.msPerGameDay, projectId);
   const interval = leadIntervalMs(agents, state.reputationBp, state.msPerGameDay);
   const next: SalesOffice = {
     ...settled.office,
@@ -107,10 +111,7 @@ export function setAgents(state: GameState, projectId: string, agents: number): 
       interval,
     ),
   };
-  return withProject(
-    { ...state, cash: state.cash - settled.paid },
-    { ...project, salesOffice: next },
-  );
+  return withProject(withEntries(state, settled.entries), { ...project, salesOffice: next });
 }
 
 /**
@@ -121,17 +122,17 @@ export function closedOffice(
   project: Project,
   nowMs: number,
   msPerGameDay: number,
-): { project: Project; paid: bigint } {
+): { project: Project; paid: bigint; entries: Entry[] } {
   const office = project.salesOffice as SalesOffice;
-  const { paid } = restartPayroll(office, nowMs, msPerGameDay);
-  return { project: { ...project, salesOffice: null }, paid };
+  const { paid, entries } = restartPayroll(office, nowMs, msPerGameDay, project.id);
+  return { project: { ...project, salesOffice: null }, paid, entries };
 }
 
 /** Closes a project's sales office. */
 export function closeSalesOffice(state: GameState, projectId: string): GameState {
   const { project } = openOffice(state, projectId);
   const closed = closedOffice(project, state.nowMs, state.msPerGameDay);
-  return withProject({ ...state, cash: state.cash - closed.paid }, closed.project);
+  return withProject(withEntries(state, closed.entries), closed.project);
 }
 
 /** Walk-in buyers waiting at a project's sales office now (0 without an office). */
@@ -275,11 +276,13 @@ export function afterUnitCommitted(state: GameState, unit: Unit): GameState {
     return withProject(state, { ...project, salesOffice: { ...office, talk: null } });
   }
   const closed = closedOffice(project, state.nowMs, state.msPerGameDay);
-  const alloc = allocateId(state, 'm');
+  const alloc = allocateId(
+    withEntries(state, [{ flow: 'agents', amount: -closed.paid, project: project.id }]),
+    'm',
+  );
   return withProject(
     {
       ...alloc.state,
-      cash: state.cash - closed.paid,
       inbox: [
         ...state.inbox,
         {

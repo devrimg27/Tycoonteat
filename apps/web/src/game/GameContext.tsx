@@ -13,7 +13,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { MarketAsset } from '@tycoon/economy';
+import type { MarketAsset, StockSymbol } from '@tycoon/economy';
 import type { GameErrorCode, GameState, Intent } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
 import {
@@ -21,7 +21,9 @@ import {
   type Account,
   type Fill,
   type GameServer,
+  type Slot,
   type Snapshot,
+  type StockFill,
   type TokenStore,
 } from './api';
 import type { SaveStorage } from './storage';
@@ -43,7 +45,16 @@ export type ClientErrorCode =
   | 'BAD_EMAIL'
   | 'WEAK_PASSWORD'
   | 'GOOGLE_TAKEN'
-  | 'MARKET_CAP';
+  | 'MARKET_CAP'
+  | 'FREE_FLOAT'
+  | 'NOT_CONTROLLER'
+  | 'NO_TENDER'
+  | 'TENDER_CLOSED'
+  | 'BID_OUT_OF_RANGE'
+  | 'LOW_REPUTATION'
+  | 'ALREADY_BID'
+  | 'NOT_JOINED'
+  | 'MAIN_GAME_ONLY';
 
 export type ErrorCode = GameErrorCode | ClientErrorCode | 'generic';
 
@@ -51,6 +62,13 @@ export interface GameApi {
   state: GameState;
   version: number;
   account: Account;
+  /** The game on screen: the main game or this week's challenge. */
+  slot: Slot;
+  /** The server and this device's token, for the shared boards (rich list, stocks, tenders). */
+  server: GameServer;
+  token: string;
+  /** Plays the main game or this week's challenge (joining it on first use). */
+  switchSlot: (slot: Slot) => Promise<ErrorCode | null>;
   /**
    * Sends a player action to the server. Resolves to the new state, or to null when the action
    * was refused (the reason is in `error` and the screen shows the server's current game).
@@ -58,6 +76,8 @@ export interface GameApi {
   act: (intent: Intent) => Promise<GameState | null>;
   /** Sends a market order (lots; negative sells). The fill comes from the shared market. */
   trade: (asset: MarketAsset, quantity: bigint) => Promise<TradeOutcome>;
+  /** Sends a stock order (shares; negative sells). Main game only. */
+  stockTrade: (symbol: StockSymbol, quantity: bigint) => Promise<StockTradeOutcome>;
   /** Last error, if any (cleared on the next successful action). */
   error: ErrorCode | null;
   dismissError: () => void;
@@ -74,6 +94,9 @@ export interface GameApi {
 export type TradeOutcome =
   | { ok: true; fill: Fill | null }
   | { ok: false; /** For MARKET_CAP: the most the market takes now. */ maxQuantity: bigint | null };
+
+export type StockTradeOutcome =
+  { ok: true; fill: StockFill | null } | { ok: false; maxQuantity: bigint | null };
 
 const GameContext = createContext<GameApi | null>(null);
 
@@ -95,6 +118,7 @@ interface Loaded {
   token: string;
   account: Account;
   snapshot: Snapshot;
+  slot: Slot;
 }
 
 function codeOf(e: unknown): ErrorCode {
@@ -144,7 +168,7 @@ export async function boot(
     account = await server.me(token);
   }
   snapshot ??= await server.getGame(token);
-  return { token, account, snapshot };
+  return { token, account, snapshot, slot: 'main' };
 }
 
 export function GameProvider({
@@ -213,10 +237,15 @@ export function GameProvider({
       const current = loadedRef.current;
       if (current === null || busyRef.current > 0 || document.visibilityState === 'hidden') return;
       try {
-        const snapshot = await server.getGame(current.token);
+        const snapshot = await server.getGame(current.token, current.slot);
         const latest = loadedRef.current;
         // An action that finished meanwhile carries a newer or equal game: keep it.
-        if (latest === null || busyRef.current > 0 || snapshot.version < latest.snapshot.version) {
+        if (
+          latest === null ||
+          busyRef.current > 0 ||
+          latest.slot !== current.slot ||
+          snapshot.version < latest.snapshot.version
+        ) {
           return;
         }
         if (snapshot.serverNowMs < latest.snapshot.serverNowMs) return;
@@ -224,8 +253,17 @@ export function GameProvider({
         loadedRef.current = next;
         // A transition lets React render the new state in slices, so animations keep their frames.
         startTransition(() => setLoaded(next));
-      } catch {
-        // Offline for a moment: the next sync tries again.
+      } catch (e) {
+        // A new week began while the challenge was on screen: back to the main game.
+        if (e instanceof ApiError && e.code === 'NOT_JOINED' && current.slot !== 'main') {
+          try {
+            const main = await server.getGame(current.token);
+            show({ ...current, slot: 'main', snapshot: main });
+          } catch {
+            // The next sync tries again.
+          }
+        }
+        // Otherwise offline for a moment: the next sync tries again.
       }
     };
     const timer = window.setInterval(() => void sync(), syncMs);
@@ -237,7 +275,7 @@ export function GameProvider({
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [ready, server, syncMs]);
+  }, [ready, server, syncMs, show]);
 
   /**
    * Runs one server call after the previous one finished, on the version that one produced.
@@ -255,6 +293,8 @@ export function GameProvider({
           if (current === null) return { ok: false, error: null };
           try {
             const result = await call(current, key);
+            // The slot may have changed while the call ran: keep the game on screen.
+            if (loadedRef.current?.slot !== current.slot) return { ok: true, result };
             show({ ...current, snapshot: result });
             setError(null);
             return { ok: true, result };
@@ -284,7 +324,7 @@ export function GameProvider({
   const act = useCallback(
     async (intent: Intent): Promise<GameState | null> => {
       const outcome = await send((current, key) =>
-        server.act(current.token, current.snapshot.version, intent, key),
+        server.act(current.token, current.snapshot.version, intent, key, current.slot),
       );
       return outcome.ok ? outcome.result.state : null;
     },
@@ -293,6 +333,10 @@ export function GameProvider({
 
   const trade = useCallback(
     async (asset: MarketAsset, quantity: bigint): Promise<TradeOutcome> => {
+      if (loadedRef.current?.slot !== 'main') {
+        setError('MAIN_GAME_ONLY');
+        return { ok: false, maxQuantity: null };
+      }
       const outcome = await send((current, key) =>
         server.trade(current.token, current.snapshot.version, asset, quantity, key),
       );
@@ -301,6 +345,47 @@ export function GameProvider({
       return { ok: false, maxQuantity };
     },
     [server, send],
+  );
+
+  const stockTrade = useCallback(
+    async (symbol: StockSymbol, quantity: bigint): Promise<StockTradeOutcome> => {
+      if (loadedRef.current?.slot !== 'main') {
+        setError('MAIN_GAME_ONLY');
+        return { ok: false, maxQuantity: null };
+      }
+      const outcome = await send((current, key) =>
+        server.stockTrade(current.token, current.snapshot.version, symbol, quantity, key),
+      );
+      if (outcome.ok) return { ok: true, fill: outcome.result.fill };
+      const maxQuantity = outcome.error instanceof ApiError ? outcome.error.maxQuantity : null;
+      return { ok: false, maxQuantity };
+    },
+    [server, send],
+  );
+
+  const switchSlot = useCallback(
+    async (slot: Slot): Promise<ErrorCode | null> => {
+      const current = loadedRef.current;
+      if (current === null) return 'generic';
+      if (current.slot === slot) return null;
+      busyRef.current += 1;
+      try {
+        const snapshot =
+          slot === 'challenge'
+            ? await server.joinChallenge(current.token)
+            : await server.getGame(current.token);
+        show({ ...current, slot, snapshot });
+        setError(null);
+        return null;
+      } catch (e) {
+        const code = codeOf(e);
+        setError(code);
+        return code;
+      } finally {
+        busyRef.current -= 1;
+      }
+    },
+    [server, show],
   );
 
   const refreshAccount = useCallback(
@@ -316,7 +401,7 @@ export function GameProvider({
       tokens.set(token);
       const snapshot = await server.getGame(token);
       const account = await server.me(token);
-      show({ token, account, snapshot });
+      show({ token, account, snapshot, slot: 'main' });
       setError(null);
     },
     [server, tokens, show],
@@ -401,8 +486,13 @@ export function GameProvider({
         state: loaded.snapshot.state,
         version: loaded.snapshot.version,
         account: loaded.account,
+        slot: loaded.slot,
+        server,
+        token: loaded.token,
+        switchSlot,
         act,
         trade,
+        stockTrade,
         error,
         dismissError,
         linkEmail,

@@ -11,6 +11,7 @@ import {
 } from '@tycoon/game-core';
 import { BankCard } from '../components/BankCard';
 import { AccountPanel } from '../components/AccountPanel';
+import { FinancePanel } from '../components/FinancePanel';
 import { Management } from '../components/Management';
 import { rateText, speedFactorText } from '../game/sales';
 import office from '../assets/placeholder/container-office.svg';
@@ -67,6 +68,7 @@ export function monthlyPayroll(state: GameState): bigint {
 
 export const COMPANY_TABS = {
   overview: '#/sirketim',
+  finance: '#/sirketim/finans',
   management: '#/sirketim/yonetim',
   account: '#/sirketim/hesap',
 } as const;
@@ -75,6 +77,7 @@ export type CompanyTab = keyof typeof COMPANY_TABS;
 
 /** Şirketim tab for a location hash. */
 export function companyTab(hash: string): CompanyTab {
+  if (hash.startsWith(COMPANY_TABS.finance)) return 'finance';
   if (hash.startsWith(COMPANY_TABS.management)) return 'management';
   if (hash.startsWith(COMPANY_TABS.account)) return 'account';
   return 'overview';
@@ -101,7 +104,7 @@ export function CompanyScreen() {
         <p className="muted">{tr.company.title}</p>
       </div>
       <nav className="chips tabs" aria-label={tr.company.title}>
-        {(['overview', 'management', 'account'] as const).map((id) => (
+        {(['overview', 'finance', 'management', 'account'] as const).map((id) => (
           <a
             key={id}
             href={COMPANY_TABS[id]}
@@ -112,7 +115,15 @@ export function CompanyScreen() {
           </a>
         ))}
       </nav>
-      {tab === 'management' ? <Management /> : tab === 'account' ? <AccountPanel /> : <Overview />}
+      {tab === 'management' ? (
+        <Management />
+      ) : tab === 'account' ? (
+        <AccountPanel />
+      ) : tab === 'finance' ? (
+        <FinancePanel />
+      ) : (
+        <Overview />
+      )}
     </section>
   );
 }
@@ -129,7 +140,10 @@ function Overview() {
     { label: tr.company.construction, value: worth.construction, color: '#7b5ea7' },
     { label: tr.company.units, value: worth.units, color: '#1f6fb2' },
     { label: tr.company.holdings, value: worth.holdings, color: '#0f8a9c' },
-  ];
+    { label: tr.company.shares, value: worth.shares, color: '#c2417a' },
+    { label: tr.company.contracts, value: worth.contracts, color: '#8a6d3b' },
+    // Shares and contracts only once the company has any.
+  ].filter((p, i) => i < 6 || p.value > 0n);
   return (
     <div className="card-grid two">
       <article className="card">

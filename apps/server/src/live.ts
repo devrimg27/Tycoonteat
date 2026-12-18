@@ -4,7 +4,7 @@
  * tick, trade and news item.
  */
 import type { Redis } from 'ioredis';
-import type { MarketAsset } from '@tycoon/economy';
+import type { MarketAsset, StockPrices } from '@tycoon/economy';
 import type { MarketView, NewsItem } from './market';
 
 export const MARKET_CHANNEL = 'tycoon:market';
@@ -12,7 +12,9 @@ export const MARKET_CHANNEL = 'tycoon:market';
 export type LiveMessage =
   | { type: 'tick'; view: MarketView }
   | { type: 'trade'; atMs: number; asset: MarketAsset; price: bigint }
-  | { type: 'news'; item: NewsItem };
+  | { type: 'news'; item: NewsItem }
+  | { type: 'stocks'; atMs: number; prices: StockPrices }
+  | { type: 'tenders'; atMs: number };
 
 /** JSON with bigints as decimal strings. */
 export function liveJson(value: unknown): string {

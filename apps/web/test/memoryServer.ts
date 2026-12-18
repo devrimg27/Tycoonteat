@@ -3,12 +3,44 @@
  * apps/server (guest, versions, idempotency, import once) using the same game-core functions; the
  * real server is tested against PostgreSQL in apps/server/test.
  */
-import { equilibriumPrices, marketDepth, quoteOrder, type MarketPrices } from '@tycoon/economy';
 import {
+  MARKET,
+  RIVALS,
+  STOCKS,
+  STOCK_SYMBOLS,
+  TENDERS,
+  createRng,
+  equilibriumPrices,
+  fairPrice,
+  founderShares,
+  generateTender,
+  hasControl,
+  kurusToUsdCents,
+  listingPrices,
+  marketDepth,
+  modelQuote,
+  quoteOrder,
+  rivalById,
+  stockDepth,
+  stockModel,
+  validTenderBid,
+  type MarketPrices,
+  type StockPrices,
+  type StockSymbol,
+  type TenderSpec,
+} from '@tycoon/economy';
+import {
+  CHALLENGE,
+  DISTRICTS,
   GameError,
   applyIntent,
+  applyShareTrade,
   applyTrade,
+  isoWeek,
+  netWorth,
+  newChallengeGame,
   setMarket,
+  setStocks,
   loadGame,
   newGame,
   passTime,
@@ -18,8 +50,13 @@ import {
 import {
   ApiError,
   type Account,
+  type ChallengeBoard,
   type GameServer,
+  type RichEntry,
+  type Slot,
   type Snapshot,
+  type StockBoard,
+  type TenderBoard,
   type TokenStore,
 } from '../src/game/api';
 import type { SaveStorage, StoredSave } from '../src/game/storage';
@@ -32,12 +69,29 @@ interface Stored {
   email: string | null;
   password: string | null;
   keys: Map<string, number>;
+  /** This account's game in this week's challenge, once joined. */
+  challenge?: Stored;
+}
+
+/** The open tender of the memory server. */
+export interface MemoryTender {
+  id: number;
+  spec: TenderSpec;
+  districtId: string;
+  opensAtMs: number;
+  closesAtMs: number;
+  bids: Map<string, bigint>;
 }
 
 export interface MemoryServer extends GameServer {
   clock: { now: number };
   /** The shared market of this test server. */
   prices: MarketPrices;
+  stockPrices: StockPrices;
+  /** Shares held by players, per account and company. */
+  positions: Map<string, Map<StockSymbol, bigint>>;
+  payouts: Map<StockSymbol, number>;
+  tender: MemoryTender;
   games: Map<string, Stored>;
   tokens: Map<string, string>;
   calls: string[];
@@ -45,9 +99,29 @@ export interface MemoryServer extends GameServer {
   failNext: (n: number) => void;
 }
 
-export function memoryServer(seed = 3, nowMs = 1_000): MemoryServer {
+/**
+ * `prepare` changes every new guest's game before it is stored (e.g. more cash for a test). The
+ * first guest's account id is 'a1'.
+ */
+export function memoryServer(
+  seed = 3,
+  nowMs = 1_000,
+  prepare: (state: GameState) => GameState = (s) => s,
+): MemoryServer {
   const clock = { now: nowMs };
   const prices = equilibriumPrices();
+  const stockPrices = listingPrices();
+  const positions = new Map<string, Map<StockSymbol, bigint>>();
+  const payouts = new Map<StockSymbol, number>();
+  const spec = generateTender(createRng(seed), DISTRICTS.length, 10_000);
+  const tender: MemoryTender = {
+    id: 1,
+    spec,
+    districtId: (DISTRICTS[spec.districtIndex] as (typeof DISTRICTS)[number]).id,
+    opensAtMs: nowMs,
+    closesAtMs: nowMs + TENDERS.biddingMs,
+    bids: new Map(),
+  };
   const games = new Map<string, Stored>();
   const tokens = new Map<string, string>();
   const calls: string[] = [];
@@ -66,11 +140,28 @@ export function memoryServer(seed = 3, nowMs = 1_000): MemoryServer {
     if (id === undefined) throw new ApiError(401, 'UNAUTHORIZED');
     return [id, games.get(id)!];
   };
-  const snapshot = (g: Stored): Snapshot => ({
-    version: g.version,
-    serverNowMs: clock.now,
-    state: setMarket(passTime(g.state, clock.now - g.savedAt), prices),
-  });
+  const snapshot = (g: Stored): Snapshot => {
+    const state = passTime(g.state, clock.now - g.savedAt);
+    return {
+      version: g.version,
+      serverNowMs: clock.now,
+      state: state.challenge === null ? setStocks(setMarket(state, prices), stockPrices) : state,
+    };
+  };
+  const slotGame = (g: Stored, slot: Slot): Stored => {
+    if (slot === 'main') return g;
+    if (g.challenge === undefined) throw new ApiError(404, 'NOT_JOINED');
+    return g.challenge;
+  };
+  const viewerOf = (token: string | null): string | null =>
+    token === null ? null : (tokens.get(token) ?? null);
+  const held = (accountId: string, symbol: StockSymbol): bigint =>
+    positions.get(accountId)?.get(symbol) ?? 0n;
+  const playersHeld = (symbol: StockSymbol): bigint =>
+    [...positions.values()].reduce((sum, p) => sum + (p.get(symbol) ?? 0n), 0n);
+  const controllerOf = (symbol: StockSymbol): string | null =>
+    [...positions.keys()].find((id) => hasControl(symbol, held(id, symbol))) ?? null;
+  const nameOf = (accountId: string): string => games.get(accountId)!.state.company.name;
   const account = (id: string): Account => {
     const g = games.get(id)!;
     return {
@@ -91,6 +182,10 @@ export function memoryServer(seed = 3, nowMs = 1_000): MemoryServer {
   return {
     clock,
     prices,
+    stockPrices,
+    positions,
+    payouts,
+    tender,
     games,
     tokens,
     calls,
@@ -102,7 +197,7 @@ export function memoryServer(seed = 3, nowMs = 1_000): MemoryServer {
       enter('guest');
       const id = `a${++next}`;
       games.set(id, {
-        state: newGame({ seed, companyName }),
+        state: prepare(newGame({ seed, companyName })),
         version: 0,
         savedAt: clock.now,
         importOpen: true,
@@ -141,13 +236,13 @@ export function memoryServer(seed = 3, nowMs = 1_000): MemoryServer {
       enter('logout');
       tokens.delete(token);
     },
-    getGame: async (token) => {
+    getGame: async (token, slot = 'main') => {
       enter('getGame');
-      return snapshot(gameOf(token)[1]);
+      return snapshot(slotGame(gameOf(token)[1], slot));
     },
-    act: async (token, version, intent: Intent, key) => {
+    act: async (token, version, intent: Intent, key, slot = 'main') => {
       enter('act');
-      const [, g] = gameOf(token);
+      const g = slotGame(gameOf(token)[1], slot);
       if (g.keys.has(key)) return snapshot(g);
       if (version !== g.version) throw new ApiError(409, 'VERSION_CONFLICT', snapshot(g));
       const now = passTime(g.state, clock.now - g.savedAt);
@@ -200,6 +295,222 @@ export function memoryServer(seed = 3, nowMs = 1_000): MemoryServer {
           impactBp: quote.impactBp,
         },
       };
+    },
+    richList: async (token) => {
+      enter('richList');
+      const viewer = viewerOf(token);
+      const usdTry = prices.usd_try;
+      const lot = MARKET.assets.usd_try.lotSize;
+      const rows: Omit<RichEntry, 'rank'>[] = [
+        ...RIVALS.map((r) => ({
+          name: r.name,
+          kind: 'rival' as const,
+          you: false,
+          netWorth: (r.baseWealthUsdCents * usdTry) / (lot * 100n),
+          netWorthUsdCents: r.baseWealthUsdCents,
+        })),
+        ...[...games.entries()].map(([id, g]) => {
+          const worth = netWorth(snapshot(g).state).total;
+          return {
+            name: g.state.company.name,
+            kind: 'player' as const,
+            you: id === viewer,
+            netWorth: worth,
+            netWorthUsdCents: kurusToUsdCents(worth * lot, usdTry),
+          };
+        }),
+      ].sort((a, b) => (a.netWorth === b.netWorth ? 0 : a.netWorth > b.netWorth ? -1 : 1));
+      return {
+        entries: rows.map((r, i) => ({ ...r, rank: i + 1 })),
+        you: null,
+        kurusPerUsd: usdTry / lot,
+      };
+    },
+    stocks: async (token): Promise<StockBoard> => {
+      enter('stocks');
+      const viewer = viewerOf(token);
+      return {
+        atMs: clock.now,
+        companies: STOCK_SYMBOLS.map((symbol) => {
+          const config = STOCKS[symbol];
+          const founder = rivalById(config.founder.rivalId);
+          const controller = controllerOf(symbol);
+          const holders = [
+            {
+              kind: 'rival' as const,
+              id: founder.id,
+              name: founder.name,
+              shares: founderShares(symbol),
+              you: false,
+            },
+            ...[...positions.entries()]
+              .filter(([, p]) => (p.get(symbol) ?? 0n) > 0n)
+              .map(([id, p]) => ({
+                kind: 'player' as const,
+                id: null,
+                name: nameOf(id),
+                shares: p.get(symbol) ?? 0n,
+                you: id === viewer,
+              })),
+          ].sort((a, b) => (a.shares > b.shares ? -1 : a.shares < b.shares ? 1 : 0));
+          return {
+            symbol,
+            price: stockPrices[symbol],
+            fair: fairPrice(symbol, config.initialBook),
+            book: config.initialBook,
+            lastMoveBp: 0,
+            payoutBp: payouts.get(symbol) ?? 7_000,
+            lastProfit: 0n,
+            quarterEndsAtMs: clock.now + 60_000,
+            freeFloat: config.shares - founderShares(symbol) - playersHeld(symbol),
+            depth: stockDepth(symbol, games.size),
+            controller:
+              controller === null ? null : { name: nameOf(controller), you: controller === viewer },
+            holders,
+            history: [[clock.now - 60_000, stockPrices[symbol]]],
+          };
+        }),
+      };
+    },
+    stockTrade: async (token, version, symbol, quantity, key) => {
+      enter('stockTrade');
+      const [id, g] = gameOf(token);
+      if (g.keys.has(key)) return { ...snapshot(g), fill: null };
+      if (version !== g.version) throw new ApiError(409, 'VERSION_CONFLICT', snapshot(g));
+      const now = snapshot(g);
+      const free = STOCKS[symbol].shares - founderShares(symbol) - playersHeld(symbol);
+      if (quantity > free) throw new ApiError(422, 'FREE_FLOAT', now, free);
+      const fair = fairPrice(symbol, STOCKS[symbol].initialBook);
+      const quote = modelQuote(
+        stockModel(fair),
+        stockPrices[symbol],
+        stockDepth(symbol, games.size),
+        quantity,
+      );
+      if (!quote.ok) throw new ApiError(422, quote.reason, now, quote.maxQuantity);
+      try {
+        g.state = applyShareTrade(now.state, { symbol, quantity, total: quote.total });
+      } catch (e) {
+        if (e instanceof GameError) throw new ApiError(422, e.code, now);
+        throw e;
+      }
+      const before = controllerOf(symbol);
+      const mine = positions.get(id) ?? new Map<StockSymbol, bigint>();
+      mine.set(symbol, held(id, symbol) + quantity);
+      positions.set(id, mine);
+      const priceBefore = stockPrices[symbol];
+      stockPrices[symbol] = quote.newPrice;
+      g.savedAt = clock.now;
+      g.version += 1;
+      g.keys.set(key, g.version);
+      return {
+        ...snapshot(g),
+        fill: {
+          symbol,
+          quantity,
+          total: quote.total,
+          avgPrice: quote.avgPrice,
+          priceBefore,
+          newPrice: quote.newPrice,
+          impactBp: quote.impactBp,
+          control: (before === id) !== (controllerOf(symbol) === id),
+        },
+      };
+    },
+    setPayout: async (token, symbol, payoutBp) => {
+      enter('setPayout');
+      const [id] = gameOf(token);
+      if (controllerOf(symbol) !== id) throw new ApiError(403, 'NOT_CONTROLLER');
+      payouts.set(symbol, payoutBp);
+    },
+    tenders: async (token): Promise<TenderBoard> => {
+      enter('tenders');
+      const viewer = viewerOf(token);
+      return {
+        atMs: clock.now,
+        minReputationBp: TENDERS.minReputationBp,
+        intervalMs: TENDERS.intervalMs,
+        tenders: [
+          {
+            id: tender.id,
+            kind: tender.spec.kind,
+            districtId: tender.districtId,
+            m2: tender.spec.m2,
+            durationDays: tender.spec.durationDays,
+            estimate: tender.spec.estimate,
+            ceiling: tender.spec.ceiling,
+            floor: tender.spec.floor,
+            opensAtMs: tender.opensAtMs,
+            closesAtMs: tender.closesAtMs,
+            status: clock.now < tender.closesAtMs ? 'open' : 'void',
+            bidders: tender.bids.size + 2,
+            yourBid: viewer === null ? null : (tender.bids.get(viewer) ?? null),
+            winner: null,
+            winningBid: null,
+          },
+        ],
+      };
+    },
+    bid: async (token, tenderId, amount) => {
+      enter('bid');
+      const [id, g] = gameOf(token);
+      if (tenderId !== tender.id) throw new ApiError(422, 'NO_TENDER');
+      if (clock.now >= tender.closesAtMs) throw new ApiError(422, 'TENDER_CLOSED');
+      if (!validTenderBid(tender.spec, amount)) throw new ApiError(422, 'BID_OUT_OF_RANGE');
+      if (g.state.reputationBp < TENDERS.minReputationBp) {
+        throw new ApiError(422, 'LOW_REPUTATION');
+      }
+      if (tender.bids.has(id)) throw new ApiError(422, 'ALREADY_BID');
+      tender.bids.set(id, amount);
+    },
+    challenge: async (token): Promise<ChallengeBoard> => {
+      enter('challenge');
+      const viewer = viewerOf(token);
+      const rows = [...games.entries()]
+        .filter(([, g]) => g.challenge !== undefined)
+        .map(([id, g]) => {
+          const c = g.challenge!;
+          const state = snapshot(c).state;
+          return {
+            id,
+            name: g.state.company.name,
+            score: netWorth(state).total,
+            finished: state.challenge !== null && state.nowMs >= state.challenge.endsAtMs,
+            endsAt: c.savedAt - c.state.nowMs + (c.state.challenge?.endsAtMs ?? 0),
+          };
+        })
+        .sort((a, b) => (a.score === b.score ? 0 : a.score > b.score ? -1 : 1));
+      const mine = rows.find((r) => r.id === viewer);
+      return {
+        atMs: clock.now,
+        week: isoWeek(clock.now),
+        cash: CHALLENGE.cash,
+        days: CHALLENGE.days,
+        districtId: CHALLENGE.districtId,
+        entries: rows.map((r, i) => ({
+          rank: i + 1,
+          name: r.name,
+          you: r.id === viewer,
+          score: r.score,
+          finished: r.finished,
+        })),
+        you: null,
+        yourEndsAtRealMs: mine?.endsAt ?? null,
+      };
+    },
+    joinChallenge: async (token) => {
+      enter('joinChallenge');
+      const [, g] = gameOf(token);
+      g.challenge ??= {
+        state: newChallengeGame(isoWeek(clock.now), g.state.company.name),
+        version: 0,
+        savedAt: clock.now,
+        importOpen: false,
+        email: null,
+        password: null,
+        keys: new Map(),
+      };
+      return snapshot(g.challenge);
     },
     importSave: async (token, save, savedAtRealMs, key) => {
       enter('importSave');

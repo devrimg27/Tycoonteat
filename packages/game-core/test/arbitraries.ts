@@ -24,6 +24,7 @@ import {
   collectIncome,
   commissionSurvey,
   newGame,
+  openLedger,
   rentUnit,
   repairDefect,
   sellUnit,
@@ -287,7 +288,7 @@ export const stateArb: fc.Arbitrary<GameState> = fc
   })
   .map(({ seed, msPerGameDay, rich, actions }) => {
     let state = newGame({ seed, companyName: 'Prop A.Ş.', msPerGameDay });
-    if (rich) state = { ...state, cash: 10n ** 13n };
+    if (rich) state = { ...state, cash: 10n ** 13n, ledger: openLedger(10n ** 13n) };
     for (const action of actions) {
       try {
         // Managers react right after every player action, as in the game.

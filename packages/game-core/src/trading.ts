@@ -16,6 +16,7 @@ import {
   type MarketPrices,
 } from '@tycoon/economy';
 import { GameError } from './errors';
+import { withEntries } from './ledger';
 import type { GameState, Holding } from './types';
 
 /** No position in any asset. */
@@ -65,8 +66,7 @@ export function applyTrade(state: GameState, fill: Fill): GameState {
       throw new GameError('POSITION_LIMIT', `at most ${positionLimit(fill.asset)} lots`);
     }
     return {
-      ...state,
-      cash: state.cash - fill.total,
+      ...withEntries(state, [{ flow: 'market_buy', amount: -fill.total }]),
       holdings: { ...state.holdings, [fill.asset]: { quantity, cost: held.cost + fill.total } },
     };
   }
@@ -75,11 +75,13 @@ export function applyTrade(state: GameState, fill: Fill): GameState {
     throw new GameError('NOT_ENOUGH_HOLDINGS', `only ${held.quantity} lots held`);
   }
   const quantity = held.quantity - lots;
-  const cost = held.cost - (held.cost * lots) / held.quantity;
+  const sold = quantity === 0n ? held.cost : (held.cost * lots) / held.quantity;
   return {
-    ...state,
-    cash: state.cash + fill.total,
-    holdings: { ...state.holdings, [fill.asset]: { quantity, cost: quantity === 0n ? 0n : cost } },
+    ...withEntries(state, [
+      { flow: 'market_sell', amount: fill.total },
+      { flow: 'market_cost_sold', amount: -sold },
+    ]),
+    holdings: { ...state.holdings, [fill.asset]: { quantity, cost: held.cost - sold } },
   };
 }
 
