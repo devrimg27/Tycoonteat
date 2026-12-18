@@ -47,6 +47,7 @@ describe('management view helpers', () => {
   it('route the Şirketim tabs and add salaries to the payroll', () => {
     expect(companyTab('#/sirketim')).toBe('overview');
     expect(companyTab('#/sirketim/yonetim')).toBe('management');
+    expect(companyTab('#/sirketim/hesap')).toBe('account');
     const { s } = hired(newGame({ seed: 1, companyName: 'A' }));
     expect(monthlyPayroll(s)).toBe(managerSalary('general_manager', 1, 'saver'));
     expect(speedUpSummary(s)).toEqual({ count: 0, cost: 0n });

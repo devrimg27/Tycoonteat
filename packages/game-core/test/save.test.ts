@@ -10,6 +10,7 @@ import {
   encodeBigints,
   buyPlot,
   loadGame,
+  restoreGame,
   makeOffer,
   migrate,
   saveGame,
@@ -134,5 +135,16 @@ describe('migration hook', () => {
     expect(() => migrate({ schemaVersion: 1 }, {}, 2)).toThrow(
       /No migration from schema version 1/,
     );
+  });
+});
+
+describe('restoreGame', () => {
+  it('restores a save embedded in a larger JSON document', () => {
+    const s = richGame(5);
+    const doc = `{"version":3,"state":${saveGame(s)}}`;
+    const parsed = JSON.parse(doc, decodeBigints) as { state: unknown };
+    expect(restoreGame(parsed.state)).toEqual(s);
+    expect(() => restoreGame([])).toThrow(GameError);
+    expect(() => restoreGame(null)).toThrow(GameError);
   });
 });

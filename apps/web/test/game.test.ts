@@ -7,7 +7,6 @@ import {
   commissionSurvey,
   newGame,
   rentUnit,
-  saveGame,
   sellUnit,
   startProject,
   type GameState,
@@ -15,8 +14,7 @@ import {
 } from '@tycoon/game-core';
 import { messageText } from '../src/game/messages';
 import { listingsByDistrict, tickerItems } from '../src/game/ticker';
-import { indexedDbStorage, type SaveStorage, type StoredSave } from '../src/game/storage';
-import { restoreOrCreate, randomSeed } from '../src/game/GameContext';
+import { indexedDbStorage } from '../src/game/storage';
 import { districtSummaries } from '../src/screens/CityScreen';
 import { drawnFloors, unitCountsByProject } from '../src/screens/ProjectsScreen';
 import { screenFromHash, SCREEN_META } from '../src/screens/routes';
@@ -141,43 +139,6 @@ describe('IndexedDB storage', () => {
     expect(await storage.load()).toEqual({ json: '{"a":1}', savedAtRealMs: 5 });
     await storage.clear();
     expect(await storage.load()).toBeNull();
-  });
-});
-
-function memoryStorage(initial: StoredSave | null): SaveStorage {
-  let value = initial;
-  return {
-    load: async () => value,
-    save: async (s) => {
-      value = s;
-    },
-    clear: async () => {
-      value = null;
-    },
-  };
-}
-
-describe('restoreOrCreate', () => {
-  it('starts a new game when there is no save', async () => {
-    const s = await restoreOrCreate(memoryStorage(null), 1_000, 99);
-    expect(s.seed).toBe(99);
-    expect(s.company.name).toBe('Konteyner İnşaat');
-    expect(s.nowMs).toBe(0);
-  });
-  it('advances a save by the real time since it was written (never backwards)', async () => {
-    const saved = newGame({ seed: 1, companyName: 'A' });
-    const json = saveGame(saved);
-    expect(
-      (await restoreOrCreate(memoryStorage({ json, savedAtRealMs: 1_000 }), 1_000 + 3 * DAY, 0))
-        .nowMs,
-    ).toBe(3 * DAY);
-    expect(
-      (await restoreOrCreate(memoryStorage({ json, savedAtRealMs: 5_000 }), 1_000, 0)).nowMs,
-    ).toBe(0);
-  });
-  it('randomSeed returns a 32-bit integer', () => {
-    const seed = randomSeed();
-    expect(Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32).toBe(true);
   });
 });
 

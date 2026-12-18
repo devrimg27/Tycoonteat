@@ -54,9 +54,9 @@ test('no screen takes more than 100 ms to render with 5,000 units', async ({ pag
     ([name, r]) => `${name}: commit ${r.commit.toFixed(1)} ms, frame ${r.frame.toFixed(1)} ms`,
   );
   console.log(`[${info.project.name}] worst of ${RUNS} runs\n${lines.join('\n')}`);
-  mkdirSync('../../reports/part-8', { recursive: true });
+  mkdirSync('../../reports/part-9', { recursive: true });
   writeFileSync(
-    `../../reports/part-8/perf-${info.project.name}.json`,
+    `../../reports/part-9/perf-${info.project.name}.json`,
     JSON.stringify(results, null, 2),
   );
   for (const r of Object.values(results)) {

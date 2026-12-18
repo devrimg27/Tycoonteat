@@ -5,3 +5,5 @@ pnpm-lock.yaml
 docs/PLAN.md
 reports
 CLAUDE.md
+apps/server/migrations
+backups

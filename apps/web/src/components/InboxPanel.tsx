@@ -1,4 +1,4 @@
-import { markRead, type GameState, type InboxKind } from '@tycoon/game-core';
+import { type InboxKind } from '@tycoon/game-core';
 import { useGame } from '../game/GameContext';
 import { messageText } from '../game/messages';
 import { tr } from '../i18n/tr';
@@ -24,10 +24,6 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   manager_level: 'rich',
 };
 
-function markAllRead(state: GameState): GameState {
-  return { ...state, inbox: state.inbox.map((m) => (m.read ? m : { ...m, read: true })) };
-}
-
 /** Docked side panel with every notification, newest first. Never covers the screen. */
 export function InboxPanel({ onClose }: { onClose: () => void }) {
   const { state, act } = useGame();
@@ -36,7 +32,7 @@ export function InboxPanel({ onClose }: { onClose: () => void }) {
     <aside className="inbox" aria-label={tr.inbox.title}>
       <div className="inbox-head">
         <h2>{tr.inbox.title}</h2>
-        <button type="button" className="link" onClick={() => act(markAllRead)}>
+        <button type="button" className="link" onClick={() => act({ type: 'markAllRead' })}>
           {tr.inbox.markAllRead}
         </button>
         <button type="button" className="icon-button" onClick={onClose} aria-label={tr.inbox.close}>
@@ -49,7 +45,7 @@ export function InboxPanel({ onClose }: { onClose: () => void }) {
         <ul className="inbox-list">
           {messages.map((m) => (
             <li key={m.id} className={m.read ? 'read' : 'unread'}>
-              <button type="button" onClick={() => act((s) => markRead(s, m.id))}>
+              <button type="button" onClick={() => act({ type: 'markRead', messageId: m.id })}>
                 <span className="inbox-icon">
                   <Icon name={KIND_ICON[m.kind]} size={15} />
                 </span>

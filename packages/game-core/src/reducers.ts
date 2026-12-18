@@ -503,3 +503,8 @@ export function markRead(state: GameState, messageId: string): GameState {
     inbox: state.inbox.map((m) => (m.id === messageId ? { ...m, read: true } : m)),
   };
 }
+
+/** Marks every inbox message as read. */
+export function markAllRead(state: GameState): GameState {
+  return { ...state, inbox: state.inbox.map((m) => (m.read ? m : { ...m, read: true })) };
+}

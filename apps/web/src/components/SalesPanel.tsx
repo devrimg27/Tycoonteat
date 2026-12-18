@@ -15,15 +15,9 @@ import {
 } from '@tycoon/economy';
 import {
   PRICING_RANGE_BP,
-  askBuyer,
   buyersWaiting,
-  closeSalesOffice,
-  endBuyerTalk,
   idNumber,
   nextBuyerAtMs,
-  openSalesOffice,
-  setAgents,
-  setPricing,
   type GameState,
   type Project,
   type SalesOffice,
@@ -59,7 +53,12 @@ function Pricing({ state, project }: { state: GameState; project: Project }) {
                 aria-label={tr.sales.lower(tr.unitType[q.type])}
                 disabled={q.premiumBp - PRICE_STEP_BP < PRICING_RANGE_BP.min}
                 onClick={() =>
-                  act((s) => setPricing(s, project.id, q.type, q.premiumBp - PRICE_STEP_BP))
+                  act({
+                    type: 'setPricing',
+                    projectId: project.id,
+                    unitType: q.type,
+                    premiumBp: q.premiumBp - PRICE_STEP_BP,
+                  })
                 }
               >
                 −
@@ -73,7 +72,12 @@ function Pricing({ state, project }: { state: GameState; project: Project }) {
                 aria-label={tr.sales.raise(tr.unitType[q.type])}
                 disabled={q.premiumBp + PRICE_STEP_BP > PRICING_RANGE_BP.max}
                 onClick={() =>
-                  act((s) => setPricing(s, project.id, q.type, q.premiumBp + PRICE_STEP_BP))
+                  act({
+                    type: 'setPricing',
+                    projectId: project.id,
+                    unitType: q.type,
+                    premiumBp: q.premiumBp + PRICE_STEP_BP,
+                  })
                 }
               >
                 +
@@ -116,7 +120,9 @@ function Office({
             className="ghost"
             aria-label={tr.sales.removeAgent}
             disabled={office.agents <= 1}
-            onClick={() => act((s) => setAgents(s, project.id, office.agents - 1))}
+            onClick={() =>
+              act({ type: 'setAgents', projectId: project.id, agents: office.agents - 1 })
+            }
           >
             −
           </button>
@@ -130,7 +136,9 @@ function Office({
             className="ghost"
             aria-label={tr.sales.addAgent}
             disabled={office.agents >= SALES_OFFICE.maxAgents}
-            onClick={() => act((s) => setAgents(s, project.id, office.agents + 1))}
+            onClick={() =>
+              act({ type: 'setAgents', projectId: project.id, agents: office.agents + 1 })
+            }
           >
             +
           </button>
@@ -158,7 +166,7 @@ function Office({
       <button
         type="button"
         className="link close-office"
-        onClick={() => act((s) => closeSalesOffice(s, project.id))}
+        onClick={() => act({ type: 'closeSalesOffice', projectId: project.id })}
       >
         {tr.sales.closeOffice}
       </button>
@@ -196,19 +204,17 @@ function BuyerTalkPanel({
   const mood = moodFor(n.patience, n.maxPatience);
   const ask = askForBp(n.currentAsk, bp);
 
-  const askAt = (amount: bigint) =>
-    act((s) => {
-      const next = askBuyer(s, project.id, amount);
-      if (next.projects[project.id]?.salesOffice?.talk === null) {
-        const sold = next.units[talk.unitId]?.status === 'listed';
-        onResult(
-          sold
-            ? { kind: 'sold', price: next.units[talk.unitId]?.sale?.price ?? 0n }
-            : { kind: 'left' },
-        );
-      }
-      return next;
-    });
+  const askAt = async (amount: bigint) => {
+    const next = await act({ type: 'askBuyer', projectId: project.id, ask: amount });
+    if (next !== null && next.projects[project.id]?.salesOffice?.talk === null) {
+      const sold = next.units[talk.unitId]?.status === 'listed';
+      onResult(
+        sold
+          ? { kind: 'sold', price: next.units[talk.unitId]?.sale?.price ?? 0n }
+          : { kind: 'left' },
+      );
+    }
+  };
 
   return (
     <div className="buyer-talk" data-testid="buyer-talk">
@@ -267,7 +273,7 @@ function BuyerTalkPanel({
           type="button"
           className="link walk"
           onClick={() => {
-            act((s) => endBuyerTalk(s, project.id));
+            void act({ type: 'endBuyerTalk', projectId: project.id });
             onResult({ kind: 'left' });
           }}
         >
@@ -301,7 +307,7 @@ export function SalesPanel({ project }: { project: Project }) {
                 type="button"
                 className="ghost"
                 disabled={!hasUnsold}
-                onClick={() => act((s) => openSalesOffice(s, project.id))}
+                onClick={() => act({ type: 'openSalesOffice', projectId: project.id })}
               >
                 <Icon name="company" size={15} />{' '}
                 {tr.sales.openOffice(formatTL(salesOfficeCost(project.unitIds.length)))}

@@ -3303,3 +3303,81 @@ dd.bad {
   flex-wrap: wrap;
   overflow-x: visible;
 }
+
+/* Part 9: account (Şirketim → Hesap). */
+.account-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--pad);
+  align-items: start;
+}
+
+.account-grid h3 {
+  margin: 12px 0 2px;
+  font-size: 14px;
+}
+
+.account-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+
+.account-form label {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.account-form input {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.account-form p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+p.good {
+  color: var(--green);
+}
+
+p.bad {
+  color: var(--terracotta);
+}
+
+.loading {
+  min-height: 100dvh;
+}
+
+.offline-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 420px;
+  margin: 16px;
+  padding: 24px;
+  text-align: center;
+  color: var(--ink);
+}
+
+.offline-card p {
+  margin: 0;
+}
+
+.offline-card button {
+  align-self: center;
+}

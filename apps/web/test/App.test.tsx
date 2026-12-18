@@ -1,23 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { newGame, saveGame } from '@tycoon/game-core';
 import { App } from '../src/App';
 import { GameProvider } from '../src/game/GameContext';
-import type { SaveStorage, StoredSave } from '../src/game/storage';
-
-function memoryStorage(initial: StoredSave | null): SaveStorage & { value: StoredSave | null } {
-  const store = {
-    value: initial,
-    load: async () => store.value,
-    save: async (s: StoredSave) => {
-      store.value = s;
-    },
-    clear: async () => {
-      store.value = null;
-    },
-  };
-  return store;
-}
+import { memorySave, memoryServer, memoryStorage, memoryTokens } from './memoryServer';
 
 afterEach(() => {
   cleanup();
@@ -25,10 +11,16 @@ afterEach(() => {
 });
 
 describe('App shell', () => {
-  it('loads a new game, shows the top bar, nav, ticker and saves it', async () => {
-    const storage = memoryStorage(null);
+  it('signs in as a guest, shows the top bar, nav and ticker of the server game', async () => {
+    const server = memoryServer(3, 1_000);
+    const tokens = memoryTokens();
     render(
-      <GameProvider storage={storage} now={() => 1_000} seed={() => 3}>
+      <GameProvider
+        server={server}
+        tokens={tokens}
+        localSave={memorySave(null)}
+        storage={memoryStorage()}
+      >
         <App />
       </GameProvider>,
     );
@@ -37,18 +29,26 @@ describe('App shell', () => {
     expect(screen.getByTestId('day').textContent).toBe('1');
     expect(screen.getByRole('navigation').querySelectorAll('a')).toHaveLength(6);
     expect(screen.getByTestId('ticker').textContent).toContain('USD/TRY');
-    expect(storage.value?.savedAtRealMs).toBe(1_000);
+    expect(tokens.value).not.toBeNull();
+    expect(server.games.size).toBe(1);
   });
 
-  it('restores a save, switches screens by hash and toggles the inbox', async () => {
+  it('imports a local save once, switches screens by hash and toggles the inbox', async () => {
     const saved = newGame({ seed: 8, companyName: 'Kayıtlı A.Ş.' });
-    const storage = memoryStorage({ json: saveGame(saved), savedAtRealMs: 0 });
+    const localSave = memorySave({ json: saveGame(saved), savedAtRealMs: 0 });
+    const server = memoryServer(3, 120_000);
     render(
-      <GameProvider storage={storage} now={() => 120_000}>
+      <GameProvider
+        server={server}
+        tokens={memoryTokens()}
+        localSave={localSave}
+        storage={memoryStorage()}
+      >
         <App />
       </GameProvider>,
     );
     expect((await screen.findByTestId('day')).textContent).toBe('3');
+    expect(localSave.value).toBeNull();
     await act(async () => {
       window.location.hash = '#/zenginler';
       window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -57,7 +57,7 @@ describe('App shell', () => {
     fireEvent.click(screen.getByRole('button', { name: /Gelen kutusu/ }));
     expect(screen.getByRole('complementary').textContent).toContain('hoş geldin');
     fireEvent.click(screen.getByRole('button', { name: 'Tümü okundu' }));
-    expect(screen.queryByTestId('unread')).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId('unread')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Kapat' }));
     expect(screen.queryByRole('complementary')).toBeNull();
   });

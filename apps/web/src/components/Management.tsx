@@ -15,13 +15,7 @@ import {
   type OwnerTrait,
 } from '@tycoon/economy';
 import {
-  assignManager,
-  fireManager,
-  hireManager,
   policyOf,
-  searchCandidates,
-  setPolicy,
-  setPolicyForAll,
   type DistrictPolicy,
   type GameState,
   type Manager,
@@ -134,13 +128,13 @@ function ManagerCard({ manager }: { manager: Manager }) {
           state={state}
           value={manager.districtId}
           label={`${manager.name} · ${tr.management.district}`}
-          onChange={(d) => act((s) => assignManager(s, manager.id, d))}
+          onChange={(d) => act({ type: 'assignManager', managerId: manager.id, districtId: d })}
         />
         <button
           type="button"
           className="ghost warn"
           title={tr.management.fireHint(formatTL(severancePay(manager.monthlySalary)))}
-          onClick={() => act((s) => fireManager(s, manager.id))}
+          onClick={() => act({ type: 'fireManager', managerId: manager.id })}
         >
           {tr.management.fire}
         </button>
@@ -176,7 +170,9 @@ function CandidateCard({ candidate }: { candidate: ManagerCandidate }) {
         <button
           type="button"
           className="primary"
-          onClick={() => act((s) => hireManager(s, candidate.id, district))}
+          onClick={() =>
+            act({ type: 'hireManager', candidateId: candidate.id, districtId: district })
+          }
         >
           {tr.management.hire}
         </button>
@@ -293,7 +289,7 @@ function PolicyForm({ districtId }: { districtId: string }) {
           type="button"
           className="primary"
           disabled={!valid}
-          onClick={() => act((s) => setPolicy(s, districtId, draft))}
+          onClick={() => act({ type: 'setPolicy', districtId, policy: draft })}
         >
           {tr.policy.save}
         </button>
@@ -301,7 +297,7 @@ function PolicyForm({ districtId }: { districtId: string }) {
           type="button"
           className="ghost"
           disabled={!valid}
-          onClick={() => act((s) => setPolicyForAll(s, draft))}
+          onClick={() => act({ type: 'setPolicyForAll', policy: draft })}
         >
           {tr.policy.applyAll}
         </button>
@@ -394,7 +390,7 @@ export function Management() {
       <article className="card">
         <div className="card-title">
           <h2>{tr.management.candidates}</h2>
-          <button type="button" className="ghost" onClick={() => act(searchCandidates)}>
+          <button type="button" className="ghost" onClick={() => act({ type: 'searchCandidates' })}>
             {tr.management.search(formatTL(MANAGERS.recruiterFee))}
           </button>
         </div>

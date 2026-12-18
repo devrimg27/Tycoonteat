@@ -1,176 +1,372 @@
 /**
- * Holds the game state for the UI: loads the local save, advances it by the real time that passed
- * while the game was closed, keeps the clock running and persists the state to IndexedDB.
+ * Holds the game for the UI. The server owns the game: this provider signs in (a guest account on
+ * first visit), imports a pre-server local save once, keeps the state in sync with the server and
+ * sends every player action as an intent. It never changes the game state itself.
  */
 import {
   createContext,
+  startTransition,
   useCallback,
   useContext,
-  startTransition,
   useEffect,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
-import {
-  GameError,
-  advance,
-  checkMilestones,
-  collectIncome,
-  loadGame,
-  newGame,
-  runManagers,
-  saveGame,
-  type GameErrorCode,
-  type GameState,
-} from '@tycoon/game-core';
+import type { GameErrorCode, GameState, Intent } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
+import { ApiError, type Account, type GameServer, type Snapshot, type TokenStore } from './api';
 import type { SaveStorage } from './storage';
 
-/** How often the running clock advances the state (real ms). */
-export const TICK_MS = 1_000;
-/** How often the state is written to storage while running (real ms). */
-export const AUTOSAVE_MS = 10_000;
+/** How often the screen fetches the game from the server while visible (real ms). */
+export const SYNC_MS = 5_000;
+/** Attempts for one action when the network fails; the idempotency key makes retries safe. */
+export const ACTION_ATTEMPTS = 3;
+/** localStorage key of the import's idempotency key, so a retried import is not applied twice. */
+export const IMPORT_KEY = 'tycoon.importKey';
+
+/** Errors the client shows besides the game's own refusals. */
+export type ClientErrorCode =
+  | 'VERSION_CONFLICT'
+  | 'NETWORK'
+  | 'WRONG_LOGIN'
+  | 'TOO_MANY_ATTEMPTS'
+  | 'EMAIL_TAKEN'
+  | 'BAD_EMAIL'
+  | 'WEAK_PASSWORD'
+  | 'GOOGLE_TAKEN';
+
+export type ErrorCode = GameErrorCode | ClientErrorCode | 'generic';
 
 export interface GameApi {
   state: GameState;
-  /** Applies a reducer; a GameError is shown as a non-blocking notice instead of thrown. */
-  act: (reducer: (state: GameState) => GameState) => void;
-  /** Last action error, if any (cleared on the next successful action). */
-  error: GameErrorCode | null;
+  version: number;
+  account: Account;
+  /**
+   * Sends a player action to the server. Resolves to the new state, or to null when the action
+   * was refused (the reason is in `error` and the screen shows the server's current game).
+   */
+  act: (intent: Intent) => Promise<GameState | null>;
+  /** Last error, if any (cleared on the next successful action). */
+  error: ErrorCode | null;
   dismissError: () => void;
+  /** Links an email and password to this account. Resolves to an error code or null. */
+  linkEmail: (email: string, password: string) => Promise<ErrorCode | null>;
+  /** Signs in to another account (this device then plays that account's game). */
+  loginEmail: (email: string, password: string) => Promise<ErrorCode | null>;
+  /** Google sign-in with an ID token: links to this account, or signs in to the linked one. */
+  signInWithGoogle: (idToken: string) => Promise<ErrorCode | null>;
+  /** Signs out; the device starts over with a new guest account. */
+  signOut: () => Promise<void>;
 }
 
 const GameContext = createContext<GameApi | null>(null);
 
-/**
- * Lets game time pass: events from advance(), then rent in and payroll out (analytic, so how often
- * this runs never changes the totals), then the milestone check.
- */
-export function passTime(state: GameState, elapsedMs: number): GameState {
-  return checkMilestones(collectIncome(advance(state, elapsedMs)));
-}
-
-/** Restores the saved game advanced to `nowRealMs`, or starts a new one. */
-export async function restoreOrCreate(
-  storage: SaveStorage,
-  nowRealMs: number,
-  seed: number,
-): Promise<GameState> {
-  const stored = await storage.load();
-  if (stored === null) {
-    return newGame({ seed, companyName: tr.defaultCompanyName });
-  }
-  const elapsed = Math.max(0, Math.floor(nowRealMs - stored.savedAtRealMs));
-  return passTime(loadGame(stored.json), elapsed);
-}
-
-/** Random 32-bit seed for a new game. */
-export function randomSeed(): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0] as number;
-}
-
 export interface GameProviderProps {
-  storage: SaveStorage;
+  server: GameServer;
+  tokens: TokenStore;
+  /** The pre-server local save, imported once. */
+  localSave: SaveStorage;
   children: ReactNode;
-  /** Real clock; injectable for tests. */
-  now?: () => number;
-  seed?: () => number;
+  /** Storage for the import key; injectable for tests. */
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+  newKey?: () => string;
+  syncMs?: number;
+  /** Waits between action retries; injectable for tests. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+interface Loaded {
+  token: string;
+  account: Account;
+  snapshot: Snapshot;
+}
+
+function codeOf(e: unknown): ErrorCode {
+  if (e instanceof ApiError) return e.code as ErrorCode;
+  return 'NETWORK';
+}
+
+/** Module-level so the default is the same function on every render (it is an effect dependency). */
+const randomKey = () => crypto.randomUUID();
+
+const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Signs in (reusing this device's token, or as a new guest), then imports the local save if the
+ * account still allows it.
+ */
+export async function boot(
+  server: GameServer,
+  tokens: TokenStore,
+  localSave: SaveStorage,
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+  newKey: () => string,
+): Promise<Loaded> {
+  let token = tokens.get();
+  let snapshot: Snapshot | null = null;
+  if (token !== null) {
+    try {
+      snapshot = await server.getGame(token);
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 401)) throw e;
+      tokens.clear();
+      token = null;
+    }
+  }
+  if (token === null) {
+    token = (await server.guest(tr.defaultCompanyName)).token;
+    tokens.set(token);
+  }
+  let account = await server.me(token);
+  const local = await localSave.load();
+  if (local !== null && account.importAvailable) {
+    const key = storage.getItem(IMPORT_KEY) ?? newKey();
+    storage.setItem(IMPORT_KEY, key);
+    snapshot = await server.importSave(token, local.json, local.savedAtRealMs, key);
+    await localSave.clear();
+    storage.removeItem(IMPORT_KEY);
+    account = await server.me(token);
+  }
+  snapshot ??= await server.getGame(token);
+  return { token, account, snapshot };
 }
 
 export function GameProvider({
-  storage,
+  server,
+  tokens,
+  localSave,
   children,
-  now = Date.now,
-  seed = randomSeed,
+  storage = localStorage,
+  newKey = randomKey,
+  syncMs = SYNC_MS,
+  sleep = defaultSleep,
 }: GameProviderProps) {
-  const [state, setState] = useState<GameState | null>(null);
-  const [error, setError] = useState<GameErrorCode | null>(null);
-  const stateRef = useRef<GameState | null>(null);
-  const lastTickRef = useRef(0);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<ErrorCode | null>(null);
+  const loadedRef = useRef<Loaded | null>(null);
+  /** Actions run one after another, each on the version the previous one produced. */
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const busyRef = useRef(0);
 
-  const persist = useCallback(() => {
-    const current = stateRef.current;
-    if (current !== null) {
-      void storage.save({ json: saveGame(current), savedAtRealMs: lastTickRef.current });
-    }
-  }, [storage]);
+  const show = useCallback((next: Loaded) => {
+    loadedRef.current = next;
+    setLoaded(next);
+  }, []);
+
+  /**
+   * One boot at a time: StrictMode runs effects twice in development, and two boots would create
+   * two guest accounts and could import the local save into the wrong one.
+   */
+  const bootRef = useRef<Promise<Loaded> | null>(null);
+  const start = useCallback((): Promise<Loaded> => {
+    bootRef.current ??= boot(server, tokens, localSave, storage, newKey).finally(() => {
+      bootRef.current = null;
+    });
+    return bootRef.current;
+  }, [server, tokens, localSave, storage, newKey]);
 
   useEffect(() => {
     let cancelled = false;
-    const start = now();
-    void restoreOrCreate(storage, start, seed()).then((restored) => {
-      if (cancelled) return;
-      lastTickRef.current = start;
-      stateRef.current = restored;
-      setState(restored);
-      persist();
-    });
+    start().then(
+      (next) => {
+        if (!cancelled) show(next);
+      },
+      () => {
+        if (!cancelled) setFailed(true);
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [storage, now, seed, persist]);
+  }, [start, show]);
 
-  const ready = state !== null;
+  const restart = useCallback(async () => {
+    setFailed(false);
+    try {
+      show(await start());
+    } catch {
+      setFailed(true);
+    }
+  }, [start, show]);
+
+  const ready = loaded !== null;
   useEffect(() => {
     if (!ready) return;
-    const tick = window.setInterval(() => {
-      const t = now();
-      const elapsed = Math.max(0, Math.floor(t - lastTickRef.current));
-      lastTickRef.current = t;
-      const current = stateRef.current;
-      if (current === null) return;
-      // The next state is computed here, from the ref every action also reads and writes, and
-      // handed to React as a value: a transition may be rendered late or twice, but it never
-      // recomputes the game from an older state.
-      const next = passTime(current, elapsed);
-      stateRef.current = next;
-      // A transition lets React render the new second in slices, so animations keep their frames.
-      startTransition(() => setState(next));
-    }, TICK_MS);
-    const save = window.setInterval(persist, AUTOSAVE_MS);
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') persist();
-    };
-    document.addEventListener('visibilitychange', onHide);
-    window.addEventListener('pagehide', persist);
-    return () => {
-      window.clearInterval(tick);
-      window.clearInterval(save);
-      document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('pagehide', persist);
-    };
-  }, [ready, now, persist]);
-
-  const act = useCallback(
-    (reducer: (s: GameState) => GameState) => {
-      const current = stateRef.current;
-      if (current === null) return;
+    const sync = async () => {
+      const current = loadedRef.current;
+      if (current === null || busyRef.current > 0 || document.visibilityState === 'hidden') return;
       try {
-        // Managers react right after every player action (see runManagers in game-core).
-        const next = checkMilestones(runManagers(reducer(current)));
-        stateRef.current = next;
-        setState(next);
-        setError(null);
-        persist();
-      } catch (e) {
-        if (e instanceof GameError) {
-          setError(e.code);
+        const snapshot = await server.getGame(current.token);
+        const latest = loadedRef.current;
+        // An action that finished meanwhile carries a newer or equal game: keep it.
+        if (latest === null || busyRef.current > 0 || snapshot.version < latest.snapshot.version) {
           return;
         }
-        throw e;
+        if (snapshot.serverNowMs < latest.snapshot.serverNowMs) return;
+        const next = { ...latest, snapshot };
+        loadedRef.current = next;
+        // A transition lets React render the new state in slices, so animations keep their frames.
+        startTransition(() => setLoaded(next));
+      } catch {
+        // Offline for a moment: the next sync tries again.
+      }
+    };
+    const timer = window.setInterval(() => void sync(), syncMs);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void sync();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [ready, server, syncMs]);
+
+  const act = useCallback(
+    (intent: Intent): Promise<GameState | null> => {
+      busyRef.current += 1;
+      const run = async (): Promise<GameState | null> => {
+        const key = newKey();
+        for (let attempt = 1; ; attempt++) {
+          const current = loadedRef.current;
+          if (current === null) return null;
+          try {
+            const snapshot = await server.act(current.token, current.snapshot.version, intent, key);
+            show({ ...current, snapshot });
+            setError(null);
+            return snapshot.state;
+          } catch (e) {
+            if (e instanceof ApiError) {
+              if (e.snapshot !== null) show({ ...current, snapshot: e.snapshot });
+              setError(codeOf(e));
+              return null;
+            }
+            if (attempt >= ACTION_ATTEMPTS) {
+              setError('NETWORK');
+              return null;
+            }
+            await sleep(300 * 2 ** (attempt - 1));
+          }
+        }
+      };
+      const result = queueRef.current.then(run, run);
+      queueRef.current = result;
+      return result.finally(() => {
+        busyRef.current -= 1;
+      });
+    },
+    [server, newKey, sleep, show],
+  );
+
+  const refreshAccount = useCallback(
+    (account: Account) => {
+      const current = loadedRef.current;
+      if (current !== null) show({ ...current, account });
+    },
+    [show],
+  );
+
+  const switchTo = useCallback(
+    async (token: string) => {
+      tokens.set(token);
+      const snapshot = await server.getGame(token);
+      const account = await server.me(token);
+      show({ token, account, snapshot });
+      setError(null);
+    },
+    [server, tokens, show],
+  );
+
+  const linkEmail = useCallback(
+    async (email: string, password: string): Promise<ErrorCode | null> => {
+      const current = loadedRef.current;
+      if (current === null) return 'generic';
+      try {
+        refreshAccount(await server.linkEmail(current.token, email, password));
+        return null;
+      } catch (e) {
+        return codeOf(e);
       }
     },
-    [persist],
+    [server, refreshAccount],
   );
+
+  const loginEmail = useCallback(
+    async (email: string, password: string): Promise<ErrorCode | null> => {
+      try {
+        await switchTo((await server.loginEmail(email, password)).token);
+        return null;
+      } catch (e) {
+        return codeOf(e);
+      }
+    },
+    [server, switchTo],
+  );
+
+  const signInWithGoogle = useCallback(
+    async (idToken: string): Promise<ErrorCode | null> => {
+      const current = loadedRef.current;
+      try {
+        // A guest links Google to the game on this device; a linked account signs in instead.
+        const linkTo = current !== null && current.account.guest ? current.token : null;
+        const session = await server.google(idToken, tr.defaultCompanyName, linkTo);
+        await switchTo(session.token);
+        return null;
+      } catch (e) {
+        return codeOf(e);
+      }
+    },
+    [server, switchTo],
+  );
+
+  const signOut = useCallback(async () => {
+    const current = loadedRef.current;
+    if (current !== null) {
+      try {
+        await server.logout(current.token);
+      } catch {
+        // The token is dropped on this device either way.
+      }
+    }
+    tokens.clear();
+    loadedRef.current = null;
+    setLoaded(null);
+    await restart();
+  }, [server, tokens, restart]);
 
   const dismissError = useCallback(() => setError(null), []);
 
-  if (state === null) {
-    return <div className="loading">{tr.loading}</div>;
+  if (loaded === null) {
+    return failed ? (
+      <div className="loading">
+        <div className="card offline-card" role="alert">
+          <p>{tr.offline}</p>
+          <button type="button" className="primary" onClick={() => void restart()}>
+            {tr.retry}
+          </button>
+        </div>
+      </div>
+    ) : (
+      <div className="loading">{tr.loading}</div>
+    );
   }
   return (
-    <GameContext.Provider value={{ state, act, error, dismissError }}>
+    <GameContext.Provider
+      value={{
+        state: loaded.snapshot.state,
+        version: loaded.snapshot.version,
+        account: loaded.account,
+        act,
+        error,
+        dismissError,
+        linkEmail,
+        loginEmail,
+        signInWithGoogle,
+        signOut,
+      }}
+    >
       {children}
     </GameContext.Provider>
   );

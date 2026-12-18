@@ -20,3 +20,4 @@ export * from './milestones';
 export * from './managers';
 export * from './speedUp';
 export * from './automation';
+export * from './intents';

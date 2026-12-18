@@ -11,11 +11,9 @@ import {
   formatTL,
 } from '@tycoon/economy';
 import {
-  bulkBuild,
   canSpeedUp,
   idNumber,
   planBulkBuild,
-  speedUpAll,
   speedUpQuote,
   type BulkTemplate,
   type GameState,
@@ -99,7 +97,7 @@ export function BulkActions() {
             type="button"
             className="primary"
             disabled={speed.count === 0}
-            onClick={() => act((s) => speedUpAll(s).state)}
+            onClick={() => act({ type: 'speedUpAll' })}
           >
             {tr.bulk.speedAll}
           </button>
@@ -176,7 +174,7 @@ export function BulkActions() {
                 className="primary"
                 disabled={planned.length === 0}
                 onClick={() => {
-                  act((s) => bulkBuild(s, chosen, template).state);
+                  void act({ type: 'bulkBuild', plotIds: [...chosen], template });
                   setSelected([]);
                 }}
               >

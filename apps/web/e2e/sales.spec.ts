@@ -43,26 +43,15 @@ test('new game → buy plot → design → build → sell all → profit matches
   page,
 }) => {
   test.setTimeout(90_000);
-  // A brand-new game with a fixed seed: the app's random seed comes from crypto.getRandomValues.
-  await page.addInitScript((seed) => {
-    const original = crypto.getRandomValues.bind(crypto);
-    const fixed = (array: ArrayBufferView): ArrayBufferView => {
-      if (array instanceof Uint32Array && array.length === 1) {
-        array[0] = seed;
-        return array;
-      }
-      return original(array as Uint32Array);
-    };
-    crypto.getRandomValues = fixed as typeof crypto.getRandomValues;
-  }, SEED);
-  const world = newGame({ seed: SEED, companyName: 'x' });
+  // A brand-new game with a fixed seed (the server would pick a random one for a new guest), so
+  // the plot and its hidden-defect rolls are the same on every run.
+  const world = newGame({ seed: SEED, companyName: 'Konteyner İnşaat' });
+  await openWithSave(page, world, undefined, '#/arsalar');
+  await expect(page.getByTestId('cash')).toHaveText(formatTL(START_CASH));
   const plot = Object.values(world.plots).find(
     (p) =>
       p.districtId === STARTER_PLOTS.districtId && p.spec.areaM2 <= STARTER_PLOTS.plotAreaM2[1],
   )!;
-
-  await page.goto('/#/arsalar');
-  await expect(page.getByTestId('cash')).toHaveText(formatTL(START_CASH));
   await page.getByTestId(`plot-${plot.id}`).getByRole('button', { name: 'Pazarlık et' }).click();
   await page.getByRole('button', { name: 'İstenen fiyata al' }).click();
   await expect(page.getByTestId('deal-closed')).toBeVisible();
@@ -104,7 +93,8 @@ test('new game → buy plot → design → build → sell all → profit matches
   await closeMilestones(page, 'İlk binan tamamlandı!');
   await expect(page.getByText('Tamamlandı').first()).toBeVisible();
   await page.getByRole('button', { name: 'Boştakileri sat' }).click();
-  await expect(page.locator('tbody tr').filter({ hasText: 'Satışta' })).toHaveCount(
+  // The server clock runs on: a listed unit may already have sold by the time the table is read.
+  await expect(page.locator('tbody tr').filter({ hasText: /Satışta|Satıldı/ })).toHaveCount(
     expected.saleUnits,
   );
   await rewindSave(page, 200 * DAY, hash);

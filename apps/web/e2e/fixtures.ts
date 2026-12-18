@@ -1,4 +1,5 @@
 /** Game states for end-to-end tests, built with the real game-core reducers. */
+import { parseSnapshot } from '../src/game/api';
 import { expect, type Page } from '@playwright/test';
 import {
   buildableAreaM2,
@@ -14,7 +15,6 @@ import {
   commissionSurvey,
   defaultPolicy,
   hireManager,
-  loadGame,
   newGame,
   runManagers,
   searchCandidates,
@@ -144,13 +144,26 @@ export function largeState(count: number): GameState {
   return milestonesSeen(s);
 }
 
-/** Writes a save into the app's IndexedDB from a blank page on the same origin, then opens the app. */
+/** The test server's clock control (apps/server/scripts/e2e.ts). */
+const CLOCK_URL = 'http://127.0.0.1:3101/clock';
+
+async function clock(body: { addMs?: number; offsetMs?: number }): Promise<void> {
+  const res = await fetch(CLOCK_URL, { method: 'POST', body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`clock control failed: ${res.status}`);
+}
+
+/**
+ * Opens the app with `state` as this device's local save from before the server existed: the app
+ * signs in as a new guest and imports it once, advanced by the time since `savedAtRealMs`. The
+ * server clock is reset to real time first.
+ */
 export async function openWithSave(
   page: Page,
   state: GameState,
   savedAtRealMs?: number,
   hash = '',
 ): Promise<void> {
+  await clock({ offsetMs: 0 });
   await page.route('**/__blank', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>blank</title>' }),
   );
@@ -178,30 +191,11 @@ export async function openWithSave(
 }
 
 /**
- * Moves the stored save `ms` real milliseconds into the past, as if the game had been closed for
- * that long, then reopens the app at `hash`. The app advances the state by the elapsed time.
+ * Lets `ms` real milliseconds pass on the server, as if the game had been closed for that long,
+ * then reopens the app at `hash`. The server advances the game by the elapsed time.
  */
 export async function rewindSave(page: Page, ms: number, hash: string): Promise<void> {
-  await page.goto('/__blank');
-  await page.evaluate(async (back) => {
-    const open = indexedDB.open('tycoon', 1);
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      open.onsuccess = () => resolve(open.result);
-      open.onerror = () => reject(open.error);
-    });
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction('saves', 'readwrite');
-      const store = tx.objectStore('saves');
-      const get = store.get('current');
-      get.onsuccess = () => {
-        const record = get.result as { json: string; savedAtRealMs: number };
-        store.put({ json: record.json, savedAtRealMs: record.savedAtRealMs - back }, 'current');
-      };
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  }, ms);
+  await clock({ addMs: ms });
   await page.goto(`/${hash}`);
   await page.getByTestId('cash').waitFor();
 }
@@ -319,21 +313,12 @@ export function managedState(): GameState {
   return milestonesSeen(collectIncome(s));
 }
 
-/** The game state the app has saved. */
+/** The game as the server has it now, for this page's account. */
 export async function savedState(page: Page): Promise<GameState> {
-  const json = await page.evaluate(async () => {
-    const open = indexedDB.open('tycoon', 1);
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      open.onsuccess = () => resolve(open.result);
-      open.onerror = () => reject(open.error);
-    });
-    const record = await new Promise<{ json: string }>((resolve, reject) => {
-      const get = db.transaction('saves').objectStore('saves').get('current');
-      get.onsuccess = () => resolve(get.result as { json: string });
-      get.onerror = () => reject(get.error);
-    });
-    db.close();
-    return record.json;
+  const token = await page.evaluate(() => localStorage.getItem('tycoon.token'));
+  const res = await page.request.get('/api/game', {
+    headers: { authorization: `Bearer ${token ?? ''}` },
   });
-  return loadGame(json);
+  if (!res.ok()) throw new Error(`GET /api/game failed: ${res.status()}`);
+  return parseSnapshot(await res.text()).state;
 }

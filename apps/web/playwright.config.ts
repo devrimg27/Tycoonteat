@@ -1,15 +1,27 @@
 import { defineConfig, devices } from '@playwright/test';
 
+/** The game API for the tests; it needs the PostgreSQL and Redis of docker-compose.yml. */
+const API_PORT = 3100;
+
 export default defineConfig({
   testDir: './e2e',
   use: { baseURL: 'http://localhost:4173', trace: 'off' },
   // One worker: the render-time test measures real frames and must not share the CPU.
   workers: 1,
-  webServer: {
-    command: 'pnpm build && pnpm preview',
-    url: 'http://localhost:4173',
-    reuseExistingServer: true,
-  },
+  webServer: [
+    {
+      command: 'pnpm --filter @tycoon/server exec tsx scripts/e2e.ts',
+      url: `http://127.0.0.1:${API_PORT}/api/health`,
+      env: { PORT: String(API_PORT) },
+      reuseExistingServer: false,
+    },
+    {
+      command: 'pnpm build && pnpm preview',
+      url: 'http://localhost:4173',
+      env: { API_URL: `http://127.0.0.1:${API_PORT}` },
+      reuseExistingServer: false,
+    },
+  ],
   projects: [
     {
       name: 'desktop',

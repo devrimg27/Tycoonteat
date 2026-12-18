@@ -1,0 +1,473 @@
+/**
+ * Player intents: every action a player can take, as plain data. The client sends an intent, the
+ * server checks its shape with parseIntent() and applies it with applyIntent(). Nothing else can
+ * change a saved game, so a client cannot set its cash or any other field directly.
+ */
+import {
+  AMENITIES,
+  MILESTONE_KINDS,
+  QUALITY_LEVELS,
+  SALE_MODES,
+  SUBCONTRACTOR_TIERS,
+  TARGET_BUYERS,
+  UNIT_TYPES,
+  type Amenity,
+  type MilestoneKind,
+  type Quality,
+  type SaleMode,
+  type SurveyKind,
+  type TargetBuyer,
+  type UnitType,
+} from '@tycoon/economy';
+import { advance } from './advance';
+import { collectIncome } from './accounts';
+import { bulkBuild, runManagers, type BulkTemplate } from './automation';
+import { repayLoan, takeLoan } from './bank';
+import { GameError } from './errors';
+import { checkMilestones, dismissMilestone } from './milestones';
+import {
+  assignManager,
+  fireManager,
+  hireManager,
+  searchCandidates,
+  setPolicy,
+  setPolicyForAll,
+} from './managers';
+import { acceptFloorForLand, makeOffer, requestFloorForLand, walkAway } from './negotiate';
+import {
+  askBuyer,
+  closeSalesOffice,
+  endBuyerTalk,
+  openSalesOffice,
+  setAgents,
+  setPricing,
+  startBuyerTalk,
+} from './office';
+import {
+  buyPlot,
+  commissionSurvey,
+  markAllRead,
+  markRead,
+  rentUnit,
+  repairDefect,
+  sellUnit,
+  startProject,
+  type StartProjectInput,
+} from './reducers';
+import { speedUpAll, speedUpProject } from './speedUp';
+import type { DistrictPolicy, GameState, SubcontractorTier, UnitMix } from './types';
+
+export const SURVEY_KINDS = ['cheap', 'detailed'] as const satisfies readonly SurveyKind[];
+
+/** Most units or plots one bulk intent may name. */
+export const MAX_BULK_IDS = 5_000;
+/** Longest id an intent may carry. */
+export const MAX_ID_LENGTH = 64;
+
+export type Intent =
+  | { type: 'buyPlot'; plotId: string }
+  | { type: 'commissionSurvey'; plotId: string; kind: SurveyKind }
+  | { type: 'makeOffer'; plotId: string; offer: bigint }
+  | { type: 'walkAway'; plotId: string }
+  | { type: 'requestFloorForLand'; plotId: string }
+  | { type: 'acceptFloorForLand'; plotId: string }
+  | { type: 'startProject'; input: StartProjectInput }
+  | { type: 'bulkBuild'; plotIds: string[]; template: BulkTemplate }
+  | { type: 'sellUnits'; unitIds: string[]; disclose: boolean }
+  | { type: 'rentUnits'; unitIds: string[] }
+  | { type: 'repairDefect'; unitId: string }
+  | { type: 'speedUpProject'; projectId: string }
+  | { type: 'speedUpAll' }
+  | { type: 'setPricing'; projectId: string; unitType: UnitType; premiumBp: number }
+  | { type: 'openSalesOffice'; projectId: string }
+  | { type: 'closeSalesOffice'; projectId: string }
+  | { type: 'setAgents'; projectId: string; agents: number }
+  | { type: 'startBuyerTalk'; projectId: string; unitId: string }
+  | { type: 'askBuyer'; projectId: string; ask: bigint }
+  | { type: 'endBuyerTalk'; projectId: string }
+  | { type: 'takeLoan'; principal: bigint; termMonths: number }
+  | { type: 'repayLoan'; loanId: string }
+  | { type: 'markRead'; messageId: string }
+  | { type: 'markAllRead' }
+  | { type: 'dismissMilestone'; kind: MilestoneKind }
+  | { type: 'searchCandidates' }
+  | { type: 'hireManager'; candidateId: string; districtId: string | null }
+  | { type: 'fireManager'; managerId: string }
+  | { type: 'assignManager'; managerId: string; districtId: string | null }
+  | { type: 'setPolicy'; districtId: string; policy: DistrictPolicy }
+  | { type: 'setPolicyForAll'; policy: DistrictPolicy };
+
+export type IntentType = Intent['type'];
+
+function invalid(message: string): never {
+  throw new GameError('INVALID_INPUT', message);
+}
+
+type Fields = Record<string, unknown>;
+
+function record(raw: unknown, what: string): Fields {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    invalid(`${what} must be an object`);
+  }
+  return raw as Fields;
+}
+
+/** The object, which must have exactly these keys: an unknown field is a rejected request. */
+function exact(raw: unknown, what: string, keys: readonly string[]): Fields {
+  const fields = record(raw, what);
+  for (const key of Object.keys(fields)) {
+    if (!keys.includes(key)) invalid(`${what} has an unknown field ${key}`);
+  }
+  for (const key of keys) {
+    if (!(key in fields)) invalid(`${what} is missing ${key}`);
+  }
+  return fields;
+}
+
+function id(raw: unknown, what: string): string {
+  if (
+    typeof raw !== 'string' ||
+    raw.length === 0 ||
+    raw.length > MAX_ID_LENGTH ||
+    !/^[A-Za-z0-9_-]+$/.test(raw)
+  ) {
+    invalid(`${what} must be an id`);
+  }
+  return raw;
+}
+
+function nullableId(raw: unknown, what: string): string | null {
+  return raw === null ? null : id(raw, what);
+}
+
+function ids(raw: unknown, what: string): string[] {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_BULK_IDS) {
+    invalid(`${what} must be a list of 1 to ${MAX_BULK_IDS} ids`);
+  }
+  const list = raw.map((v) => id(v, what));
+  if (new Set(list).size !== list.length) invalid(`${what} has duplicates`);
+  return list;
+}
+
+function int(raw: unknown, what: string, min: number, max: number): number {
+  if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < min || raw > max) {
+    invalid(`${what} must be an integer from ${min} to ${max}`);
+  }
+  return raw;
+}
+
+function bool(raw: unknown, what: string): boolean {
+  if (typeof raw !== 'boolean') invalid(`${what} must be true or false`);
+  return raw;
+}
+
+/** Money travels as a string of kuruş digits, so no float ever touches it. */
+function money(raw: unknown, what: string): bigint {
+  if (typeof raw !== 'string' || !/^[0-9]{1,30}$/.test(raw)) {
+    invalid(`${what} must be a whole number of kuruş as a string`);
+  }
+  return BigInt(raw);
+}
+
+function oneOf<T extends string>(raw: unknown, all: readonly T[], what: string): T {
+  if (typeof raw !== 'string' || !(all as readonly string[]).includes(raw)) {
+    invalid(`${what} must be one of ${all.join(', ')}`);
+  }
+  return raw as T;
+}
+
+function someOf<T extends string>(raw: unknown, all: readonly T[], what: string): T[] {
+  if (!Array.isArray(raw) || raw.length > all.length) invalid(`${what} must be a list`);
+  const list = raw.map((v) => oneOf(v, all, what));
+  if (new Set(list).size !== list.length) invalid(`${what} has duplicates`);
+  return list;
+}
+
+function mix(raw: unknown): UnitMix {
+  const fields = exact(raw, 'mix', UNIT_TYPES);
+  return Object.fromEntries(
+    UNIT_TYPES.map((t) => [t, int(fields[t], `mix ${t}`, 0, 10_000)]),
+  ) as UnitMix;
+}
+
+function template(raw: unknown): BulkTemplate {
+  const f = exact(raw, 'template', [
+    'quality',
+    'subcontractor',
+    'amenities',
+    'targetBuyer',
+    'saleMode',
+  ]);
+  return {
+    quality: oneOf<Quality>(f['quality'], QUALITY_LEVELS, 'quality'),
+    subcontractor: oneOf<SubcontractorTier>(
+      f['subcontractor'],
+      SUBCONTRACTOR_TIERS,
+      'subcontractor',
+    ),
+    amenities: someOf<Amenity>(f['amenities'], AMENITIES, 'amenities'),
+    targetBuyer: oneOf<TargetBuyer>(f['targetBuyer'], TARGET_BUYERS, 'targetBuyer'),
+    saleMode: oneOf<SaleMode>(f['saleMode'], SALE_MODES, 'saleMode'),
+  };
+}
+
+function projectInput(raw: unknown): StartProjectInput {
+  const f = exact(raw, 'input', [
+    'plotId',
+    'mix',
+    'quality',
+    'subcontractor',
+    'amenities',
+    'targetBuyer',
+    'saleMode',
+  ]);
+  const { plotId, mix: rawMix, ...rest } = f;
+  return { plotId: id(plotId, 'plotId'), mix: mix(rawMix), ...template(rest) };
+}
+
+function policy(raw: unknown): DistrictPolicy {
+  const f = exact(raw, 'policy', [
+    'qualities',
+    'subcontractors',
+    'saleModes',
+    'autoBuild',
+    'speedUp',
+    'disclose',
+    'cashReserve',
+  ]);
+  return {
+    qualities: someOf<Quality>(f['qualities'], QUALITY_LEVELS, 'qualities'),
+    subcontractors: someOf<SubcontractorTier>(
+      f['subcontractors'],
+      SUBCONTRACTOR_TIERS,
+      'subcontractors',
+    ),
+    saleModes: someOf<SaleMode>(f['saleModes'], SALE_MODES, 'saleModes'),
+    autoBuild: bool(f['autoBuild'], 'autoBuild'),
+    speedUp: bool(f['speedUp'], 'speedUp'),
+    disclose: bool(f['disclose'], 'disclose'),
+    cashReserve: money(f['cashReserve'], 'cashReserve'),
+  };
+}
+
+/**
+ * Checks an untrusted request body and returns the intent it names. Throws INVALID_INPUT on an
+ * unknown type, a missing or extra field, or a value of the wrong kind or out of range.
+ */
+export function parseIntent(raw: unknown): Intent {
+  const type = record(raw, 'intent')['type'];
+  const shape = (...keys: string[]): Fields =>
+    exact(raw, `intent ${String(type)}`, ['type', ...keys]);
+  switch (type) {
+    case 'buyPlot':
+    case 'walkAway':
+    case 'requestFloorForLand':
+    case 'acceptFloorForLand':
+      return { type, plotId: id(shape('plotId')['plotId'], 'plotId') };
+    case 'commissionSurvey': {
+      const f = shape('plotId', 'kind');
+      return {
+        type,
+        plotId: id(f['plotId'], 'plotId'),
+        kind: oneOf<SurveyKind>(f['kind'], SURVEY_KINDS, 'kind'),
+      };
+    }
+    case 'makeOffer': {
+      const f = shape('plotId', 'offer');
+      return { type, plotId: id(f['plotId'], 'plotId'), offer: money(f['offer'], 'offer') };
+    }
+    case 'startProject':
+      return { type, input: projectInput(shape('input')['input']) };
+    case 'bulkBuild': {
+      const f = shape('plotIds', 'template');
+      return { type, plotIds: ids(f['plotIds'], 'plotIds'), template: template(f['template']) };
+    }
+    case 'sellUnits': {
+      const f = shape('unitIds', 'disclose');
+      return {
+        type,
+        unitIds: ids(f['unitIds'], 'unitIds'),
+        disclose: bool(f['disclose'], 'disclose'),
+      };
+    }
+    case 'rentUnits':
+      return { type, unitIds: ids(shape('unitIds')['unitIds'], 'unitIds') };
+    case 'repairDefect':
+      return { type, unitId: id(shape('unitId')['unitId'], 'unitId') };
+    case 'speedUpProject':
+    case 'openSalesOffice':
+    case 'closeSalesOffice':
+    case 'endBuyerTalk':
+      return { type, projectId: id(shape('projectId')['projectId'], 'projectId') };
+    case 'speedUpAll':
+    case 'markAllRead':
+    case 'searchCandidates':
+      shape();
+      return { type };
+    case 'setPricing': {
+      const f = shape('projectId', 'unitType', 'premiumBp');
+      return {
+        type,
+        projectId: id(f['projectId'], 'projectId'),
+        unitType: oneOf<UnitType>(f['unitType'], UNIT_TYPES, 'unitType'),
+        premiumBp: int(f['premiumBp'], 'premiumBp', -10_000, 10_000),
+      };
+    }
+    case 'setAgents': {
+      const f = shape('projectId', 'agents');
+      return {
+        type,
+        projectId: id(f['projectId'], 'projectId'),
+        agents: int(f['agents'], 'agents', 0, 1_000),
+      };
+    }
+    case 'startBuyerTalk': {
+      const f = shape('projectId', 'unitId');
+      return {
+        type,
+        projectId: id(f['projectId'], 'projectId'),
+        unitId: id(f['unitId'], 'unitId'),
+      };
+    }
+    case 'askBuyer': {
+      const f = shape('projectId', 'ask');
+      return { type, projectId: id(f['projectId'], 'projectId'), ask: money(f['ask'], 'ask') };
+    }
+    case 'takeLoan': {
+      const f = shape('principal', 'termMonths');
+      return {
+        type,
+        principal: money(f['principal'], 'principal'),
+        termMonths: int(f['termMonths'], 'termMonths', 1, 1_200),
+      };
+    }
+    case 'repayLoan':
+      return { type, loanId: id(shape('loanId')['loanId'], 'loanId') };
+    case 'markRead':
+      return { type, messageId: id(shape('messageId')['messageId'], 'messageId') };
+    case 'dismissMilestone':
+      return {
+        type,
+        kind: oneOf<MilestoneKind>(shape('kind')['kind'], MILESTONE_KINDS, 'kind'),
+      };
+    case 'hireManager': {
+      const f = shape('candidateId', 'districtId');
+      return {
+        type,
+        candidateId: id(f['candidateId'], 'candidateId'),
+        districtId: nullableId(f['districtId'], 'districtId'),
+      };
+    }
+    case 'fireManager':
+      return { type, managerId: id(shape('managerId')['managerId'], 'managerId') };
+    case 'assignManager': {
+      const f = shape('managerId', 'districtId');
+      return {
+        type,
+        managerId: id(f['managerId'], 'managerId'),
+        districtId: nullableId(f['districtId'], 'districtId'),
+      };
+    }
+    case 'setPolicy': {
+      const f = shape('districtId', 'policy');
+      return { type, districtId: id(f['districtId'], 'districtId'), policy: policy(f['policy']) };
+    }
+    case 'setPolicyForAll':
+      return { type, policy: policy(shape('policy')['policy']) };
+    default:
+      return invalid(`unknown intent type ${String(type)}`);
+  }
+}
+
+/** JSON body for an intent: bigints become strings of digits, as parseIntent() expects. */
+export function encodeIntent(intent: Intent): string {
+  return JSON.stringify(intent, (_key, value: unknown) =>
+    typeof value === 'bigint' ? value.toString() : value,
+  );
+}
+
+function reduce(state: GameState, intent: Intent): GameState {
+  switch (intent.type) {
+    case 'buyPlot':
+      return buyPlot(state, intent.plotId);
+    case 'commissionSurvey':
+      return commissionSurvey(state, intent.plotId, intent.kind);
+    case 'makeOffer':
+      return makeOffer(state, intent.plotId, intent.offer);
+    case 'walkAway':
+      return walkAway(state, intent.plotId);
+    case 'requestFloorForLand':
+      return requestFloorForLand(state, intent.plotId);
+    case 'acceptFloorForLand':
+      return acceptFloorForLand(state, intent.plotId);
+    case 'startProject':
+      return startProject(state, intent.input);
+    case 'bulkBuild':
+      return bulkBuild(state, intent.plotIds, intent.template).state;
+    case 'sellUnits':
+      return intent.unitIds.reduce(
+        (s, unitId) => sellUnit(s, unitId, undefined, intent.disclose),
+        state,
+      );
+    case 'rentUnits':
+      return intent.unitIds.reduce((s, unitId) => rentUnit(s, unitId), state);
+    case 'repairDefect':
+      return repairDefect(state, intent.unitId);
+    case 'speedUpProject':
+      return speedUpProject(state, intent.projectId);
+    case 'speedUpAll':
+      return speedUpAll(state).state;
+    case 'setPricing':
+      return setPricing(state, intent.projectId, intent.unitType, intent.premiumBp);
+    case 'openSalesOffice':
+      return openSalesOffice(state, intent.projectId);
+    case 'closeSalesOffice':
+      return closeSalesOffice(state, intent.projectId);
+    case 'setAgents':
+      return setAgents(state, intent.projectId, intent.agents);
+    case 'startBuyerTalk':
+      return startBuyerTalk(state, intent.projectId, intent.unitId);
+    case 'askBuyer':
+      return askBuyer(state, intent.projectId, intent.ask);
+    case 'endBuyerTalk':
+      return endBuyerTalk(state, intent.projectId);
+    case 'takeLoan':
+      return takeLoan(state, intent.principal, intent.termMonths);
+    case 'repayLoan':
+      return repayLoan(state, intent.loanId);
+    case 'markRead':
+      return markRead(state, intent.messageId);
+    case 'markAllRead':
+      return markAllRead(state);
+    case 'dismissMilestone':
+      return dismissMilestone(state, intent.kind);
+    case 'searchCandidates':
+      return searchCandidates(state);
+    case 'hireManager':
+      return hireManager(state, intent.candidateId, intent.districtId);
+    case 'fireManager':
+      return fireManager(state, intent.managerId);
+    case 'assignManager':
+      return assignManager(state, intent.managerId, intent.districtId);
+    case 'setPolicy':
+      return setPolicy(state, intent.districtId, intent.policy);
+    case 'setPolicyForAll':
+      return setPolicyForAll(state, intent.policy);
+  }
+}
+
+/**
+ * Applies a player intent: the action itself, then the managers who react to every player action,
+ * then the milestone check. Throws a GameError when the game rules refuse the action.
+ */
+export function applyIntent(state: GameState, intent: Intent): GameState {
+  return checkMilestones(runManagers(reduce(state, intent)));
+}
+
+/**
+ * Lets game time pass: events from advance(), then rent in and payroll out (analytic, so how often
+ * this runs never changes the totals), then the milestone check.
+ */
+export function passTime(state: GameState, elapsedMs: number): GameState {
+  return checkMilestones(collectIncome(advance(state, elapsedMs)));
+}

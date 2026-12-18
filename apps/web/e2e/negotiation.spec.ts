@@ -71,8 +71,11 @@ test('lowball offers use up patience and the owner refuses to talk for 3 days', 
   await openDeal(page, s0, plot);
   await page.getByRole('slider', { name: 'Teklif tutarı' }).fill('5000');
   const offer = page.getByRole('button', { name: 'Teklif ver' });
+  const deal = page.locator('.deal');
   while (await offer.isEnabled()) {
     await offer.click();
+    // Wait for the owner's answer before reading the button again.
+    await expect(deal).toHaveAttribute('aria-busy', 'false');
   }
   await expect(page.getByTestId('owner-line')).not.toHaveText('');
   await expect(page.getByRole('button', { name: 'İstenen fiyata al' })).toBeDisabled();

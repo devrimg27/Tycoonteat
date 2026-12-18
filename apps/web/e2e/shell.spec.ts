@@ -52,7 +52,7 @@ test('the inbox is a docked panel: the screen stays usable while it is open', as
   await expect(panel).toHaveCount(0);
 });
 
-test('the game persists in IndexedDB across reloads', async ({ page }) => {
+test('the game is kept on the server across reloads', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Gelen kutusu/ }).click();
   await page.getByRole('button', { name: 'Tümü okundu' }).click();

@@ -10,13 +10,8 @@ import {
   expectedFinishAtMs,
   hasOpenDefect,
   idNumber,
-  rentUnit,
   repairCost,
-  repairDefect,
-  speedUpProject,
   speedUpQuote,
-  sellUnit,
-  startBuyerTalk,
   unitValue,
   type GameState,
   type Project,
@@ -130,7 +125,9 @@ function UnitRow({
                   type="button"
                   className="talk"
                   aria-label={tr.sales.talkTo(`#${idNumber(unit.id)}`)}
-                  onClick={() => act((s) => startBuyerTalk(s, unit.projectId, unit.id))}
+                  onClick={() =>
+                    act({ type: 'startBuyerTalk', projectId: unit.projectId, unitId: unit.id })
+                  }
                 >
                   <Icon name="handshake" size={14} />
                   {tr.sales.talk}
@@ -139,7 +136,7 @@ function UnitRow({
               <button
                 type="button"
                 className="ghost"
-                onClick={() => act((s) => sellUnit(s, unit.id))}
+                onClick={() => act({ type: 'sellUnits', unitIds: [unit.id], disclose: false })}
               >
                 {tr.detail.sell}
               </button>
@@ -147,7 +144,7 @@ function UnitRow({
                 <button
                   type="button"
                   className="ghost"
-                  onClick={() => act((s) => rentUnit(s, unit.id))}
+                  onClick={() => act({ type: 'rentUnits', unitIds: [unit.id] })}
                 >
                   {tr.detail.rent}
                 </button>
@@ -159,7 +156,7 @@ function UnitRow({
               <button
                 type="button"
                 className="ghost"
-                onClick={() => act((s) => repairDefect(s, unit.id))}
+                onClick={() => act({ type: 'repairDefect', unitId: unit.id })}
               >
                 <Icon name="wrench" size={14} />
                 {tr.detail.repair(formatTL(repairCost(state, unit)))}
@@ -167,14 +164,14 @@ function UnitRow({
               <button
                 type="button"
                 className="ghost"
-                onClick={() => act((s) => sellUnit(s, unit.id, undefined, true))}
+                onClick={() => act({ type: 'sellUnits', unitIds: [unit.id], disclose: true })}
               >
                 {tr.detail.sellDisclosed}
               </button>
               <button
                 type="button"
                 className="ghost warn"
-                onClick={() => act((s) => sellUnit(s, unit.id))}
+                onClick={() => act({ type: 'sellUnits', unitIds: [unit.id], disclose: false })}
               >
                 {tr.detail.sellHidden}
               </button>
@@ -270,7 +267,7 @@ function SpeedUp({ state, project }: { state: GameState; project: Project }) {
           <button
             type="button"
             className="ghost"
-            onClick={() => act((s) => speedUpProject(s, project.id))}
+            onClick={() => act({ type: 'speedUpProject', projectId: project.id })}
           >
             <Icon name="crane" size={14} />
             {tr.detail.speedUp(formatTL(speedUpQuote(state, project)))}
@@ -409,7 +406,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
                   type="button"
                   className="ghost"
                   disabled={sellable.length === 0}
-                  onClick={() => act((s) => sellable.reduce((st, id) => sellUnit(st, id), s))}
+                  onClick={() => act({ type: 'sellUnits', unitIds: sellable, disclose: false })}
                 >
                   {tr.detail.sellAll}
                 </button>
@@ -417,7 +414,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
                   type="button"
                   className="ghost"
                   disabled={rentable.length === 0}
-                  onClick={() => act((s) => rentable.reduce((st, id) => rentUnit(st, id), s))}
+                  onClick={() => act({ type: 'rentUnits', unitIds: rentable })}
                 >
                   {tr.detail.rentAll}
                 </button>

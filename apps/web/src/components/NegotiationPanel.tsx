@@ -4,15 +4,7 @@
  */
 import { useState } from 'react';
 import { NEGOTIATION, formatTL, formatTLFull, titleDeedFee } from '@tycoon/economy';
-import {
-  acceptFloorForLand,
-  idNumber,
-  makeOffer,
-  requestFloorForLand,
-  walkAway,
-  type GameState,
-  type Plot,
-} from '@tycoon/game-core';
+import { idNumber, type GameState, type Intent, type Plot } from '@tycoon/game-core';
 import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
 import { formatArea, formatEmsal, formatPercentBp } from '../game/format';
@@ -54,6 +46,8 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
   const [bp, setBp] = useState(9_000);
   const [topic, setTopic] = useState<Topic>('greeting');
   const [closed, setClosed] = useState<Closed | null>(null);
+  /** An offer is on its way to the server: the owner answers before the next one. */
+  const [sending, setSending] = useState(false);
   const seller = sellerNow(state, plot);
   const district = state.districts[plot.districtId];
   const heading = tr.deal.title(tr.plots.number(idNumber(plot.id)), district?.name ?? '');
@@ -86,19 +80,27 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
   const fee = titleDeedFee(offer).buyer;
   const daysLeft = refusalDaysLeft(state, seller);
   const talking = daysLeft === 0;
+  const canAct = talking && !sending;
   const mood = moodFor(negotiator.patience, negotiator.maxPatience);
   const share = seller.floorForLandShareBp;
 
-  const offerAt = (amount: bigint) =>
-    act((s) => {
-      const next = makeOffer(s, plot.id, amount);
-      // Offers never exceed the ask, so an accepted offer is bought at exactly the amount offered.
-      if (next.plots[plot.id]?.owner === 'player') setClosed({ kind: 'cash', price: amount });
-      return next;
-    });
+  const send = async (intent: Intent) => {
+    setSending(true);
+    try {
+      return await act(intent);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const offerAt = async (amount: bigint) => {
+    const next = await send({ type: 'makeOffer', plotId: plot.id, offer: amount });
+    // Offers never exceed the ask, so an accepted offer is bought at exactly the amount offered.
+    if (next?.plots[plot.id]?.owner === 'player') setClosed({ kind: 'cash', price: amount });
+  };
 
   return (
-    <div className="deal" style={accent}>
+    <div className="deal" style={accent} aria-busy={sending}>
       <div className="card deal-owner">
         <button type="button" className="link back" onClick={onClose}>
           ← {tr.deal.back}
@@ -173,29 +175,29 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
           max={10_000}
           step={SLIDER_STEP_BP}
           value={bp}
-          disabled={!talking}
+          disabled={!canAct}
           onChange={(e) => setBp(Number(e.target.value))}
         />
         <div className="deal-actions">
           <button
             type="button"
             className="primary"
-            disabled={!talking}
+            disabled={!canAct}
             onClick={() => {
               setTopic('offer');
-              offerAt(offer);
+              void offerAt(offer);
             }}
           >
             <Icon name="handshake" size={16} /> {tr.deal.offer}
           </button>
-          <button type="button" disabled={!talking} onClick={() => offerAt(ask)}>
+          <button type="button" disabled={!canAct} onClick={() => void offerAt(ask)}>
             {tr.deal.acceptAsk}
           </button>
           <button
             type="button"
             className="link walk"
             onClick={() => {
-              act((s) => walkAway(s, plot.id));
+              void act({ type: 'walkAway', plotId: plot.id });
               onClose();
             }}
           >
@@ -207,10 +209,10 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
             <button
               type="button"
               className="ghost"
-              disabled={!talking}
+              disabled={!canAct}
               onClick={() => {
                 setTopic('floor');
-                act((s) => requestFloorForLand(s, plot.id));
+                void send({ type: 'requestFloorForLand', plotId: plot.id });
               }}
             >
               <Icon name="floors" size={16} /> {tr.deal.askFloor}
@@ -221,14 +223,11 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
               <button
                 type="button"
                 className="ghost"
-                disabled={!talking}
-                onClick={() =>
-                  act((s) => {
-                    const next = acceptFloorForLand(s, plot.id);
-                    setClosed({ kind: 'floor', shareBp: share });
-                    return next;
-                  })
-                }
+                disabled={!canAct}
+                onClick={async () => {
+                  const next = await send({ type: 'acceptFloorForLand', plotId: plot.id });
+                  if (next !== null) setClosed({ kind: 'floor', shareBp: share });
+                }}
               >
                 <Icon name="floors" size={16} /> {tr.deal.acceptFloor(formatPercentBp(share))}
               </button>

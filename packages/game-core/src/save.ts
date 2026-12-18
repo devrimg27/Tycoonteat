@@ -207,6 +207,17 @@ export function loadGame(
   } catch {
     throw new GameError('INVALID_INPUT', 'Save is not valid JSON');
   }
+  return restoreGame(parsed, migrations);
+}
+
+/**
+ * A game state from an already parsed save (JSON parsed with decodeBigints), for a save that
+ * arrives inside a larger JSON document: migrated to the current schema and shape-checked.
+ */
+export function restoreGame(
+  parsed: unknown,
+  migrations: Readonly<Record<number, Migration>> = MIGRATIONS,
+): GameState {
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new GameError('INVALID_INPUT', 'Save is not a JSON object');
   }

@@ -454,7 +454,7 @@ cd apps/web && node scripts/build-atlas.ts    # regenerate the placeholder atlas
 
 ## Part 8 — managers and automation
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
@@ -548,4 +548,98 @@ pnpm install
 pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web dev      # http://localhost:5173 → Şirketim → Yönetim, Projeler → Toplu işlemler
 pnpm --filter @tycoon/web e2e      # builds, serves on :4173, runs Playwright (incl. managers.spec.ts)
+```
+
+## Part 9 — server and cloud save
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **apps/server** (`@tycoon/server`): Fastify, PostgreSQL through Drizzle with SQL migrations (`apps/server/migrations`), and Redis.
+  - Tables: `accounts`, `sessions`, `games`, `idempotency_keys`.
+  - Docker Compose at the repo root runs `db`, `redis`, `server` and a daily `backup` service.
+- **Auth.**
+  - Every new device gets a guest account and a game.
+  - The guest can link an email and password (scrypt) or Google. Google ID tokens are checked against Google's keys with `jose`.
+  - Signing in on another device opens the same game.
+  - Sessions: a random 32-byte token. The database stores only its SHA-256, and Redis caches it.
+  - Email login is rate limited per email and per IP.
+- **The server runs the game.**
+  - The client sends intents (`POST /api/game/actions`). There are 31 intent types with strict parsing in game-core `parseIntent`; money travels as digit strings.
+  - The server applies them with game-core `applyIntent`, the same reducers as before plus managers and milestones.
+  - Real time passes on the server through `passTime`, which is analytic: the same O(1)-per-source offline progress as before.
+  - The client only shows the server's state and previews built with packages/economy. It no longer simulates anything.
+- **Concurrency and idempotency.**
+  - Every action carries the state `version` and an `Idempotency-Key`.
+  - A stale version gets 409 with the current game.
+  - The same key with the same body replays the stored answer. The same key with another body gets 422.
+  - Actions lock the game row (`FOR UPDATE`) inside a transaction.
+  - A refused action (422 with the game's error code) changes nothing.
+- **Sync.**
+  - The client fetches the game every 5 s while the tab is visible.
+  - Actions are queued, and network failures are retried up to 3 times with the same key.
+  - The server writes a checkpoint when the stored state is older than 60 s or a milestone has just been reached. The version stays unchanged.
+- **Import of the old local save.** On first visit, an IndexedDB save from before Part 9 is imported once into the new guest account. The import has its own idempotency key and runs only while the account has no actions. The local copy is then deleted.
+- **Backups.** `apps/server/scripts/backup.sh`:
+  - writes `pg_dump | gzip` through a `.partial` file;
+  - deletes dumps older than `BACKUP_KEEP_DAYS`;
+  - is run daily by the compose `backup` service into `./backups`.
+- **UI.**
+  - New tab Şirketim → Hesap: guest warning, link email, Google button (when `GOOGLE_CLIENT_ID` is set), sign in to another device's game, sign out.
+  - An offline screen with "Tekrar dene".
+  - Negotiation buttons wait for the owner's answer before the next offer.
+
+**Tests required by the plan**
+
+- **A tampered request cannot change cash** (`apps/server/test/game.test.ts`, 8 cases). Extra fields, a cash field, negative or fractional money, an unknown intent, an invalid id, a stale version and an oversized list are all refused, and the cash in the database stays the same.
+- **A new device on the same account restores the exact state.** After an email login, the server test compares `saveGame` byte for byte. The e2e `account.spec.ts` links an email, signs in from a fresh browser context, gets the same company, projects and units, and an action on one device shows on the other.
+- **Login under 5 seconds with 5,000 units** (`login-perf.test.ts`). It measures email login plus `GET /api/game` over real HTTP with gzip: **248 ms**, with a 1.58 MB JSON response.
+
+**Tests**
+
+| Package / suite    | Tests                               |
+| ------------------ | ----------------------------------- |
+| packages/economy   | 206 passed                          |
+| packages/game-core | 193 passed                          |
+| apps/server        | 46 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 61 passed                           |
+| Playwright e2e     | 54 passed (27 tests × 2 viewports)  |
+
+- The server tests cover auth, Google (real RS256 tokens against a local JWKS), clock and checkpoints, idempotency, version conflicts, tampering, cross-account access, import, cleanup, backup and restore, config and login time.
+- game-core adds a property test: `passTime` split into any number of steps gives the same state as one step.
+
+**Coverage:** packages/economy and packages/game-core 100 % statements, branches, functions and lines.
+
+**Screen render time** (5,000 units, worst of 3, now with the state from the server): every screen commits in at most 31 ms.
+
+**Screenshots** (`reports/part-9/`, each in `1280x720` and `844x390`, checked visually):
+
+- `sirketim-hesap-misafir-*`: guest account;
+- `sirketim-hesap-bagli-*`: linked email;
+- `cevrimdisi-*`: server unreachable.
+
+All earlier screens were retaken in the same folder, played through the server.
+
+**Known limits**
+
+- The one-time import trusts the local save from before Part 9. It can be turned off with `ALLOW_LOCAL_IMPORT=false`, and imported accounts are flagged (`accounts.imported_local_save`).
+- Google sign-in in the browser is not tested here: there is no client ID, and accounts.google.com is not reachable from this sandbox. The server side is tested with signed tokens.
+- No email verification and no password reset yet.
+- Sync sends the whole game state every 5 s, gzip compressed. With 5,000 units this is 1.58 MB of JSON before compression.
+- The time of the `first_million` milestone depends on when the server looks at the game. A checkpoint is written as soon as a milestone appears.
+- Building the server image inside this sandbox needed the sandbox proxy's CA certificate, added through a scratch Dockerfile variant only. The committed Dockerfile is the normal one.
+
+**Commands**
+
+```
+pnpm install
+docker compose up -d db redis                  # PostgreSQL :5432, Redis :6379
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+export DATABASE_URL=postgres://tycoon:tycoon@localhost:5432/tycoon REDIS_URL=redis://localhost:6379
+pnpm --filter @tycoon/server db:migrate
+pnpm --filter @tycoon/server dev               # API on :3000
+pnpm --filter @tycoon/web dev                  # http://localhost:5173 (proxies /api to :3000)
+pnpm --filter @tycoon/web e2e                  # starts a test API on :3100 and the built app on :4173
+docker compose up -d --build                   # everything incl. the daily backup into ./backups
 ```

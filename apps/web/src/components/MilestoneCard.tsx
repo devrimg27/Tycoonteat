@@ -4,7 +4,7 @@
  * it where sharing files is not supported.
  */
 import { formatTL, type MilestoneKind } from '@tycoon/economy';
-import { dismissMilestone, netWorth, unseenMilestone, type GameState } from '@tycoon/game-core';
+import { netWorth, unseenMilestone, type GameState } from '@tycoon/game-core';
 import { useGame } from '../game/GameContext';
 import { dayNumber } from '../game/projects';
 import { tr } from '../i18n/tr';
@@ -174,7 +174,7 @@ export function MilestoneCard() {
           <button
             type="button"
             className="primary"
-            onClick={() => act((s) => dismissMilestone(s, kind))}
+            onClick={() => act({ type: 'dismissMilestone', kind })}
           >
             {tr.milestones.close}
           </button>

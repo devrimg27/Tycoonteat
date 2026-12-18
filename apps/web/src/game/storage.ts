@@ -1,4 +1,7 @@
-/** IndexedDB persistence of the single local save. */
+/**
+ * The local save of the pre-server client (IndexedDB). The server owns the game now; a device that
+ * still has a local save imports it once (see boot() in GameContext) and then clears it.
+ */
 
 export interface StoredSave {
   /** saveGame() output. */

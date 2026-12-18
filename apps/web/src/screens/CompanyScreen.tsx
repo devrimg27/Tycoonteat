@@ -10,6 +10,7 @@ import {
   type GameState,
 } from '@tycoon/game-core';
 import { BankCard } from '../components/BankCard';
+import { AccountPanel } from '../components/AccountPanel';
 import { Management } from '../components/Management';
 import { rateText, speedFactorText } from '../game/sales';
 import office from '../assets/placeholder/container-office.svg';
@@ -64,11 +65,19 @@ export function monthlyPayroll(state: GameState): bigint {
   return Object.values(state.managers).reduce((sum, m) => sum + m.monthlySalary, agents);
 }
 
-export const COMPANY_TABS = { overview: '#/sirketim', management: '#/sirketim/yonetim' } as const;
+export const COMPANY_TABS = {
+  overview: '#/sirketim',
+  management: '#/sirketim/yonetim',
+  account: '#/sirketim/hesap',
+} as const;
+
+export type CompanyTab = keyof typeof COMPANY_TABS;
 
 /** Şirketim tab for a location hash. */
-export function companyTab(hash: string): 'overview' | 'management' {
-  return hash.startsWith(COMPANY_TABS.management) ? 'management' : 'overview';
+export function companyTab(hash: string): CompanyTab {
+  if (hash.startsWith(COMPANY_TABS.management)) return 'management';
+  if (hash.startsWith(COMPANY_TABS.account)) return 'account';
+  return 'overview';
 }
 
 function useCompanyTab() {
@@ -92,7 +101,7 @@ export function CompanyScreen() {
         <p className="muted">{tr.company.title}</p>
       </div>
       <nav className="chips tabs" aria-label={tr.company.title}>
-        {(['overview', 'management'] as const).map((id) => (
+        {(['overview', 'management', 'account'] as const).map((id) => (
           <a
             key={id}
             href={COMPANY_TABS[id]}
@@ -103,7 +112,7 @@ export function CompanyScreen() {
           </a>
         ))}
       </nav>
-      {tab === 'management' ? <Management /> : <Overview />}
+      {tab === 'management' ? <Management /> : tab === 'account' ? <AccountPanel /> : <Overview />}
     </section>
   );
 }

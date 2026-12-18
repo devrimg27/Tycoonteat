@@ -1,0 +1,242 @@
+/**
+ * The authoritative saved games. Every change goes through here: time passes with game-core's
+ * passTime(), player actions arrive as intents and are applied with applyIntent().
+ */
+import { createHash, randomInt } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
+import {
+  GameError,
+  applyIntent,
+  loadGame,
+  newGame,
+  passTime,
+  saveGame,
+  type GameState,
+  type Intent,
+} from '@tycoon/game-core';
+import { MILESTONE_KINDS } from '@tycoon/economy';
+import type { Db } from './db/client';
+import { accounts, games, idempotencyKeys } from './db/schema';
+
+/** A game as the API returns it: the state at `serverNowMs` and its version. */
+export interface GameSnapshot {
+  version: number;
+  serverNowMs: number;
+  state: GameState;
+}
+
+export type ActionResult =
+  | { kind: 'applied'; snapshot: GameSnapshot }
+  | { kind: 'replayed'; snapshot: GameSnapshot }
+  | { kind: 'conflict'; snapshot: GameSnapshot }
+  | { kind: 'refused'; code: GameError['code']; snapshot: GameSnapshot }
+  | { kind: 'key_reused' };
+
+export type ImportResult =
+  | { kind: 'imported'; snapshot: GameSnapshot }
+  | { kind: 'replayed'; snapshot: GameSnapshot }
+  | { kind: 'closed' }
+  | { kind: 'key_reused' };
+
+type GameRow = typeof games.$inferSelect;
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+/** The state of a stored game advanced to `nowMs`. */
+export function advanced(row: Pick<GameRow, 'state' | 'savedAtRealMs'>, nowMs: number): GameState {
+  const state = loadGame(row.state);
+  return passTime(state, Math.max(0, nowMs - row.savedAtRealMs));
+}
+
+export function requestHash(body: string): string {
+  return createHash('sha256').update(body).digest('hex');
+}
+
+/** Creates the first game of an account. */
+export async function createGame(
+  db: Db | Tx,
+  accountId: string,
+  companyName: string,
+  nowMs: number,
+): Promise<void> {
+  const state = newGame({ seed: randomInt(0, 2 ** 32), companyName });
+  await db.insert(games).values({
+    accountId,
+    state: saveGame(state),
+    version: 0,
+    savedAtRealMs: nowMs,
+  });
+}
+
+async function lockGame(tx: Tx, accountId: string): Promise<GameRow> {
+  const [row] = await tx.select().from(games).where(eq(games.accountId, accountId)).for('update');
+  if (row === undefined) throw new Error(`account ${accountId} has no game`);
+  return row;
+}
+
+/**
+ * The game advanced to now. When the stored state is older than `checkpointMs`, or a milestone was
+ * just reached, the advanced state is written back (a checkpoint), so later requests start from a
+ * recent state. A checkpoint is not
+ * a player action: it keeps the version, and it is skipped if an action got there first.
+ */
+export async function syncGame(
+  db: Db,
+  accountId: string,
+  nowMs: number,
+  checkpointMs: number,
+): Promise<GameSnapshot> {
+  const [row] = await db.select().from(games).where(eq(games.accountId, accountId));
+  if (row === undefined) throw new Error(`account ${accountId} has no game`);
+  const before = loadGame(row.state);
+  const state = passTime(before, Math.max(0, nowMs - row.savedAtRealMs));
+  // A milestone the player is about to see is stored at once: its time depends on when it was
+  // noticed, so a later recomputation from an older checkpoint could move it.
+  const newMilestone = MILESTONE_KINDS.some(
+    (kind) => before.milestones[kind] === null && state.milestones[kind] !== null,
+  );
+  if (newMilestone || nowMs - row.savedAtRealMs >= checkpointMs) {
+    await db
+      .update(games)
+      .set({ state: saveGame(state), savedAtRealMs: nowMs, updatedAt: new Date(nowMs) })
+      .where(
+        and(
+          eq(games.accountId, accountId),
+          eq(games.version, row.version),
+          eq(games.savedAtRealMs, row.savedAtRealMs),
+        ),
+      );
+  }
+  return { version: row.version, serverNowMs: nowMs, state };
+}
+
+/** A stored request with this key: the same body is a replay, another body is an error. */
+async function previous(
+  tx: Tx,
+  accountId: string,
+  key: string,
+  hash: string,
+): Promise<'none' | 'same' | 'other'> {
+  const [found] = await tx
+    .select({ requestHash: idempotencyKeys.requestHash })
+    .from(idempotencyKeys)
+    .where(and(eq(idempotencyKeys.accountId, accountId), eq(idempotencyKeys.key, key)));
+  if (found === undefined) return 'none';
+  return found.requestHash === hash ? 'same' : 'other';
+}
+
+async function store(
+  tx: Tx,
+  accountId: string,
+  state: GameState,
+  version: number,
+  nowMs: number,
+  extra: Partial<Pick<GameRow, 'importClosed'>> = {},
+): Promise<void> {
+  await tx
+    .update(games)
+    .set({
+      state: saveGame(state),
+      version,
+      savedAtRealMs: nowMs,
+      updatedAt: new Date(nowMs),
+      ...extra,
+    })
+    .where(eq(games.accountId, accountId));
+}
+
+/**
+ * Applies one player intent, exactly once per idempotency key. The client names the version it
+ * acted on; if the game changed since (another device), the action is refused with the current
+ * state so the player can decide again.
+ */
+export async function applyAction(
+  db: Db,
+  accountId: string,
+  input: { key: string; bodyHash: string; version: number; intent: Intent },
+  nowMs: number,
+): Promise<ActionResult> {
+  return db.transaction(async (tx) => {
+    const row = await lockGame(tx, accountId);
+    const seen = await previous(tx, accountId, input.key, input.bodyHash);
+    if (seen === 'other') return { kind: 'key_reused' };
+    const state = advanced(row, nowMs);
+    const snapshot = (s: GameState, version: number): GameSnapshot => ({
+      version,
+      serverNowMs: nowMs,
+      state: s,
+    });
+    if (seen === 'same') return { kind: 'replayed', snapshot: snapshot(state, row.version) };
+    if (input.version !== row.version) {
+      return { kind: 'conflict', snapshot: snapshot(state, row.version) };
+    }
+    let next: GameState;
+    try {
+      next = applyIntent(state, input.intent);
+    } catch (e) {
+      if (e instanceof GameError) {
+        return { kind: 'refused', code: e.code, snapshot: snapshot(state, row.version) };
+      }
+      throw e;
+    }
+    const version = row.version + 1;
+    await store(tx, accountId, next, version, nowMs, { importClosed: true });
+    await tx
+      .insert(idempotencyKeys)
+      .values({ accountId, key: input.key, requestHash: input.bodyHash, version });
+    return { kind: 'applied', snapshot: snapshot(next, version) };
+  });
+}
+
+/**
+ * Replaces a fresh account's game with the save a device kept locally before the server existed.
+ * Allowed once, and only before the first action; the local save is advanced by the real time
+ * since it was written (never from a time in the future).
+ */
+export async function importLocalSave(
+  db: Db,
+  accountId: string,
+  input: { key: string; bodyHash: string; save: string; savedAtRealMs: number },
+  nowMs: number,
+): Promise<ImportResult> {
+  const local = loadGame(input.save);
+  return db.transaction(async (tx) => {
+    const row = await lockGame(tx, accountId);
+    const seen = await previous(tx, accountId, input.key, input.bodyHash);
+    if (seen === 'other') return { kind: 'key_reused' };
+    if (seen === 'same') {
+      return {
+        kind: 'replayed',
+        snapshot: { version: row.version, serverNowMs: nowMs, state: advanced(row, nowMs) },
+      };
+    }
+    if (row.importClosed || row.version !== 0) return { kind: 'closed' };
+    const savedAt = Math.min(Math.max(0, input.savedAtRealMs), nowMs);
+    const state = passTime(local, nowMs - savedAt);
+    const version = row.version + 1;
+    await store(tx, accountId, state, version, nowMs, { importClosed: true });
+    await tx.update(accounts).set({ importedLocalSave: true }).where(eq(accounts.id, accountId));
+    await tx
+      .insert(idempotencyKeys)
+      .values({ accountId, key: input.key, requestHash: input.bodyHash, version });
+    return { kind: 'imported', snapshot: { version, serverNowMs: nowMs, state } };
+  });
+}
+
+/** Whether the account can still import a local save. */
+export async function importOpen(db: Db, accountId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ importClosed: games.importClosed, version: games.version })
+    .from(games)
+    .where(eq(games.accountId, accountId));
+  return row !== undefined && !row.importClosed && row.version === 0;
+}
+
+/** JSON for a snapshot; the state is embedded as saveGame() output (bigints tagged). */
+export function snapshotJson(snapshot: GameSnapshot, extra: Record<string, unknown> = {}): string {
+  const head = JSON.stringify({
+    ...extra,
+    version: snapshot.version,
+    serverNowMs: snapshot.serverNowMs,
+  });
+  return `${head.slice(0, -1)},"state":${saveGame(snapshot.state)}}`;
+}

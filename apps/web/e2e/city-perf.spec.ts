@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { cityState, openWithSave } from './fixtures';
 
 const SECONDS = 5;
-const OUT = '../../reports/part-8';
+const OUT = '../../reports/part-9';
 
 interface FrameStats {
   fps: number;

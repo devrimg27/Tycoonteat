@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { formatTL, surveyCost, type SurveyKind } from '@tycoon/economy';
-import { commissionSurvey, idNumber, type GameState, type Plot } from '@tycoon/game-core';
+import { idNumber, type GameState, type Plot } from '@tycoon/game-core';
 import { Icon, type IconName } from '../components/Icon';
 import { IstanbulMap } from '../components/IstanbulMap';
 import { NegotiationPanel } from '../components/NegotiationPanel';
@@ -272,7 +272,7 @@ export function PlotsScreen() {
                 plot={p}
                 maxDemand={maxDemand}
                 onNegotiate={() => setDealPlot(p.id)}
-                onSurvey={(kind) => act((s) => commissionSurvey(s, p.id, kind))}
+                onSurvey={(kind) => act({ type: 'commissionSurvey', plotId: p.id, kind })}
               />
             ))}
           </div>

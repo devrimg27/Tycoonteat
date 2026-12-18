@@ -6,6 +6,7 @@ import '@fontsource/rubik/700.css';
 import './styles.css';
 import { App } from './App';
 import { GameProvider } from './game/GameContext';
+import { httpServer, localTokenStore } from './game/api';
 import { indexedDbStorage } from './game/storage';
 
 const rootElement = document.getElementById('root');
@@ -14,7 +15,7 @@ if (!rootElement) {
 }
 createRoot(rootElement).render(
   <StrictMode>
-    <GameProvider storage={indexedDbStorage()}>
+    <GameProvider server={httpServer()} tokens={localTokenStore()} localSave={indexedDbStorage()}>
       <App />
     </GameProvider>
   </StrictMode>,

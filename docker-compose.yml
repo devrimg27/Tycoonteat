@@ -1,0 +1,57 @@
+# Local run: PostgreSQL, Redis, the API server and the daily database backup.
+#   docker compose up -d --build        → API on http://localhost:3000
+#   docker compose up -d db redis       → only the services, for `pnpm -r test` and `pnpm dev`
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tycoon
+      POSTGRES_PASSWORD: tycoon
+      POSTGRES_DB: tycoon
+    ports: ['5432:5432']
+    volumes: ['db-data:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U tycoon -d tycoon']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    ports: ['6379:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    environment:
+      DATABASE_URL: postgres://tycoon:tycoon@db:5432/tycoon
+      REDIS_URL: redis://redis:6379
+      PORT: '3000'
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    ports: ['3000:3000']
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  backup:
+    image: postgres:16-alpine
+    environment:
+      DATABASE_URL: postgres://tycoon:tycoon@db:5432/tycoon
+      BACKUP_DIR: /backups
+      BACKUP_KEEP_DAYS: '14'
+    volumes:
+      - ./apps/server/scripts/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    # Once a day: dump, then sleep until the next run.
+    entrypoint: ['sh', '-c', 'while true; do sh /backup.sh; sleep 86400; done']
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  db-data:

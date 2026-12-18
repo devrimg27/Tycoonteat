@@ -1,4 +1,4 @@
-/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-8). */
+/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-9). */
 import { test } from '@playwright/test';
 import { checkMilestones, type GameState } from '@tycoon/game-core';
 import { openCity, tapLot } from './city-helpers';
@@ -13,7 +13,7 @@ const SCREENS = [
   ['zenginler', '#/zenginler'],
 ] as const;
 
-const OUT = '../../reports/part-8';
+const OUT = '../../reports/part-9';
 
 test.describe('screenshots', () => {
   test.use({ reducedMotion: 'reduce' });
@@ -188,6 +188,32 @@ test.describe('screenshots', () => {
         path: `${OUT}/kilometre-tasi-${kind.replace('_', '-')}-${size}.png`,
       });
     }
+  });
+
+  test('account and offline', async ({ page, browser }, info) => {
+    const size = info.project.name === 'desktop' ? '1280x720' : '844x390';
+    await openWithSave(page, midGameState(), undefined, '#/sirketim/hesap');
+    await page.getByTestId('account-card').waitFor();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/sirketim-hesap-misafir-${size}.png` });
+    const link = page.getByTestId('link-form');
+    await link.getByLabel('E-posta').fill(`ekran-${info.project.name}-${Date.now()}@ornek.com`);
+    await link.getByLabel('Şifre').fill('gizli-sifre-1');
+    await link.getByRole('button', { name: 'Bağla' }).click();
+    await page.getByTestId('account-status').getByText('E-posta:').waitFor();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/sirketim-hesap-bagli-${size}.png` });
+    // A device that cannot reach the server shows the offline screen with a retry button.
+    const offline = await browser.newContext({
+      baseURL: info.project.use.baseURL!,
+      viewport: info.project.use.viewport!,
+    });
+    const device = await offline.newPage();
+    await device.route('**/api/**', (route) => route.abort());
+    await device.goto('/');
+    await device.getByRole('button', { name: 'Tekrar dene' }).waitFor();
+    await device.screenshot({ path: `${OUT}/cevrimdisi-${size}.png` });
+    await offline.close();
   });
 
   test('city view', async ({ page }, info) => {

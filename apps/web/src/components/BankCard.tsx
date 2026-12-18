@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import { LOANS, formatTL } from '@tycoon/economy';
-import { bankOffer, loanDebt, repayLoan, takeLoan } from '@tycoon/game-core';
+import { bankOffer, loanDebt } from '@tycoon/game-core';
 import { useGame } from '../game/GameContext';
 import { loanAmountAt, loanQuote, rateText } from '../game/sales';
 import { dayNumber } from '../game/projects';
@@ -91,7 +91,7 @@ export function BankCard() {
           <button
             type="button"
             className="primary"
-            onClick={() => act((s) => takeLoan(s, amount, months))}
+            onClick={() => act({ type: 'takeLoan', principal: amount, termMonths: months })}
           >
             <Icon name="cash" size={16} /> {tr.bank.take}
           </button>
@@ -120,7 +120,7 @@ export function BankCard() {
                   type="button"
                   className="ghost"
                   disabled={state.cash < payoff}
-                  onClick={() => act((s) => repayLoan(s, loan.id))}
+                  onClick={() => act({ type: 'repayLoan', loanId: loan.id })}
                 >
                   {tr.bank.repay}
                 </button>

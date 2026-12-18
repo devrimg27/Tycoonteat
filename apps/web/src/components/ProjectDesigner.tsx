@@ -21,7 +21,6 @@ import {
   mixGrossM2,
   plannedSoil,
   previewProject,
-  startProject,
   type GameState,
   type Plot,
   type StartProjectInput,
@@ -127,14 +126,10 @@ function DesignForm({ state, plot }: { state: GameState; plot: Plot }) {
     units === 0 ? tr.design.needUnits : state.cash < preview.cost ? tr.design.needCash : null;
   const color = districtColor(plot.districtId);
   const floors = Math.max(1, Math.min(plot.spec.floorLimit, Math.ceil(units / 2)));
-  const start = () => {
-    let projectId = '';
-    act((s) => {
-      const next = startProject(s, design);
-      projectId = next.plots[plot.id]?.projectId ?? '';
-      return next;
-    });
-    if (projectId !== '') window.location.hash = projectHash.detail(projectId);
+  const start = async () => {
+    const next = await act({ type: 'startProject', input: design });
+    const projectId = next?.plots[plot.id]?.projectId ?? null;
+    if (projectId !== null) window.location.hash = projectHash.detail(projectId);
   };
   return (
     <div className="design-layout">
