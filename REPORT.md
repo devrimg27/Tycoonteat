@@ -646,7 +646,7 @@ docker compose up -d --build                   # everything incl. the daily back
 
 ## Part 10 — shared markets
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
