@@ -8,6 +8,13 @@
       "when": 1797606416082,
       "tag": "0000_thin_juggernaut",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797609859296,
+      "tag": "0001_market",
+      "breakpoints": true
     }
   ]
 }

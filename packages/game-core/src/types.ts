@@ -6,6 +6,8 @@ import type {
   Amenity,
   MilestoneKind,
   DistrictDemand,
+  MarketAsset,
+  MarketPrices,
   ManagerRole,
   ManagerTrait,
   Negotiator,
@@ -397,4 +399,17 @@ export interface GameState {
   policies: Record<Id, DistrictPolicy>;
   /** Most recent manager decisions, oldest first (capped, see MANAGERS.logLimit). */
   decisions: ManagerDecision[];
+  /**
+   * Shared-market prices (kuruş per lot) as the server last quoted them. They price construction
+   * materials, holdings and the dollar rate of the net worth.
+   */
+  market: MarketPrices;
+  /** Lots the company holds of each market asset. */
+  holdings: Record<MarketAsset, Holding>;
+}
+
+/** A market position: lots held and what they cost in total (for the profit shown). */
+export interface Holding {
+  quantity: bigint;
+  cost: bigint;
 }

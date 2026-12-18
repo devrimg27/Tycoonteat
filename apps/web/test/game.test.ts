@@ -104,13 +104,14 @@ describe('messageText', () => {
 });
 
 describe('ticker', () => {
-  it('lists latest news, the reference rate and every district from real state', () => {
+  it('lists latest news, the market rates and every district from real state', () => {
     const s = played();
     const items = tickerItems(s);
-    expect(items).toHaveLength(3 + 1 + 5);
+    expect(items).toHaveLength(3 + 2 + 5);
     expect(items[0]).toBe(messageText(s, s.inbox.at(-1)!));
-    expect(items[3]).toBe('USD/TRY ₺42,50 (referans kur)');
-    expect(items[4]).toBe('Kadıköy: 2+1 ₺110.000/m² · aylık talep 30 daire · satışta 0 ilan');
+    expect(items[3]).toBe('USD/TRY ₺42,5000');
+    expect(items[4]).toBe('EUR/TRY ₺49,5000');
+    expect(items[5]).toBe('Kadıköy: 2+1 ₺110.000/m² · aylık talep 30 daire · satışta 0 ilan');
   });
   it('counts listings per district', () => {
     let s = newGame({ seed: 4, companyName: 'Test' });

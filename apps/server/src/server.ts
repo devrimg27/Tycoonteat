@@ -5,6 +5,9 @@ import { cleanup } from './cleanup';
 import type { Config } from './config';
 import { connectDb, runMigrations } from './db/client';
 import { googleVerifier, remoteGoogleKeys } from './google';
+import { publish } from './live';
+import { ensureMarket, runTick } from './market';
+import { MARKET } from '@tycoon/economy';
 
 const HOUR = 3_600_000;
 
@@ -24,7 +27,12 @@ export async function startServer(
     config.googleClientId === null
       ? null
       : googleVerifier(remoteGoogleKeys(config.googleJwksUrl), config.googleClientId, now);
+  await ensureMarket(db, now());
   const app = await buildApp({ db, redis, config, now, google });
+  // Every server ticks; the tick number in the market rows makes each tick apply once.
+  const ticker = setInterval(() => {
+    marketTick(db, redis, now()).catch((e: unknown) => app.log.error(e));
+  }, MARKET.tickMs);
   const sweep = setInterval(() => {
     cleanup(db, now(), config.idempotencyTtlHours).catch((e: unknown) => app.log.error(e));
   }, HOUR);
@@ -33,9 +41,22 @@ export async function startServer(
   return {
     async close() {
       clearInterval(sweep);
+      clearInterval(ticker);
       await app.close();
       await pool.end();
       redis.disconnect();
     },
   };
+}
+
+/** One market tick, published to every server's live clients. */
+export async function marketTick(
+  db: Parameters<typeof runTick>[0],
+  redis: Redis,
+  nowMs: number,
+): Promise<void> {
+  const outcome = await runTick(db, nowMs);
+  if (outcome === null) return;
+  await publish(redis, { type: 'tick', view: outcome.view });
+  for (const item of outcome.news) await publish(redis, { type: 'news', item });
 }

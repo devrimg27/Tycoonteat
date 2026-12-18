@@ -1,8 +1,8 @@
-/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-9). */
+/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-10). */
 import { test } from '@playwright/test';
-import { checkMilestones, type GameState } from '@tycoon/game-core';
+import { checkMilestones, newGame, type GameState } from '@tycoon/game-core';
 import { openCity, tapLot } from './city-helpers';
-import { cityState, managedState, midGameState, openWithSave } from './fixtures';
+import { cityState, managedState, midGameState, milestonesSeen, openWithSave } from './fixtures';
 
 const SCREENS = [
   ['sehrim', '#/sehrim'],
@@ -13,7 +13,7 @@ const SCREENS = [
   ['zenginler', '#/zenginler'],
 ] as const;
 
-const OUT = '../../reports/part-9';
+const OUT = '../../reports/part-10';
 
 test.describe('screenshots', () => {
   test.use({ reducedMotion: 'reduce' });
@@ -28,6 +28,7 @@ test.describe('screenshots', () => {
       if (hash === '#/sehrim') {
         await page.locator('[data-testid="city-view"][data-status="ready"]').waitFor();
       }
+      if (hash === '#/piyasa') await page.getByTestId('feed-status').getByText('Canlı').waitFor();
       await page.waitForTimeout(150);
       await page.screenshot({ path: `${OUT}/${name}-${size}.png` });
     }
@@ -188,6 +189,50 @@ test.describe('screenshots', () => {
         path: `${OUT}/kilometre-tasi-${kind.replace('_', '-')}-${size}.png`,
       });
     }
+  });
+
+  test('shared market', async ({ page }, info) => {
+    const size = info.project.name === 'desktop' ? '1280x720' : '844x390';
+    const rich = milestonesSeen({
+      ...newGame({ seed: 11, companyName: 'Piyasa Yapı A.Ş.' }),
+      cash: 100_000_000_000_000n,
+    });
+    await openWithSave(page, rich, undefined, '#/piyasa');
+    await page.getByTestId('feed-status').getByText('Canlı').waitFor();
+    const ticket = page.getByTestId('order-ticket');
+    // A position in gold and a large euro order, which makes market news.
+    await page.getByTestId('quote-gold').click();
+    await ticket.getByRole('textbox').fill('25000');
+    await ticket.getByTestId('trade-submit').click();
+    await ticket.getByRole('status').waitFor();
+    await page.getByTestId('quote-eur_try').click();
+    await ticket.getByRole('textbox').fill('250000');
+    await ticket.getByTestId('trade-submit').click();
+    await ticket.getByRole('status').waitFor();
+    await page.getByTestId('market-news').getByText('euro aldı').first().waitFor();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/piyasa-doviz-alim-${size}.png` });
+    await ticket.getByRole('radio', { name: 'Sat' }).click();
+    await ticket.getByRole('textbox').fill('5000000');
+    await ticket.getByText('Şu an en fazla', { exact: false }).waitFor();
+    await ticket.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/piyasa-satis-sinir-${size}.png` });
+    await page.getByTestId('market-news').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/piyasa-portfoy-haberler-${size}.png` });
+    // Sell back so the shared market is left near equilibrium.
+    await ticket.getByRole('textbox').fill('250000');
+    await ticket.getByTestId('trade-submit').click();
+    await ticket.getByText('satıldı', { exact: false }).waitFor();
+    await page.goto('/#/piyasa/konut');
+    await page.getByText('2+1 daire m² fiyatı').waitFor();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/piyasa-konut-${size}.png` });
+    await page.goto('/#/sirketim');
+    await page.getByText('Döviz ve emtia').first().waitFor();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/sirketim-varliklar-${size}.png` });
   });
 
   test('account and offline', async ({ page, browser }, info) => {

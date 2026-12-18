@@ -43,6 +43,7 @@ describe('netWorth', () => {
       land: 0n,
       construction: 0n,
       units: 0n,
+      holdings: 0n,
       debt: 0n,
       total: START_CASH,
     });

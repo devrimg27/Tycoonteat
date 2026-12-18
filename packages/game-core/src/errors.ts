@@ -25,7 +25,9 @@ export type GameErrorCode =
   | 'NOT_ENOUGH_CREDIT'
   | 'POSITION_TAKEN'
   | 'NOT_UNDER_CONSTRUCTION'
-  | 'SPEED_UP_LIMIT';
+  | 'SPEED_UP_LIMIT'
+  | 'POSITION_LIMIT'
+  | 'NOT_ENOUGH_HOLDINGS';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

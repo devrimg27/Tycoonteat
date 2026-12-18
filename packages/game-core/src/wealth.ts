@@ -1,8 +1,9 @@
 /** Net worth and the rich list. */
-import { BP_ONE, REFERENCE_USD_TRY_KURUS, kurusToUsdCents, loanInterest } from '@tycoon/economy';
+import { BP_ONE, loanInterest } from '@tycoon/economy';
 import { RICH_LIST_NPCS } from './game.config';
 import { unitValue } from './market';
 import { receivables } from './selectors';
+import { holdingsValue, toUsdCents } from './trading';
 import type { GameState, Loan } from './types';
 
 /** What a loan costs to clear at `nowMs`: principal plus interest for the whole days it ran. */
@@ -31,13 +32,15 @@ export interface NetWorth {
   construction: bigint;
   /** Finished units that are unsold or rented, at market value without saturation. */
   units: bigint;
+  /** FX, gold and materials held, at the quoted market prices. */
+  holdings: bigint;
   /** Bank loans with the interest accrued so far. */
   debt: bigint;
   total: bigint;
 }
 
 /**
- * Net worth: cash + receivables + land + work in progress + finished stock − debt. A listed or sold unit
+ * Net worth: cash + receivables + land + work in progress + finished stock + market holdings − debt. A listed or sold unit
  * is counted only through its payments, never twice.
  */
 export function netWorth(state: GameState): NetWorth {
@@ -65,20 +68,22 @@ export function netWorth(state: GameState): NetWorth {
   }
   const owed = receivables(state);
   const debt = outstandingDebt(state);
+  const held = holdingsValue(state);
   return {
     cash: state.cash,
     receivables: owed,
     land,
     construction,
     units,
+    holdings: held,
     debt,
-    total: state.cash + owed + land + construction + units - debt,
+    total: state.cash + owed + land + construction + units + held - debt,
   };
 }
 
-/** Net worth in US dollar cents at the reference rate. */
+/** Net worth in US dollar cents at the shared market's dollar rate. */
 export function netWorthUsdCents(state: GameState): bigint {
-  return kurusToUsdCents(netWorth(state).total, REFERENCE_USD_TRY_KURUS);
+  return toUsdCents(state, netWorth(state).total);
 }
 
 export interface RichListEntry {

@@ -4,7 +4,6 @@
  */
 import {
   BP_ONE,
-  BASE_CONSTRUCTION_COST_PER_M2,
   SALE_MODES,
   SUBCONTRACTOR_PROFILES,
   TARGET_BUYERS,
@@ -48,6 +47,7 @@ import { withMilestone } from './milestones';
 import { managerIn } from './managers';
 import { afterUnitCommitted } from './office';
 import { currentSeller, isRefusing } from './sellers';
+import { baseCostPerM2 } from './trading';
 import type {
   GameState,
   InboxMessage,
@@ -175,10 +175,10 @@ export function plannedSoil(plot: Plot): SoilType {
   return plot.survey?.reported ?? 'firm';
 }
 
-function costInput(plot: Plot, input: StartProjectInput) {
+function costInput(state: GameState, plot: Plot, input: StartProjectInput) {
   return {
     mix: input.mix,
-    baseCostPerM2: BASE_CONSTRUCTION_COST_PER_M2,
+    baseCostPerM2: baseCostPerM2(state),
     quality: input.quality,
     subcontractor: SUBCONTRACTOR_PROFILES[input.subcontractor],
     amenities: input.amenities,
@@ -189,7 +189,7 @@ function costInput(plot: Plot, input: StartProjectInput) {
 /** Cost of a project: construction cost plus the foundation adjustment for the known soil. */
 export function projectCost(state: GameState, input: StartProjectInput): bigint {
   const plot = mustFind(state.plots, input.plotId, 'Plot');
-  return economyProjectCost(costInput(plot, input)).total;
+  return economyProjectCost(costInput(state, plot, input)).total;
 }
 
 /** Units of each type listed for sale in a district. */
@@ -211,7 +211,7 @@ export function previewProject(state: GameState, input: StartProjectInput): Proj
   const plot = mustFind(state.plots, input.plotId, 'Plot');
   const district = mustFind(state.districts, plot.districtId, 'District');
   return projectPreview({
-    ...costInput(plot, input),
+    ...costInput(state, plot, input),
     landownerShareBp: plot.landShareBp,
     demand: district.demand,
     unitsOnSale: listedByType(state, plot.districtId),
@@ -256,7 +256,7 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
   const plot = validateProject(state, input);
   const district = mustFind(state.districts, plot.districtId, 'District');
   const subcontractor = SUBCONTRACTOR_PROFILES[input.subcontractor];
-  const cost = economyProjectCost(costInput(plot, input));
+  const cost = economyProjectCost(costInput(state, plot, input));
   let next = spend(state, cost.total, 'construction');
   const grossM2 = mixGrossM2(input.mix);
   const durationDays = constructionDurationDays({

@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// The game API (apps/server) is reached on the same origin under /api.
-const api = { '/api': { target: process.env['API_URL'] ?? 'http://localhost:3000' } };
+// The game API (apps/server) is reached on the same origin under /api (WebSocket included).
+const api = { '/api': { target: process.env['API_URL'] ?? 'http://localhost:3000', ws: true } };
 
 export default defineConfig({
   plugins: [react()],

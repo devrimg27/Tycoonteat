@@ -2,6 +2,7 @@
  * The game server's HTTP API, as the client sees it. The server owns the game: the client sends
  * intents and shows the state it gets back.
  */
+import type { MarketAsset } from '@tycoon/economy';
 import {
   decodeBigints,
   encodeIntent,
@@ -27,6 +28,17 @@ export interface Account {
   googleClientId: string | null;
 }
 
+/** A filled market order, as the server reports it. */
+export interface Fill {
+  asset: MarketAsset;
+  quantity: bigint;
+  total: bigint;
+  avgPrice: bigint;
+  priceBefore: bigint;
+  newPrice: bigint;
+  impactBp: number;
+}
+
 export interface Session {
   token: string;
   account: Account;
@@ -38,6 +50,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     readonly snapshot: Snapshot | null = null,
+    /** For MARKET_CAP: the largest order (lots) the market would take now. */
+    readonly maxQuantity: bigint | null = null,
   ) {
     super(code);
     this.name = 'ApiError';
@@ -55,6 +69,29 @@ export interface GameServer {
   getGame(token: string): Promise<Snapshot>;
   act(token: string, version: number, intent: Intent, key: string): Promise<Snapshot>;
   importSave(token: string, save: string, savedAtRealMs: number, key: string): Promise<Snapshot>;
+  /** A market order of `quantity` lots (negative sells) on the shared market. */
+  trade(
+    token: string,
+    version: number,
+    asset: MarketAsset,
+    quantity: bigint,
+    key: string,
+  ): Promise<Snapshot & { fill: Fill | null }>;
+}
+
+/** Reads the fill of an order answer (bigints travel as decimal strings). */
+export function parseFill(raw: unknown): Fill | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const f = raw as Record<string, string | number>;
+  return {
+    asset: f['asset'] as MarketAsset,
+    quantity: BigInt(f['quantity'] as string),
+    total: BigInt(f['total'] as string),
+    avgPrice: BigInt(f['avgPrice'] as string),
+    priceBefore: BigInt(f['priceBefore'] as string),
+    newPrice: BigInt(f['newPrice'] as string),
+    impactBp: f['impactBp'] as number,
+  };
 }
 
 /** Parses a game answer: the state is embedded as a save (bigints tagged). */
@@ -86,14 +123,20 @@ export function httpServer(
     if (res.ok) return text;
     let code = 'generic';
     let snapshot: Snapshot | null = null;
+    let maxQuantity: bigint | null = null;
     try {
-      const parsed = JSON.parse(text, decodeBigints) as { error?: unknown; state?: unknown };
+      const parsed = JSON.parse(text, decodeBigints) as {
+        error?: unknown;
+        state?: unknown;
+        maxQuantity?: unknown;
+      };
       if (typeof parsed.error === 'string') code = parsed.error;
       if (parsed.state !== undefined) snapshot = parseSnapshot(text);
+      if (typeof parsed.maxQuantity === 'string') maxQuantity = BigInt(parsed.maxQuantity);
     } catch {
       // Not our JSON (a proxy error page): keep the generic code.
     }
-    throw new ApiError(res.status, code, snapshot);
+    throw new ApiError(res.status, code, snapshot, maxQuantity);
   }
 
   const json = async <T>(text: Promise<string>): Promise<T> => JSON.parse(await text) as T;
@@ -122,6 +165,15 @@ export function httpServer(
           body: `{"version":${version},"intent":${encodeIntent(intent)}}`,
         }),
       ),
+    trade: async (token, version, asset, quantity, key) => {
+      const body = await call('POST', '/market/orders', {
+        token,
+        key,
+        body: JSON.stringify({ version, asset, quantity: quantity.toString() }),
+      });
+      const parsed = JSON.parse(body) as { fill?: unknown };
+      return { ...parseSnapshot(body), fill: parseFill(parsed.fill) };
+    },
     importSave: (token, save, savedAtRealMs, key) =>
       snapshot(
         call('POST', '/game/import', { token, key, body: JSON.stringify({ save, savedAtRealMs }) }),

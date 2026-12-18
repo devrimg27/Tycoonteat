@@ -19,3 +19,4 @@ export * from './office';
 export * from './loans';
 export * from './milestones';
 export * from './managers';
+export * from './exchange';

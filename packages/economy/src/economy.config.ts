@@ -17,8 +17,8 @@ export const KURUS_PER_TL = 100n;
 export const CENTS_PER_USD = 100n;
 
 /**
- * Reference USD/TRY rate in kuruş per dollar (₺42.50). Used for net worth in USD until the shared
- * FX market (Part 10) sets the rate.
+ * Reference USD/TRY rate in kuruş per dollar (₺42.50): the dollar's equilibrium on the shared
+ * FX market (MARKET.assets.usd_try) and the rate of the NPC rich list.
  */
 export const REFERENCE_USD_TRY_KURUS = 4_250n;
 
@@ -636,4 +636,119 @@ export const SPEED_UP = {
   costBp: 1_500,
   /** Pushes allowed per project. */
   maxPerProject: 2,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Shared markets: FX, gold and building materials (exchange.ts)
+// ---------------------------------------------------------------------------
+
+/** Assets every player trades on the one shared server-side market. */
+export const MARKET_ASSETS = ['usd_try', 'eur_try', 'gold', 'rebar', 'cement'] as const;
+
+export interface MarketAssetConfig {
+  /**
+   * Units in one tradable lot: 1,000 dollars or euros (so FX prices keep four decimals of a lira),
+   * 1 g of gold, 1 t of rebar or cement. Prices are per lot; quantities are whole lots.
+   */
+  lotSize: bigint;
+  /** Price the market returns to, in kuruş per lot. */
+  equilibrium: bigint;
+  /** k in P_new = P × (1 + k × Q / D), in bp (10,000 = 1.0). */
+  impactBp: number;
+  /** Market depth D (lots) with no active players. */
+  baseDepth: bigint;
+  /** Depth each active player adds: more players, deeper market, smaller moves per trade. */
+  depthPerPlayer: bigint;
+  /** Share of the gap to equilibrium closed every tick (mean reversion). */
+  reversionBp: number;
+  /** Largest allowed deviation from equilibrium; orders that would go further are refused. */
+  capBp: number;
+  /** Deviation beyond which the central bank trades against the move (0 = no central bank). */
+  interventionBp: number;
+  /** Share of the deviation beyond `interventionBp` the central bank removes in one tick. */
+  interventionPullBp: number;
+  /** NPC traders move the price by a random amount in [-noiseBp, +noiseBp] each tick. */
+  noiseBp: number;
+  /** Largest holding one player may have (lots). */
+  positionLimit: bigint;
+}
+
+export const MARKET = {
+  /** Real milliseconds between market ticks (noise, mean reversion, central bank). */
+  tickMs: 10_000,
+  /** A trade that moves its price at least this much is announced in the news ticker. */
+  newsMinImpactBp: 50,
+  /** A player counts as active for market depth if their game changed within this time. */
+  activeWindowMs: 24 * 60 * 60 * 1000,
+  /** Test bound: after a shock, the price is back within `bandBp` of equilibrium in `ticks` ticks. */
+  recovery: { bandBp: 100, ticks: 120 },
+  /** Share of construction cost that follows each material's price (the rest is labour etc.). */
+  costShareBp: { rebar: 1_200, cement: 800 },
+  assets: {
+    usd_try: {
+      lotSize: 1_000n,
+      equilibrium: REFERENCE_USD_TRY_KURUS * 1_000n, // ₺42,50 per dollar
+      impactBp: 10_000,
+      baseDepth: 40_000_000n, // $40 Mr
+      depthPerPlayer: 4_000n, // $4 Mn
+      reversionBp: 500,
+      capBp: 1_500,
+      interventionBp: 500,
+      interventionPullBp: 5_000,
+      noiseBp: 8,
+      positionLimit: 1_000_000n, // $1 Mr
+    },
+    eur_try: {
+      lotSize: 1_000n,
+      equilibrium: 4_950_000n, // ₺49,50 per euro
+      impactBp: 10_000,
+      baseDepth: 30_000_000n,
+      depthPerPlayer: 3_000n,
+      reversionBp: 500,
+      capBp: 1_500,
+      interventionBp: 500,
+      interventionPullBp: 5_000,
+      noiseBp: 8,
+      positionLimit: 800_000n,
+    },
+    gold: {
+      lotSize: 1n,
+      equilibrium: 545_000n, // ₺5.450 per gram
+      impactBp: 10_000,
+      baseDepth: 400_000_000n, // 400 t
+      depthPerPlayer: 40_000n,
+      reversionBp: 400,
+      capBp: 2_000,
+      interventionBp: 0,
+      interventionPullBp: 0,
+      noiseBp: 12,
+      positionLimit: 10_000_000n, // 10 t
+    },
+    rebar: {
+      lotSize: 1n,
+      equilibrium: 2_500_000n, // ₺25.000 per ton
+      impactBp: 10_000,
+      baseDepth: 20_000_000n,
+      depthPerPlayer: 2_000n,
+      reversionBp: 400,
+      capBp: 2_500,
+      interventionBp: 0,
+      interventionPullBp: 0,
+      noiseBp: 15,
+      positionLimit: 400_000n,
+    },
+    cement: {
+      lotSize: 1n,
+      equilibrium: 300_000n, // ₺3.000 per ton
+      impactBp: 10_000,
+      baseDepth: 60_000_000n,
+      depthPerPlayer: 6_000n,
+      reversionBp: 400,
+      capBp: 2_500,
+      interventionBp: 0,
+      interventionPullBp: 0,
+      noiseBp: 15,
+      positionLimit: 2_000_000n,
+    },
+  } satisfies Record<(typeof MARKET_ASSETS)[number], MarketAssetConfig>,
 } as const;

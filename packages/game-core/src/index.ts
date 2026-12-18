@@ -21,3 +21,4 @@ export * from './managers';
 export * from './speedUp';
 export * from './automation';
 export * from './intents';
+export * from './trading';

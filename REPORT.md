@@ -552,7 +552,7 @@ pnpm --filter @tycoon/web e2e      # builds, serves on :4173, runs Playwright (i
 
 ## Part 9 — server and cloud save
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
@@ -642,4 +642,99 @@ pnpm --filter @tycoon/server dev               # API on :3000
 pnpm --filter @tycoon/web dev                  # http://localhost:5173 (proxies /api to :3000)
 pnpm --filter @tycoon/web e2e                  # starts a test API on :3100 and the built app on :4173
 docker compose up -d --build                   # everything incl. the daily backup into ./backups
+```
+
+## Part 10 — shared markets
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **One global market on the server** for USD/TRY, EUR/TRY, gram gold, rebar and cement (`packages/economy/src/exchange.ts`, settings in `MARKET` in `economy.config.ts`).
+  - Prices are kuruş per lot (FX lot = 1,000 units, gold 1 g, rebar and cement 1 t). Quantities are whole lots.
+  - **Price impact** `P_new = P · (1 + k·Q/D)`. The move is exact and rounded against the trader. Depth `D = baseDepth + depthPerPlayer · active players` (games active in the last 24 h).
+  - **Average fill with slippage**: `total = Q · (P + P_new) / 2`, rounded up for a buy and down for a sell. Property tests show that splitting an order is never cheaper and that a round trip never makes money.
+  - **Cap**: an order that would push the price outside equilibrium ± `capBp` is refused (`MARKET_CAP`) with the largest quantity that still fits.
+  - **Every tick** (10 s): NPC trader noise (±8–15 bp), mean reversion (4–5 % of the gap), then the NPC central bank for FX (beyond ±5 % it takes back half of the excess and makes news), then the band clamp.
+  - **Position limits** per player per asset (e.g. $1 billion, €800 million, 10 t gold).
+- **Commodity prices feed construction costs for every player.** The construction cost index is `10000 + 1200·Δrebar + 800·Δcement` (in bp of the change against equilibrium). It scales the base cost per m² of every new project and of the designer preview.
+- **game-core (schema v6)**: `state.market` (the server's prices) and `state.holdings` (amount and cost basis). New: `applyTrade` (cash, position limit and holdings checks), `setMarket`, `baseCostPerM2`. Net worth includes holdings, and the USD net worth uses the live USD/TRY rate.
+- **Server**
+  - Tables `market_assets`, `market_prices` (history), `market_trades` (the audit log: account, quantity, total, price before and after, depth, idempotency key) and `market_news`. Migration `0001_market.sql`.
+  - `POST /api/market/orders` with `Idempotency-Key` and version check. It locks the game row, then the asset row, and fills at the server price. Refusals change nothing.
+  - The ticker runs on every server but each tick is applied once (the tick number is stored on the row). Missed ticks catch up analytically (`revertTicks`, O(log n)).
+  - Live prices, trades and news go over WebSocket (`/api/market/live`), fanned out between servers through Redis pub/sub.
+  - Old price history (3 days) and news (7 days) are pruned. Trades are kept.
+- **UI**
+  - Piyasa now has two tabs.
+  - **Döviz ve emtia**: live status, active players, cost index, and five quotes with a one-hour line and change. The order ticket has buy/sell and a live preview (average price, total, price impact, holdings, remaining limit, cap warning). There are also the portfolio (cost, value, profit) and the market news.
+  - **Konut**: the earlier housing tables.
+  - The news ticker shows market news live, for example "Bir oyuncu 292 milyon dolarlık euro aldı, kur %0,8 yükseldi.", plus the USD and EUR rates.
+  - Şirketim's net worth chart has a "Döviz ve emtia" slice.
+
+**Simulation test required by the plan** (`packages/economy/test/exchange.test.ts`)
+
+- The setup: 1,000 bots trade small random orders every tick while one whale buys as much as it may for 60 ticks; then 120 recovery ticks. Each of the 5 assets × 3 seeds runs.
+- **Configured cap** (`capBp`): FX 1,500 bp, gold 2,000 bp, rebar and cement 2,500 bp.
+  - In every run the whale reached exactly the cap and never went beyond it.
+  - It was refused 60 times out of 60 when it asked for more.
+- **Recovery**: X = `MARKET.recovery.bandBp` = 100 bp and N = `MARKET.recovery.ticks` = 120 ticks.
+  - After 120 ticks the gap was 0–83 bp in every run, within the 100 bp band.
+
+**Tests**
+
+| Package / suite    | Tests                               |
+| ------------------ | ----------------------------------- |
+| packages/economy   | 223 passed                          |
+| packages/game-core | 201 passed                          |
+| apps/server        | 58 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 78 passed                           |
+| Playwright e2e     | 60 passed (30 tests × 2 viewports)  |
+
+- The server market tests cover:
+  - exact fills and the trade log;
+  - idempotent replay;
+  - refusals that change nothing (version, cash, holdings, position limit, cap);
+  - 9 tampered bodies, plus a missing key and no auth;
+  - concurrent trades chaining in the audit log;
+  - material prices reaching project costs;
+  - ticks applied once, catch-up and central bank news;
+  - the live WebSocket feed.
+- The new e2e `market.spec.ts` buys dollars: cash drops by exactly the fill, the position appears and the price rises. Then a whale's euro order appears as news in another browser's ticker without a reload.
+- `sales.spec`, `construction.spec` and `shell.spec` now read the server's live market for their expectations, because construction costs and the dollar rate move.
+
+**Coverage:** packages/economy and packages/game-core 100 % statements, branches, functions and lines.
+
+**Screen render time** (5,000 units, worst of 3): every screen commits in at most 36 ms.
+
+**Screenshots** (`reports/part-10/`, each in `1280x720` and `844x390`, checked visually):
+
+- `piyasa-*`: market tab;
+- `piyasa-doviz-alim-*`: after a buy, with a position and news;
+- `piyasa-satis-sinir-*`: sell ticket with the cap warning;
+- `piyasa-portfoy-haberler-*`: portfolio and news;
+- `piyasa-konut-*`: housing tab;
+- `sirketim-varliklar-*`: net worth with holdings.
+
+All earlier screens were retaken in the same folder.
+
+**Known limits**
+
+- There are no short positions and no leverage: you can only sell what you hold.
+- News is made for moves of 50 bp or more and for central bank interventions. Smaller trades only move the price.
+- "Active players" counts games touched in the last 24 hours, which includes guests.
+- The client shows prices from the WebSocket feed. If the feed is down, the ticket still works and fills at the server price, but the preview may lag.
+- In e2e, `vite preview`'s proxy logs `ECONNRESET` when a test closes a browser with an open WebSocket. This is harmless.
+
+**Commands**
+
+```
+pnpm install
+docker compose up -d db redis
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+export DATABASE_URL=postgres://tycoon:tycoon@localhost:5432/tycoon REDIS_URL=redis://localhost:6379
+pnpm --filter @tycoon/server db:migrate        # adds the market tables
+pnpm --filter @tycoon/server dev               # API + market ticker + WebSocket on :3000
+pnpm --filter @tycoon/web dev                  # http://localhost:5173/#/piyasa (proxies /api incl. WebSocket)
+pnpm --filter @tycoon/web e2e
 ```

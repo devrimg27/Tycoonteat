@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { formatTL } from '@tycoon/economy';
+import { formatTL, formatUSD } from '@tycoon/economy';
 import {
   accruedRent,
   advance,
   collectIncome,
+  netWorthUsdCents,
   RICH_LIST_NPCS,
   type GameState,
 } from '@tycoon/game-core';
-import { midGameState, openWithSave } from './fixtures';
+import { midGameState, openWithSave, savedState } from './fixtures';
 
 test('a first visit starts a new game with ₺10 Mn on day 1 at the bottom of the rich list', async ({
   page,
@@ -16,7 +17,12 @@ test('a first visit starts a new game with ₺10 Mn on day 1 at the bottom of th
   await expect(page.getByTestId('cash')).toHaveText('₺10\u00a0Mn');
   await expect(page.getByTestId('day')).toHaveText('1');
   await expect(page.getByTestId('rank')).toHaveText(`#${RICH_LIST_NPCS.length + 1}`);
-  await expect(page.getByTestId('net-worth')).toHaveText('$235.294,12');
+  // ₺10 Mn in dollars at the live USD/TRY rate of the shared market (~$235.000).
+  await expect(async () => {
+    const shown = await page.getByTestId('net-worth').textContent();
+    expect(shown).toBe(formatUSD(netWorthUsdCents(await savedState(page))));
+  }).toPass();
+  await expect(page.getByTestId('net-worth')).toHaveText(/^\$23[0-9]\.[0-9]{3},[0-9]{2}$/);
   await expect(page.getByTestId('unread')).toHaveText('1');
   await expect(page.getByRole('heading', { name: 'Şehrim' })).toBeVisible();
 });
@@ -44,7 +50,7 @@ test('the inbox is a docked panel: the screen stays usable while it is open', as
   await expect(panel).toContainText('Konteyner ofisine hoş geldin');
   // Navigation still works with the panel open.
   await page.getByRole('link', { name: 'Piyasa' }).click();
-  await expect(page.getByRole('heading', { name: 'Piyasa' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Piyasa' })).toBeVisible();
   await expect(panel).toBeVisible();
   await panel.getByRole('button', { name: /hoş geldin/ }).click();
   await expect(page.getByTestId('unread')).toHaveCount(0);

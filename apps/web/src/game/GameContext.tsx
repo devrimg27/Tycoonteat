@@ -13,9 +13,17 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import type { MarketAsset } from '@tycoon/economy';
 import type { GameErrorCode, GameState, Intent } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
-import { ApiError, type Account, type GameServer, type Snapshot, type TokenStore } from './api';
+import {
+  ApiError,
+  type Account,
+  type Fill,
+  type GameServer,
+  type Snapshot,
+  type TokenStore,
+} from './api';
 import type { SaveStorage } from './storage';
 
 /** How often the screen fetches the game from the server while visible (real ms). */
@@ -34,7 +42,8 @@ export type ClientErrorCode =
   | 'EMAIL_TAKEN'
   | 'BAD_EMAIL'
   | 'WEAK_PASSWORD'
-  | 'GOOGLE_TAKEN';
+  | 'GOOGLE_TAKEN'
+  | 'MARKET_CAP';
 
 export type ErrorCode = GameErrorCode | ClientErrorCode | 'generic';
 
@@ -47,6 +56,8 @@ export interface GameApi {
    * was refused (the reason is in `error` and the screen shows the server's current game).
    */
   act: (intent: Intent) => Promise<GameState | null>;
+  /** Sends a market order (lots; negative sells). The fill comes from the shared market. */
+  trade: (asset: MarketAsset, quantity: bigint) => Promise<TradeOutcome>;
   /** Last error, if any (cleared on the next successful action). */
   error: ErrorCode | null;
   dismissError: () => void;
@@ -59,6 +70,10 @@ export interface GameApi {
   /** Signs out; the device starts over with a new guest account. */
   signOut: () => Promise<void>;
 }
+
+export type TradeOutcome =
+  | { ok: true; fill: Fill | null }
+  | { ok: false; /** For MARKET_CAP: the most the market takes now. */ maxQuantity: bigint | null };
 
 const GameContext = createContext<GameApi | null>(null);
 
@@ -224,28 +239,34 @@ export function GameProvider({
     };
   }, [ready, server, syncMs]);
 
-  const act = useCallback(
-    (intent: Intent): Promise<GameState | null> => {
+  /**
+   * Runs one server call after the previous one finished, on the version that one produced.
+   * Network failures are retried with the same idempotency key; a refusal shows the server's game.
+   */
+  const send = useCallback(
+    <T extends Snapshot>(
+      call: (current: Loaded, key: string) => Promise<T>,
+    ): Promise<{ ok: true; result: T } | { ok: false; error: unknown }> => {
       busyRef.current += 1;
-      const run = async (): Promise<GameState | null> => {
+      const run = async (): Promise<{ ok: true; result: T } | { ok: false; error: unknown }> => {
         const key = newKey();
         for (let attempt = 1; ; attempt++) {
           const current = loadedRef.current;
-          if (current === null) return null;
+          if (current === null) return { ok: false, error: null };
           try {
-            const snapshot = await server.act(current.token, current.snapshot.version, intent, key);
-            show({ ...current, snapshot });
+            const result = await call(current, key);
+            show({ ...current, snapshot: result });
             setError(null);
-            return snapshot.state;
+            return { ok: true, result };
           } catch (e) {
             if (e instanceof ApiError) {
               if (e.snapshot !== null) show({ ...current, snapshot: e.snapshot });
               setError(codeOf(e));
-              return null;
+              return { ok: false, error: e };
             }
             if (attempt >= ACTION_ATTEMPTS) {
               setError('NETWORK');
-              return null;
+              return { ok: false, error: e };
             }
             await sleep(300 * 2 ** (attempt - 1));
           }
@@ -257,7 +278,29 @@ export function GameProvider({
         busyRef.current -= 1;
       });
     },
-    [server, newKey, sleep, show],
+    [newKey, sleep, show],
+  );
+
+  const act = useCallback(
+    async (intent: Intent): Promise<GameState | null> => {
+      const outcome = await send((current, key) =>
+        server.act(current.token, current.snapshot.version, intent, key),
+      );
+      return outcome.ok ? outcome.result.state : null;
+    },
+    [server, send],
+  );
+
+  const trade = useCallback(
+    async (asset: MarketAsset, quantity: bigint): Promise<TradeOutcome> => {
+      const outcome = await send((current, key) =>
+        server.trade(current.token, current.snapshot.version, asset, quantity, key),
+      );
+      if (outcome.ok) return { ok: true, fill: outcome.result.fill };
+      const maxQuantity = outcome.error instanceof ApiError ? outcome.error.maxQuantity : null;
+      return { ok: false, maxQuantity };
+    },
+    [server, send],
   );
 
   const refreshAccount = useCallback(
@@ -359,6 +402,7 @@ export function GameProvider({
         version: loaded.snapshot.version,
         account: loaded.account,
         act,
+        trade,
         error,
         dismissError,
         linkEmail,

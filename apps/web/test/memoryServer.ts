@@ -3,9 +3,12 @@
  * apps/server (guest, versions, idempotency, import once) using the same game-core functions; the
  * real server is tested against PostgreSQL in apps/server/test.
  */
+import { equilibriumPrices, marketDepth, quoteOrder, type MarketPrices } from '@tycoon/economy';
 import {
   GameError,
   applyIntent,
+  applyTrade,
+  setMarket,
   loadGame,
   newGame,
   passTime,
@@ -33,6 +36,8 @@ interface Stored {
 
 export interface MemoryServer extends GameServer {
   clock: { now: number };
+  /** The shared market of this test server. */
+  prices: MarketPrices;
   games: Map<string, Stored>;
   tokens: Map<string, string>;
   calls: string[];
@@ -42,6 +47,7 @@ export interface MemoryServer extends GameServer {
 
 export function memoryServer(seed = 3, nowMs = 1_000): MemoryServer {
   const clock = { now: nowMs };
+  const prices = equilibriumPrices();
   const games = new Map<string, Stored>();
   const tokens = new Map<string, string>();
   const calls: string[] = [];
@@ -63,7 +69,7 @@ export function memoryServer(seed = 3, nowMs = 1_000): MemoryServer {
   const snapshot = (g: Stored): Snapshot => ({
     version: g.version,
     serverNowMs: clock.now,
-    state: passTime(g.state, clock.now - g.savedAt),
+    state: setMarket(passTime(g.state, clock.now - g.savedAt), prices),
   });
   const account = (id: string): Account => {
     const g = games.get(id)!;
@@ -84,6 +90,7 @@ export function memoryServer(seed = 3, nowMs = 1_000): MemoryServer {
 
   return {
     clock,
+    prices,
     games,
     tokens,
     calls,
@@ -161,6 +168,38 @@ export function memoryServer(seed = 3, nowMs = 1_000): MemoryServer {
       g.importOpen = false;
       g.keys.set(key, g.version);
       return snapshot(g);
+    },
+    trade: async (token, version, asset, quantity, key) => {
+      enter('trade');
+      const [, g] = gameOf(token);
+      if (g.keys.has(key)) return { ...snapshot(g), fill: null };
+      if (version !== g.version) throw new ApiError(409, 'VERSION_CONFLICT', snapshot(g));
+      const now = snapshot(g);
+      const quote = quoteOrder(asset, prices[asset], marketDepth(asset, games.size), quantity);
+      if (!quote.ok) throw new ApiError(422, quote.reason, now, quote.maxQuantity);
+      try {
+        g.state = applyTrade(now.state, { asset, quantity, total: quote.total });
+      } catch (e) {
+        if (e instanceof GameError) throw new ApiError(422, e.code, now);
+        throw e;
+      }
+      const priceBefore = prices[asset];
+      prices[asset] = quote.newPrice;
+      g.savedAt = clock.now;
+      g.version += 1;
+      g.keys.set(key, g.version);
+      return {
+        ...snapshot(g),
+        fill: {
+          asset,
+          quantity,
+          total: quote.total,
+          avgPrice: quote.avgPrice,
+          priceBefore,
+          newPrice: quote.newPrice,
+          impactBp: quote.impactBp,
+        },
+      };
     },
     importSave: async (token, save, savedAtRealMs, key) => {
       enter('importSave');

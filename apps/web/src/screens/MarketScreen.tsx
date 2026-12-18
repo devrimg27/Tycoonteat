@@ -1,7 +1,11 @@
-import { REFERENCE_USD_TRY_KURUS, UNIT_TYPES, formatTL, formatTLFull } from '@tycoon/economy';
+import { useEffect, useState } from 'react';
+import { UNIT_TYPES, formatTL, formatTLFull } from '@tycoon/economy';
+import { ExchangeView } from '../components/ExchangeView';
 import { Icon } from '../components/Icon';
 import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
+import { formatQuote } from '../game/exchange';
+import { useMarket } from '../game/marketFeed';
 import { districtMonthlyDemand } from '../game/plots';
 import { listingsByDistrict } from '../game/ticker';
 import { tr } from '../i18n/tr';
@@ -11,7 +15,60 @@ export function barPercent(value: bigint, max: bigint): number {
   return max <= 0n ? 0 : Number((value * 1_000n) / max) / 10;
 }
 
+export const MARKET_TABS = {
+  exchange: '#/piyasa',
+  housing: '#/piyasa/konut',
+} as const;
+
+export type MarketTab = keyof typeof MARKET_TABS;
+
+/** Piyasa tab for a location hash. */
+export function marketTab(hash: string): MarketTab {
+  return hash.startsWith(MARKET_TABS.housing) ? 'housing' : 'exchange';
+}
+
+function useMarketTab() {
+  const [tab, setTab] = useState(() => marketTab(window.location.hash));
+  useEffect(() => {
+    const onHash = () => setTab(marketTab(window.location.hash));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  return tab;
+}
+
 export function MarketScreen() {
+  const { state } = useGame();
+  const { snapshot } = useMarket();
+  const tab = useMarketTab();
+  const usd = snapshot?.prices.usd_try ?? state.market.usd_try;
+  return (
+    <section className="screen" aria-labelledby="market-title">
+      <div className="screen-head">
+        <h1 id="market-title">{tr.market.title}</h1>
+        <p className="rate">
+          <Icon name="cash" size={16} />
+          {tr.market.rate}: <strong data-testid="head-rate">{formatQuote('usd_try', usd)}</strong>
+        </p>
+      </div>
+      <nav className="chips tabs" aria-label={tr.market.title}>
+        {(['exchange', 'housing'] as const).map((id) => (
+          <a
+            key={id}
+            href={MARKET_TABS[id]}
+            className={`chip${tab === id ? ' active' : ''}`}
+            aria-current={tab === id ? 'page' : undefined}
+          >
+            {tr.market.tabs[id]}
+          </a>
+        ))}
+      </nav>
+      {tab === 'housing' ? <HousingView /> : <ExchangeView />}
+    </section>
+  );
+}
+
+function HousingView() {
   const { state } = useGame();
   const listings = listingsByDistrict(state);
   const districts = Object.values(state.districts);
@@ -21,14 +78,7 @@ export function MarketScreen() {
   );
   const maxDemand = Math.max(0, ...districts.map((d) => districtMonthlyDemand(state, d.id)));
   return (
-    <section className="screen" aria-labelledby="market-title">
-      <div className="screen-head">
-        <h1 id="market-title">{tr.market.title}</h1>
-        <p className="rate">
-          <Icon name="cash" size={16} />
-          {tr.market.referenceRate}: <strong>{formatTLFull(REFERENCE_USD_TRY_KURUS)}</strong>
-        </p>
-      </div>
+    <>
       <div className="card-grid two">
         <article className="card chart-card">
           <h2>{tr.market.priceChart}</h2>
@@ -108,7 +158,7 @@ export function MarketScreen() {
           </tbody>
         </table>
       </div>
-      <p className="muted small">{tr.market.referenceNote}</p>
-    </section>
+      <p className="muted small">{tr.market.housingNote}</p>
+    </>
   );
 }

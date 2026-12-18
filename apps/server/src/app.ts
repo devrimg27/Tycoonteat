@@ -1,8 +1,10 @@
 /** The HTTP API. Every game change is an intent; the server owns the state. */
 import compress from '@fastify/compress';
+import websocket from '@fastify/websocket';
 import { eq } from 'drizzle-orm';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
+import { MARKET, MARKET_ASSETS, isMarketAsset, positionLimit } from '@tycoon/economy';
 import { GameError, parseIntent } from '@tycoon/game-core';
 import type { Config } from './config';
 import type { Db } from './db/client';
@@ -18,6 +20,8 @@ import {
   type GameSnapshot,
 } from './games';
 import type { GoogleVerifier } from './google';
+import { LiveHub, liveJson, publish } from './live';
+import { executeTrade, marketView, priceHistory, recentNews } from './market';
 import { hashPassword, verifyPassword } from './passwords';
 import { createSession, deleteSession, resolveSession, underRateLimit } from './sessions';
 
@@ -30,6 +34,13 @@ export interface AppDeps {
   /** Null when Google sign-in is not configured. */
   google: GoogleVerifier | null;
 }
+
+/** The market chart covers this much real time, thinned to this many points per asset. */
+export const HISTORY_WINDOW_MS = 60 * 60_000;
+export const HISTORY_POINTS = 120;
+export const NEWS_ON_OPEN = 20;
+/** Largest order size accepted (lots); the band refuses far smaller orders anyway. */
+const MAX_ORDER_DIGITS = 12;
 
 /** Login attempts allowed per email and per address in one window. */
 export const LOGIN_LIMIT = 10;
@@ -121,6 +132,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const { db, redis, config, now } = deps;
   const app = Fastify({ bodyLimit: MAX_BODY, logger: false, trustProxy: config.trustProxy });
   await app.register(compress, { threshold: 4_096 });
+
+  await app.register(websocket);
+  const hub = new LiveHub(redis.duplicate());
+  await hub.start();
+  app.addHook('onClose', () => hub.stop());
 
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ApiError) {
@@ -350,6 +366,83 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       }
     },
   );
+
+  /** Everything a market screen needs on open: prices, depth, chart history, recent news. */
+  async function marketSnapshot() {
+    const nowMs = now();
+    return {
+      ...(await marketView(db, nowMs)),
+      tickMs: MARKET.tickMs,
+      lotSizes: Object.fromEntries(MARKET_ASSETS.map((a) => [a, MARKET.assets[a].lotSize])),
+      positionLimits: Object.fromEntries(MARKET_ASSETS.map((a) => [a, positionLimit(a)])),
+      history: await priceHistory(db, nowMs, HISTORY_WINDOW_MS, HISTORY_POINTS),
+      news: await recentNews(db, NEWS_ON_OPEN),
+    };
+  }
+
+  app.get('/api/market', async (_request, reply) =>
+    reply.type('application/json').send(liveJson(await marketSnapshot())),
+  );
+
+  /** Live prices and news. Public: the market is the same for everyone. */
+  app.get('/api/market/live', { websocket: true }, (socket) => {
+    hub.add(socket);
+    socket.on('close', () => hub.remove(socket));
+    marketSnapshot().then(
+      (snapshot) => socket.send(liveJson({ type: 'snapshot', snapshot })),
+      (e: unknown) => {
+        app.log.error(e);
+        socket.close(1011);
+      },
+    );
+  });
+
+  app.post('/api/market/orders', { preHandler: authenticate }, async (request, reply) => {
+    const key = idempotencyKey(request);
+    exactBody(request.body, ['version', 'asset', 'quantity']);
+    const version = field(request.body, 'version');
+    if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) {
+      fail(400, 'BAD_REQUEST');
+    }
+    const asset = field(request.body, 'asset');
+    if (!isMarketAsset(asset)) fail(400, 'BAD_REQUEST');
+    const raw = field(request.body, 'quantity');
+    const digits = new RegExp(`^-?[1-9][0-9]{0,${MAX_ORDER_DIGITS - 1}}$`);
+    if (typeof raw !== 'string' || !digits.test(raw)) fail(400, 'BAD_REQUEST');
+    const bodyHash = requestHash(JSON.stringify(request.body));
+    const result = await executeTrade(
+      db,
+      request.accountId,
+      { key, bodyHash, version, asset, quantity: BigInt(raw) },
+      now(),
+    );
+    switch (result.kind) {
+      case 'applied': {
+        const { fill, news } = result;
+        await publish(redis, {
+          type: 'trade',
+          atMs: result.snapshot.serverNowMs,
+          asset,
+          price: fill.newPrice,
+        });
+        if (news !== null) await publish(redis, { type: 'news', item: news });
+        return sendSnapshot(reply, 200, result.snapshot, {
+          fill: JSON.parse(liveJson(fill)) as unknown,
+        });
+      }
+      case 'replayed':
+        return sendSnapshot(reply, 200, result.snapshot, { replayed: true });
+      case 'conflict':
+        return sendSnapshot(reply, 409, result.snapshot, { error: 'VERSION_CONFLICT' });
+      case 'refused':
+        return sendSnapshot(reply, 422, result.snapshot, {
+          error: result.code,
+          ...(result.maxQuantity === null ? {} : { maxQuantity: result.maxQuantity.toString() }),
+        });
+      case 'key_reused':
+        return fail(422, 'IDEMPOTENCY_KEY_REUSED');
+    }
+  });
 
   return app;
 }

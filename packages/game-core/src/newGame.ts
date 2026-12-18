@@ -5,6 +5,7 @@
 import {
   UNIT_TYPES,
   applyBp,
+  equilibriumPrices,
   createRng,
   TITLE_STATUSES,
   plotAskingPrice,
@@ -30,9 +31,10 @@ import { GameError } from './errors';
 import { defaultPolicy } from './managers';
 import { noMilestones } from './milestones';
 import { createSeller } from './sellers';
+import { noHoldings } from './trading';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export interface NewGameOptions {
   seed: number;
@@ -169,5 +171,7 @@ export function newGame(options: NewGameOptions): GameState {
     candidates: [],
     policies: Object.fromEntries(Object.keys(districts).map((id) => [id, defaultPolicy()])),
     decisions: [],
+    market: equilibriumPrices(),
+    holdings: noHoldings(),
   };
 }

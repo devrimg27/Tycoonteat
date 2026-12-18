@@ -1,7 +1,9 @@
 /** News ticker items built from the real game state. */
-import { REFERENCE_USD_TRY_KURUS, formatTLFull } from '@tycoon/economy';
+import { formatTLFull } from '@tycoon/economy';
 import type { GameState } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
+import { formatQuote, newsText } from './exchange';
+import type { MarketNews } from './marketFeed';
 import { messageText } from './messages';
 
 /** Number of listed units per district. */
@@ -15,8 +17,11 @@ export function listingsByDistrict(state: GameState): Record<string, number> {
   return counts;
 }
 
-/** Ticker lines: the latest company news, the reference rate and each district's market. */
-export function tickerItems(state: GameState): string[] {
+/**
+ * Ticker lines: the latest company news, the latest shared-market news, the dollar and euro
+ * rates the server quoted, and each district's housing market.
+ */
+export function tickerItems(state: GameState, marketNews: readonly MarketNews[] = []): string[] {
   const listings = listingsByDistrict(state);
   const latest = state.inbox
     .slice(-3)
@@ -30,5 +35,8 @@ export function tickerItems(state: GameState): string[] {
       listings[d.id] ?? 0,
     ),
   );
-  return [...latest, tr.ticker.referenceRate(formatTLFull(REFERENCE_USD_TRY_KURUS)), ...districts];
+  const rates = (['usd_try', 'eur_try'] as const).map((asset) =>
+    tr.ticker.rate(tr.exchange.pairs[asset], formatQuote(asset, state.market[asset])),
+  );
+  return [...latest, ...marketNews.slice(0, 2).map(newsText), ...rates, ...districts];
 }

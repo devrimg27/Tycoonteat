@@ -11,12 +11,14 @@ import {
   newGame,
   passTime,
   saveGame,
+  setMarket,
   type GameState,
   type Intent,
 } from '@tycoon/game-core';
-import { MILESTONE_KINDS } from '@tycoon/economy';
+import { MILESTONE_KINDS, type MarketPrices } from '@tycoon/economy';
 import type { Db } from './db/client';
 import { accounts, games, idempotencyKeys } from './db/schema';
+import { readPrices } from './market';
 
 /** A game as the API returns it: the state at `serverNowMs` and its version. */
 export interface GameSnapshot {
@@ -38,13 +40,17 @@ export type ImportResult =
   | { kind: 'closed' }
   | { kind: 'key_reused' };
 
-type GameRow = typeof games.$inferSelect;
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+export type GameRow = typeof games.$inferSelect;
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
-/** The state of a stored game advanced to `nowMs`. */
-export function advanced(row: Pick<GameRow, 'state' | 'savedAtRealMs'>, nowMs: number): GameState {
+/** The state of a stored game advanced to `nowMs`, priced at the shared market's `prices`. */
+export function advanced(
+  row: Pick<GameRow, 'state' | 'savedAtRealMs'>,
+  nowMs: number,
+  prices: MarketPrices,
+): GameState {
   const state = loadGame(row.state);
-  return passTime(state, Math.max(0, nowMs - row.savedAtRealMs));
+  return setMarket(passTime(state, Math.max(0, nowMs - row.savedAtRealMs)), prices);
 }
 
 export function requestHash(body: string): string {
@@ -67,7 +73,7 @@ export async function createGame(
   });
 }
 
-async function lockGame(tx: Tx, accountId: string): Promise<GameRow> {
+export async function lockGame(tx: Tx, accountId: string): Promise<GameRow> {
   const [row] = await tx.select().from(games).where(eq(games.accountId, accountId)).for('update');
   if (row === undefined) throw new Error(`account ${accountId} has no game`);
   return row;
@@ -88,7 +94,10 @@ export async function syncGame(
   const [row] = await db.select().from(games).where(eq(games.accountId, accountId));
   if (row === undefined) throw new Error(`account ${accountId} has no game`);
   const before = loadGame(row.state);
-  const state = passTime(before, Math.max(0, nowMs - row.savedAtRealMs));
+  const state = setMarket(
+    passTime(before, Math.max(0, nowMs - row.savedAtRealMs)),
+    await readPrices(db),
+  );
   // A milestone the player is about to see is stored at once: its time depends on when it was
   // noticed, so a later recomputation from an older checkpoint could move it.
   const newMilestone = MILESTONE_KINDS.some(
@@ -110,7 +119,7 @@ export async function syncGame(
 }
 
 /** A stored request with this key: the same body is a replay, another body is an error. */
-async function previous(
+export async function previous(
   tx: Tx,
   accountId: string,
   key: string,
@@ -124,7 +133,7 @@ async function previous(
   return found.requestHash === hash ? 'same' : 'other';
 }
 
-async function store(
+export async function store(
   tx: Tx,
   accountId: string,
   state: GameState,
@@ -159,7 +168,7 @@ export async function applyAction(
     const row = await lockGame(tx, accountId);
     const seen = await previous(tx, accountId, input.key, input.bodyHash);
     if (seen === 'other') return { kind: 'key_reused' };
-    const state = advanced(row, nowMs);
+    const state = advanced(row, nowMs, await readPrices(tx));
     const snapshot = (s: GameState, version: number): GameSnapshot => ({
       version,
       serverNowMs: nowMs,
@@ -206,12 +215,16 @@ export async function importLocalSave(
     if (seen === 'same') {
       return {
         kind: 'replayed',
-        snapshot: { version: row.version, serverNowMs: nowMs, state: advanced(row, nowMs) },
+        snapshot: {
+          version: row.version,
+          serverNowMs: nowMs,
+          state: advanced(row, nowMs, await readPrices(tx)),
+        },
       };
     }
     if (row.importClosed || row.version !== 0) return { kind: 'closed' };
     const savedAt = Math.min(Math.max(0, input.savedAtRealMs), nowMs);
-    const state = passTime(local, nowMs - savedAt);
+    const state = setMarket(passTime(local, nowMs - savedAt), await readPrices(tx));
     const version = row.version + 1;
     await store(tx, accountId, state, version, nowMs, { importClosed: true });
     await tx.update(accounts).set({ importedLocalSave: true }).where(eq(accounts.id, accountId));

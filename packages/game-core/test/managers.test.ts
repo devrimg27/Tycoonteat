@@ -767,12 +767,12 @@ describe('save', () => {
       delete p['pace'];
       delete p['managerId'];
     }
-    for (const key of ['managers', 'candidates', 'policies', 'decisions']) {
+    for (const key of ['managers', 'candidates', 'policies', 'decisions', 'market', 'holdings']) {
       Reflect.deleteProperty(json, key);
     }
     json.schemaVersion = 4;
     const loaded = loadGame(JSON.stringify(json));
-    expect(loaded.schemaVersion).toBe(5);
+    expect(loaded.schemaVersion).toBe(6);
     expect(loaded.managers).toEqual({});
     expect(loaded.candidates).toEqual([]);
     expect(loaded.decisions).toEqual([]);

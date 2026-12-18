@@ -307,7 +307,8 @@ describe('importing a local save', () => {
     expect(res.statusCode).toBe(200);
     const body = snapshot(res.body);
     expect(body.version).toBe(1);
-    expect(body.state).toEqual(passTime(local.state, 2 * MINUTE));
+    // Priced at the shared market's current quotes (other tests may have moved them).
+    expect(body.state).toEqual({ ...passTime(local.state, 2 * MINUTE), market: body.state.market });
     const replay = await importSave(token, saveGame(local.state), local.savedAtRealMs, key);
     expect(snapshot(replay.body)).toMatchObject({ replayed: true, version: 1 });
     const second = await importSave(token, saveGame(local.state), local.savedAtRealMs);
@@ -335,7 +336,8 @@ describe('importing a local save', () => {
     const token = await guest(h);
     const local = localSave();
     const res = await importSave(token, saveGame(local.state), h.clock.now + 10 * MINUTE);
-    expect(snapshot(res.body).state).toEqual(passTime(local.state, 0));
+    const imported = snapshot(res.body).state;
+    expect(imported).toEqual({ ...passTime(local.state, 0), market: imported.market });
     expect(snapshot(res.body).state.nowMs).toBe(local.state.nowMs);
   });
 

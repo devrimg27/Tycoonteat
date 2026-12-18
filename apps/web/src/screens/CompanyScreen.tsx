@@ -128,6 +128,7 @@ function Overview() {
     { label: tr.company.land, value: worth.land, color: '#d9542b' },
     { label: tr.company.construction, value: worth.construction, color: '#7b5ea7' },
     { label: tr.company.units, value: worth.units, color: '#1f6fb2' },
+    { label: tr.company.holdings, value: worth.holdings, color: '#0f8a9c' },
   ];
   return (
     <div className="card-grid two">

@@ -7,7 +7,6 @@
  */
 import { expect, test } from '@playwright/test';
 import {
-  BASE_CONSTRUCTION_COST_PER_M2,
   SUBCONTRACTOR_PROFILES,
   applyBp,
   formatTL,
@@ -20,6 +19,7 @@ import {
   STARTER_PLOTS,
   askBuyer,
   bankOffer,
+  baseCostPerM2,
   newGame,
   startBuyerTalk,
   takeLoan,
@@ -63,10 +63,12 @@ test('new game → buy plot → design → build → sell all → profit matches
   const bought = await savedState(page);
   const owned = bought.plots[plot.id]!;
   const district = bought.districts[owned.districtId]!;
-  const previewOf = (mix: Record<UnitType, number>) =>
+  // Construction costs follow the shared rebar and cement prices, which the server ticks every
+  // ten seconds: the project was priced on the market of one of the two reads around its start.
+  const previewOf = (mix: Record<UnitType, number>, market: GameState) =>
     projectPreview({
       mix,
-      baseCostPerM2: BASE_CONSTRUCTION_COST_PER_M2,
+      baseCostPerM2: baseCostPerM2(market),
       quality: 'standard',
       subcontractor: SUBCONTRACTOR_PROFILES.standard,
       amenities: [],
@@ -84,8 +86,10 @@ test('new game → buy plot → design → build → sell all → profit matches
   expect(await closeMilestones(page, 'İlk projen başladı!')).toEqual(['İlk projen başladı!']);
   const started = await savedState(page);
   const project = Object.values(started.projects)[0]!;
-  const expected = previewOf(project.mix);
-  expect(project.cost).toBe(expected.cost);
+  const candidates = [previewOf(project.mix, bought), previewOf(project.mix, started)];
+  const expected = candidates.find((c) => c.cost === project.cost);
+  expect(expected?.cost).toBe(project.cost);
+  if (expected === undefined) throw new Error('project cost matches neither market');
 
   // Closed until the building is finished, then every unit is listed from the project page.
   const hash = page.url().slice(page.url().indexOf('#'));

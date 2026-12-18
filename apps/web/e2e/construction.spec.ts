@@ -10,11 +10,12 @@ import {
   buyPlot,
   newGame,
   previewProject,
+  setMarket,
   startProject,
   type StartProjectInput,
 } from '@tycoon/game-core';
 import { defaultDesign } from '../src/game/projects';
-import { closeMilestones, milestonesSeen, openWithSave, rewindSave } from './fixtures';
+import { closeMilestones, milestonesSeen, openWithSave, rewindSave, savedState } from './fixtures';
 
 const DAYS = 600;
 
@@ -39,7 +40,9 @@ test('design → preview → build → presales close → cash matches the simul
     amenities: ['security'],
     saleMode: 'presale',
   };
-  const expected = previewProject(state, input);
+  // Construction costs follow the shared rebar and cement prices: the expectations use the
+  // server's market, read again until it matches the screen (the server ticks every 10 s).
+  const onMarket = async () => setMarket(state, (await savedState(page)).market);
 
   await openWithSave(page, state, Date.now(), `#/projeler/tasarla/${plot.id}`);
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '2+1 çıkar' }).click();
@@ -57,18 +60,28 @@ test('design → preview → build → presales close → cash matches the simul
   await page.getByRole('radio', { name: 'Ön satış' }).click();
 
   const preview = page.getByTestId('preview');
-  await expect(preview.getByTestId('preview-cost')).toContainText(formatTL(expected.cost));
-  await expect(preview.getByTestId('preview-duration')).toContainText(
-    `${expected.durationDays} gün`,
-  );
-  await expect(preview.getByTestId('preview-net')).toContainText(formatTL(expected.netRevenue));
-  await expect(preview.getByTestId('preview-profit')).toContainText(formatTL(expected.profit));
-  await expect(preview.getByTestId('preview-after-tax')).toContainText(
-    formatTL(expected.profitAfterTax),
-  );
+  const text = (id: string) => preview.getByTestId(id).textContent();
+  let expected = previewProject(state, input);
+  await expect(async () => {
+    expected = previewProject(await onMarket(), input);
+    expect(await text('preview-cost')).toContain(formatTL(expected.cost));
+    expect(await text('preview-duration')).toContain(`${expected.durationDays} gün`);
+    expect(await text('preview-net')).toContain(formatTL(expected.netRevenue));
+    expect(await text('preview-profit')).toContain(formatTL(expected.profit));
+    expect(await text('preview-after-tax')).toContain(formatTL(expected.profitAfterTax));
+  }).toPass();
 
+  const before = await onMarket();
   await page.getByRole('button', { name: 'İnşaata başla' }).click();
   await expect(page).toHaveURL(/#\/projeler\/pr\d+$/);
+  const after = await onMarket();
+  // The project was priced on the market of one of the two reads around its start.
+  const started = (await savedState(page)).projects;
+  const cost = Object.values(started)[0]!.cost;
+  const priced = [before, after].find(
+    (s) => Object.values(startProject(s, input).projects)[0]!.cost === cost,
+  )!;
+  expect(priced).toBeDefined();
   await closeMilestones(page, 'İlk projen başladı!');
   await expect(page.getByTestId('phase-foundation')).toHaveClass(/active/);
   const units = page.locator('tbody tr');
@@ -85,7 +98,7 @@ test('design → preview → build → presales close → cash matches the simul
   await expect(units.filter({ hasText: 'Satıldı' })).toHaveCount(expected.saleUnits);
 
   // The same project simulated in node ends with the same cash: everything has settled.
-  const simulated = advance(startProject(state, input), DAYS * state.msPerGameDay);
+  const simulated = advance(startProject(priced, input), DAYS * state.msPerGameDay);
   await expect(page.getByTestId('cash')).toContainText(formatTL(simulated.cash));
   expect(simulated.cash - state.cash).toBeGreaterThan(0n);
 });

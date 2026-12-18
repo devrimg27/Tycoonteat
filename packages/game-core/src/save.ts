@@ -2,12 +2,13 @@
  * Save/load as JSON with a schema version and a migration hook. Bigints are encoded as
  * {"$bigint": "<digits>"} so no money ever passes through a float.
  */
-import { BP_ONE, createRng } from '@tycoon/economy';
+import { BP_ONE, createRng, equilibriumPrices } from '@tycoon/economy';
 import { GameError } from './errors';
 import { idNumber } from './ids';
 import { defaultPolicy } from './managers';
 import { SCHEMA_VERSION } from './newGame';
 import { createSeller } from './sellers';
+import { noHoldings } from './trading';
 import type { GameState } from './types';
 
 /** A migration upgrades a raw save of version N to version N + 1. */
@@ -136,12 +137,21 @@ export function migrateV4ToV5(raw: Record<string, unknown>): Record<string, unkn
   return { ...raw, projects, managers: {}, candidates: [], policies, decisions: [] };
 }
 
+/**
+ * Version 5 → 6 (Part 10): the game gains the shared market's prices (at equilibrium until the
+ * server quotes them) and empty holdings.
+ */
+export function migrateV5ToV6(raw: Record<string, unknown>): Record<string, unknown> {
+  return { ...raw, market: equilibriumPrices(), holdings: noHoldings() };
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1ToV2,
   2: migrateV2ToV3,
   3: migrateV3ToV4,
   4: migrateV4ToV5,
+  5: migrateV5ToV6,
 };
 
 const BIGINT_TAG = '$bigint';

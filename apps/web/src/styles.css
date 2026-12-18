@@ -3381,3 +3381,227 @@ p.bad {
 .offline-card button {
   align-self: center;
 }
+
+/* Piyasa → Döviz ve emtia */
+.exchange-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.live-dot::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--yellow);
+}
+
+.live-dot.live::before {
+  background: var(--green);
+  box-shadow: 0 0 0 3px var(--green-soft);
+}
+
+.live-dot.offline::before {
+  background: var(--terracotta);
+}
+
+.exchange-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.quote-board ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quote {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px minmax(96px, auto);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.quote:hover {
+  border-color: var(--line);
+}
+
+.quote.active {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.quote-name,
+.quote-price {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.quote-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quote-price {
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.sparkline {
+  width: 100%;
+}
+
+.sparkline polyline {
+  stroke: var(--muted);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.sparkline.up polyline {
+  stroke: var(--green);
+}
+
+.sparkline.down polyline {
+  stroke: var(--terracotta);
+}
+
+span.good {
+  color: #1d6b48;
+}
+
+span.bad {
+  color: #b5401b;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.segmented button {
+  padding: 6px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.segmented button.active.buy {
+  background: var(--green);
+  color: #fff;
+}
+
+.segmented button.active.sell {
+  background: var(--terracotta);
+  color: #fff;
+}
+
+.order-qty {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.order-qty input {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.order-preview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.order-preview div {
+  display: flex;
+  flex-direction: column;
+}
+
+.order-preview dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.order-preview dd {
+  margin: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-ticket .primary {
+  align-self: stretch;
+  background: linear-gradient(180deg, #38b07c, var(--green));
+  box-shadow: 0 2px 6px rgb(46 158 107 / 35%);
+}
+
+.order-ticket .primary.sell {
+  background: linear-gradient(180deg, #e46a44, var(--terracotta));
+  box-shadow: 0 2px 6px rgb(217 84 43 / 35%);
+}
+
+.order-ticket .primary:disabled {
+  background: #e7ebf0;
+  box-shadow: none;
+}
+
+.news-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+@media (max-width: 1023px), (max-height: 559px) {
+  .exchange-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  }
+
+  .quote {
+    grid-template-columns: minmax(0, 1fr) 72px minmax(88px, auto);
+    gap: 6px;
+  }
+}
