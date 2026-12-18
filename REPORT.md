@@ -741,7 +741,7 @@ pnpm --filter @tycoon/web e2e
 
 ## Part 11 — rich list, finance, rivals
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
