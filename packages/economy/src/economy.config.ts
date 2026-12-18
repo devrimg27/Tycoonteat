@@ -539,3 +539,101 @@ export const MILESTONES = {
   /** Gain in net worth over the starting capital that counts as the first million: ₺1,000,000. */
   firstMillionGain: 100_000_000n,
 } as const;
+
+// ---------------------------------------------------------------------------
+// Managers (managers.ts)
+// ---------------------------------------------------------------------------
+
+/** Manager jobs: a site chief runs the sites of a district, a general manager picks projects. */
+export const MANAGER_ROLES = ['site_chief', 'general_manager'] as const;
+
+/** Manager character: takes bold bets, saves money, or pushes sales. */
+export const MANAGER_TRAITS = ['risk_taker', 'saver', 'salesperson'] as const;
+
+export const MANAGERS = {
+  /** Highest manager level. */
+  maxLevel: 5,
+  /** Experience needed for each level (index = level − 1). */
+  levelXp: [0, 3, 8, 15, 25],
+  /** Monthly salary at level 1 per role. */
+  baseMonthlySalary: { site_chief: 12_000_000n, general_manager: 25_000_000n },
+  /** Salary multiplier per level (index = level − 1). */
+  levelSalaryBp: [10_000, 13_500, 18_000, 24_000, 32_000],
+  /** Salary multiplier per trait: salespeople ask more, savers less. */
+  traitSalaryBp: { risk_taker: 10_000, saver: 9_000, salesperson: 11_000 },
+  /** A candidate's demand varies by up to this share around the list salary. */
+  salarySpreadBp: 1_000,
+  /** Salaries are rounded to this step: ₺100. */
+  salaryStep: 10_000n,
+  /** Highest level a fresh candidate can have. */
+  maxCandidateLevel: 3,
+  /** Relative weights of candidate levels 1..maxCandidateLevel. */
+  candidateLevelWeights: [6, 3, 1],
+  /** Candidates a recruiter search brings. */
+  candidatesPerSearch: 4,
+  /** Recruiter fee per search. */
+  recruiterFee: 2_500_000n,
+  /** Severance on firing, in months of salary. */
+  severanceMonths: 1,
+  /** Site-event delay a site chief saves per level. */
+  chiefDelayCutBpPerLevel: 800,
+  /** Hidden-defect chance a site chief's supervision removes per level. */
+  chiefDefectCutBpPerLevel: 1_000,
+  /** Target buyer groups a general manager compares, per level (index = level − 1). */
+  buyersConsidered: [1, 2, 3, 4, 4],
+  /** Extra cash a saver keeps beyond the policy reserve, as a share of the project cost. */
+  saverCashBufferBp: 2_000,
+  /** Asking premium a salesperson sets on the projects they start. */
+  salespersonPremiumBp: 300,
+  /** Most decisions kept in the company's decision log. */
+  logLimit: 200,
+} as const;
+
+/**
+ * What each trait prefers when a general manager designs a project; the first option the district
+ * policy allows is taken. Target buyers are compared in the listed order.
+ */
+export const MANAGER_PREFERENCES = {
+  risk_taker: {
+    quality: ['premium', 'luxury', 'standard', 'economy'],
+    subcontractor: ['premium', 'standard', 'cheap'],
+    saleMode: ['completion', 'hold', 'presale'],
+    buyers: ['upscale', 'family', 'investor', 'first_home'],
+    amenities: true,
+  },
+  saver: {
+    quality: ['economy', 'standard', 'premium', 'luxury'],
+    subcontractor: ['cheap', 'standard', 'premium'],
+    saleMode: ['presale', 'completion', 'hold'],
+    buyers: ['first_home', 'investor', 'family', 'upscale'],
+    amenities: false,
+  },
+  salesperson: {
+    quality: ['standard', 'premium', 'economy', 'luxury'],
+    subcontractor: ['standard', 'premium', 'cheap'],
+    saleMode: ['completion', 'presale', 'hold'],
+    buyers: ['family', 'first_home', 'investor', 'upscale'],
+    amenities: true,
+  },
+} as const;
+
+/** Unit types a project for each buyer group repeats, in order, until the plot is full. */
+export const MIX_PATTERNS = {
+  first_home: ['1+1', '2+1'],
+  family: ['2+1', '3+1', '2+1'],
+  investor: ['1+1', '1+1', '2+1'],
+  upscale: ['3+1', 'luxury'],
+} as const;
+
+// ---------------------------------------------------------------------------
+// Speeding up a site (managers.ts)
+// ---------------------------------------------------------------------------
+
+export const SPEED_UP = {
+  /** Share of the remaining time an overtime push removes. */
+  cutBp: 2_500,
+  /** Overtime cost as a share of the project cost still to be worked off. */
+  costBp: 1_500,
+  /** Pushes allowed per project. */
+  maxPerProject: 2,
+} as const;

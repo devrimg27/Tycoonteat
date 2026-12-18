@@ -5,7 +5,7 @@
  * 2. Sales office: open it, hire an agent, let buyers arrive, negotiate with a walk-in buyer.
  * 3. Bank: take a loan and repay it early.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
   BASE_CONSTRUCTION_COST_PER_M2,
   SUBCONTRACTOR_PROFILES,
@@ -20,7 +20,6 @@ import {
   STARTER_PLOTS,
   askBuyer,
   bankOffer,
-  loadGame,
   newGame,
   startBuyerTalk,
   takeLoan,
@@ -29,6 +28,7 @@ import {
 import {
   closeMilestones,
   milestonesSeen,
+  savedState,
   midGameState,
   openWithSave,
   rewindSave,
@@ -37,25 +37,6 @@ import {
 const SEED = 2;
 const DAY = 60_000;
 const NONE: Record<UnitType, number> = { '1+1': 0, '2+1': 0, '3+1': 0, luxury: 0 };
-
-/** The game state the app has saved. */
-async function savedState(page: Page): Promise<GameState> {
-  const json = await page.evaluate(async () => {
-    const open = indexedDB.open('tycoon', 1);
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      open.onsuccess = () => resolve(open.result);
-      open.onerror = () => reject(open.error);
-    });
-    const record = await new Promise<{ json: string }>((resolve, reject) => {
-      const get = db.transaction('saves').objectStore('saves').get('current');
-      get.onsuccess = () => resolve(get.result as { json: string });
-      get.onerror = () => reject(get.error);
-    });
-    db.close();
-    return record.json;
-  });
-  return loadGame(json);
-}
 
 /** Closes milestone cards until `last` has been shown, returning every title seen on the way. */
 test('new game → buy plot → design → build → sell all → profit matches packages/economy', async ({

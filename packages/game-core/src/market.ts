@@ -10,6 +10,8 @@ import {
   negotiatedProceeds,
   saleProceeds,
   timeToSellDays,
+  workDaysDone,
+  workProgressBp,
   type SaleProceeds,
 } from '@tycoon/economy';
 import { mustFind } from './errors';
@@ -55,7 +57,35 @@ export function revealedDelayDays(project: Project): number {
 
 /** Finish the player expects: the planned finish plus the delays revealed so far. */
 export function expectedFinishAtMs(project: Project, msPerGameDay: number): number {
-  return project.plannedFinishAtMs + revealedDelayDays(project) * msPerGameDay;
+  return (
+    project.plannedFinishAtMs +
+    revealedDelayDays(project) * msPerGameDay -
+    (project.pace?.shiftMs ?? 0)
+  );
+}
+
+/**
+ * Work progress (bp) the player sees at `nowMs`: elapsed time minus the delays revealed so far, over
+ * the planned work. After an overtime push the rest runs linearly from the progress at the push to
+ * the finish the player now expects.
+ */
+export function workProgressBpAt(project: Project, nowMs: number, msPerGameDay: number): number {
+  if (project.status === 'completed') return BP_ONE;
+  const pace = project.pace;
+  if (pace === null) {
+    const delays = project.siteEvents
+      .filter((e) => e.revealed)
+      .map((e) => ({
+        wallDay: (e.atMs - project.startedAtMs) / msPerGameDay,
+        delayDays: e.delayDays,
+      }));
+    const elapsed = (nowMs - project.startedAtMs) / msPerGameDay;
+    return workProgressBp(workDaysDone(elapsed, delays), project.durationDays);
+  }
+  const span = expectedFinishAtMs(project, msPerGameDay) - pace.atMs;
+  if (span <= 0) return BP_ONE;
+  const done = Math.max(0, Math.min(span, nowMs - pace.atMs));
+  return pace.progressBp + Math.floor(((BP_ONE - pace.progressBp) * done) / span);
 }
 
 export interface ListingInput {

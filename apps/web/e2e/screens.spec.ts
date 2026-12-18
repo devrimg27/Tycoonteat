@@ -1,8 +1,8 @@
-/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-7). */
+/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-8). */
 import { test } from '@playwright/test';
 import { checkMilestones, type GameState } from '@tycoon/game-core';
 import { openCity, tapLot } from './city-helpers';
-import { cityState, midGameState, openWithSave } from './fixtures';
+import { cityState, managedState, midGameState, openWithSave } from './fixtures';
 
 const SCREENS = [
   ['sehrim', '#/sehrim'],
@@ -13,7 +13,7 @@ const SCREENS = [
   ['zenginler', '#/zenginler'],
 ] as const;
 
-const OUT = '../../reports/part-7';
+const OUT = '../../reports/part-8';
 
 test.describe('screenshots', () => {
   test.use({ reducedMotion: 'reduce' });
@@ -122,6 +122,49 @@ test.describe('screenshots', () => {
     await page.getByTestId('bank').scrollIntoViewIfNeeded();
     await page.waitForTimeout(150);
     await page.screenshot({ path: `${OUT}/sirketim-banka-${size}.png` });
+  });
+
+  test('managers and bulk actions', async ({ page }, info) => {
+    const size = info.project.name === 'desktop' ? '1280x720' : '844x390';
+    const state = managedState();
+    await openWithSave(page, state, undefined, '#/sirketim/yonetim');
+    await page
+      .getByTestId(/^manager-/)
+      .first()
+      .waitFor();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/sirketim-yonetim-${size}.png` });
+    await page
+      .getByTestId(/^candidate-/)
+      .first()
+      .scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/sirketim-adaylar-${size}.png` });
+    await page.getByTestId('policy-form').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/sirketim-politika-${size}.png` });
+    await page.getByTestId('decisions').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/sirketim-kararlar-${size}.png` });
+
+    await page.goto('/#/projeler');
+    const bulk = page.getByTestId('bulk-card');
+    await bulk.getByRole('button', { name: 'Hepsini seç' }).click();
+    await bulk.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/projeler-toplu-${size}.png` });
+
+    const site = Object.values(state.projects).find(
+      (p) => p.status === 'under_construction' && p.managerId !== null,
+    )!;
+    await page.goto(`/#/projeler/${site.id}`);
+    await page.getByRole('button', { name: /^Hızlandır · / }).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/proje-hizlandir-${size}.png` });
+
+    await page.getByRole('button', { name: /Gelen kutusu/ }).click();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/inbox-yonetici-${size}.png` });
   });
 
   test('milestone cards', async ({ page }, info) => {

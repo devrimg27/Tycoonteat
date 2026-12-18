@@ -10,7 +10,8 @@ import type {
   TitleStatus,
   UnitType,
 } from '@tycoon/economy';
-import type { SubcontractorTier } from '@tycoon/game-core';
+import type { DecisionKind, SubcontractorTier } from '@tycoon/game-core';
+import type { ManagerRole, ManagerTrait } from '@tycoon/economy';
 
 export const tr = {
   appName: "Türkiye'nin En Zenginleri",
@@ -244,6 +245,12 @@ export const tr = {
     pageOf: (from: number, to: number, total: number) => `${from}–${to} / ${total}`,
     defectNote:
       'Gizli kusurlu daireyi açıklamadan satarsan alıcı 2-6 hafta sonra tazminat ister ve itibarın düşer.',
+    early: (days: number) => `${days} gün erken`,
+    speedUp: (cost: string) => `Hızlandır · ${cost}`,
+    speedUpHint: (left: number) =>
+      `Fazla mesai kalan süreyi %25 kısaltır. Kalan hak: ${left}. Ön satış ödemeleri sözleşme tarihinde kalır.`,
+    spedUp: (count: number) => `${count} kez hızlandırıldı`,
+    manager: (name: string) => `Genel müdür ${name} başlattı`,
   },
   buyers: {
     first_home: 'İlk evini alan',
@@ -306,7 +313,7 @@ export const tr = {
     rentRate: 'Aylık kira geliri',
     pendingRent: 'Tahsil edilmemiş kira',
     autoCollect: 'Kira ve maaşlar her gün otomatik işlenir.',
-    payroll: 'Aylık danışman maaşı',
+    payroll: 'Aylık maaşlar',
     debt: 'Banka borcu',
     breakdown: 'Servet dağılımı',
     assets: 'Varlıklar',
@@ -362,6 +369,98 @@ export const tr = {
     loanRepaid: (amount: string) => `Kredi kapandı. Bankaya ödenen: ${amount}.`,
     loanLate: (amount: string) =>
       `Kredi vadesinde nakit yetmedi! Banka ${amount} çekti; kredi notun düştü.`,
+    managerReport: (parts: string, amount: string) =>
+      `Yöneticilerinin bugünkü kararları: ${parts}.${amount === '' ? '' : ` Harcanan: ${amount}.`}`,
+    managerLevel: (name: string, level: number, salary: string) =>
+      `${name} seviye ${level} oldu. Yeni maaş talebi: ${salary}/ay.`,
+    decisionCount: {
+      start_project: (n: number) => `${n} proje başlatıldı`,
+      speed_up: (n: number) => `${n} şantiye hızlandırıldı`,
+      repair: (n: number) => `${n} kusur onarıldı`,
+      disclose: (n: number) => `${n} kusurlu daire açıklanarak satışa çıktı`,
+    } satisfies Record<DecisionKind, (n: number) => string>,
+  },
+  management: {
+    tabs: { overview: 'Genel', management: 'Yönetim' },
+    staff: 'Yöneticiler',
+    noStaff: 'Henüz yöneticin yok. Aday arayıp işe al; tekrar eden işleri onlar yapsın.',
+    candidates: 'Adaylar',
+    noCandidates: 'Aday listesi boş. İşe alım ajansından aday iste.',
+    search: (fee: string) => `Aday ara · ${fee}`,
+    hire: 'İşe al',
+    fire: 'İşten çıkar',
+    fireHint: (severance: string) => `Kıdem tazminatı: ${severance}`,
+    salary: 'Maaş',
+    demand: 'Maaş talebi',
+    perMonth: (amount: string) => `${amount}/ay`,
+    level: (level: number) => `Seviye ${level}`,
+    xp: (xp: number, next: number | null) =>
+      next === null ? `${xp} proje · en üst seviye` : `${xp}/${next} proje`,
+    district: 'İlçe',
+    unassigned: 'Atanmadı',
+    status: {
+      idle: 'Görev bekliyor: bir ilçeye ata.',
+      working: 'Çalışıyor.',
+      cash: (amount: string) => `Nakit bekliyor: ${amount} olunca başlayacak.`,
+      no_profit: 'Bu politikayla kârlı proje bulamadı.',
+    },
+    roles: {
+      site_chief: 'Şantiye şefi',
+      general_manager: 'Genel müdür',
+    } satisfies Record<ManagerRole, string>,
+    roleHints: {
+      site_chief:
+        'Şantiyelerde gecikme ve kusuru azaltır; gecikmede fazla mesaiye, teslimde kusurlara karar verir.',
+      general_manager: 'İlçedeki boş arsalarda proje seçer ve inşaatı başlatır.',
+    } satisfies Record<ManagerRole, string>,
+    traits: {
+      risk_taker: 'Risk alan',
+      saver: 'Tutumlu',
+      salesperson: 'Satışçı',
+    } satisfies Record<ManagerTrait, string>,
+    traitHints: {
+      risk_taker: 'Büyük ve kaliteli projeler, hızlı taşeron; gecikmede hemen fazla mesai.',
+      saver: 'Ucuz seçenekler, ön satış, kenarda ek nakit; kusuru açıklayıp satar.',
+      salesperson: 'Hızlı satılan projeler, %3 yüksek fiyat; ön satışta gecikmeyi kapatır.',
+    } satisfies Record<ManagerTrait, string>,
+    decisions: 'Son kararlar',
+    noDecisions: 'Henüz karar yok.',
+    decisionKinds: {
+      start_project: 'Proje başlattı',
+      speed_up: 'Şantiyeyi hızlandırdı',
+      repair: 'Kusuru onardı',
+      disclose: 'Kusuru açıklayıp sattı',
+    } satisfies Record<DecisionKind, string>,
+  },
+  policy: {
+    title: 'İlçe politikaları',
+    hint: 'Yöneticiler sadece burada izin verdiklerinin içinde karar verir.',
+    qualities: 'İzin verilen kalite',
+    subcontractors: 'İzin verilen taşeron',
+    saleModes: 'İzin verilen satış şekli',
+    autoBuild: 'Genel müdür boş arsalarda inşaat başlatabilir',
+    speedUp: 'Şantiye şefi fazla mesai ödeyebilir',
+    disclose: 'Kusurlu daire indirimle, açıklanarak satılabilir',
+    reserve: 'Kenarda tutulacak nakit',
+    save: 'Kaydet',
+    applyAll: 'Tüm ilçelere uygula',
+    atLeastOne: 'Her grupta en az bir seçenek açık kalmalı.',
+    saved: 'Politika kaydedildi.',
+  },
+  bulk: {
+    title: 'Toplu işlemler',
+    speedAll: 'Tümünü hızlandır',
+    speedAllHint: (count: number, cost: string) =>
+      count === 0
+        ? 'Hızlandırılabilecek şantiye yok.'
+        : `${count} şantiyenin kalan süresi %25 kısalır. Fazla mesai: ${cost}.`,
+    build: 'Toplu inşaat',
+    buildHint: 'Seçtiğin arsalara aynı şablonla, arsayı dolduracak kadar daire.',
+    selectAll: 'Hepsini seç',
+    none: 'Boş arsan yok.',
+    start: (count: number) => `Seçili ${count} arsada başla`,
+    total: (count: number, cost: string) => `${count} proje · toplam ${cost}`,
+    skipped: (count: number) => `${count} arsaya nakit yetmiyor.`,
   },
   sales: {
     title: 'Satış',
@@ -463,6 +562,9 @@ export const tr = {
     NO_TALK: 'Ofiste görüşen alıcı yok.',
     LOAN_LIMIT: 'Bu tutar kredi limitini aşıyor.',
     NOT_ENOUGH_CREDIT: 'Kredi notun banka için yeterli değil.',
+    POSITION_TAKEN: 'Bu ilçede bu görevde zaten bir yönetici var.',
+    NOT_UNDER_CONSTRUCTION: 'Bu proje inşaat halinde değil.',
+    SPEED_UP_LIMIT: 'Bu şantiye daha fazla hızlandırılamaz.',
     INVALID_INPUT: 'Geçersiz değer.',
     generic: 'İşlem yapılamadı.',
   },

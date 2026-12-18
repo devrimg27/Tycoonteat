@@ -27,11 +27,12 @@ import {
   type DistrictSeed,
 } from './game.config';
 import { GameError } from './errors';
+import { defaultPolicy } from './managers';
 import { noMilestones } from './milestones';
 import { createSeller } from './sellers';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export interface NewGameOptions {
   seed: number;
@@ -164,5 +165,9 @@ export function newGame(options: NewGameOptions): GameState {
     loans: [],
     credit: { repaidLoans: 0, latePayments: 0 },
     milestones: noMilestones(),
+    managers: {},
+    candidates: [],
+    policies: Object.fromEntries(Object.keys(districts).map((id) => [id, defaultPolicy()])),
+    decisions: [],
   };
 }

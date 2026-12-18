@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatTL } from '@tycoon/economy';
 import { idNumber, type GameState, type Project, type Unit } from '@tycoon/game-core';
 import { BuildingArt } from '../components/BuildingArt';
+import { BulkActions } from '../components/BulkActions';
 import { Icon } from '../components/Icon';
 import { ProjectDesigner } from '../components/ProjectDesigner';
 import { ProjectDetail } from '../components/ProjectDetail';
@@ -121,6 +122,9 @@ function ProjectList() {
             ))}
           </div>
         </div>
+      )}
+      {(ready.length > 1 || projects.some((p) => p.status === 'under_construction')) && (
+        <BulkActions />
       )}
       {projects.length === 0 ? (
         <div className="card empty-card">

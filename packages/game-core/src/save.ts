@@ -5,6 +5,7 @@
 import { BP_ONE, createRng } from '@tycoon/economy';
 import { GameError } from './errors';
 import { idNumber } from './ids';
+import { defaultPolicy } from './managers';
 import { SCHEMA_VERSION } from './newGame';
 import { createSeller } from './sellers';
 import type { GameState } from './types';
@@ -116,11 +117,31 @@ export function migrateV3ToV4(raw: Record<string, unknown>): Record<string, unkn
   };
 }
 
+/**
+ * Version 4 → 5 (Part 8): projects gain an overtime count, a pace and a manager slot (none: the
+ * player started them); the company gains managers (none), candidates (none), the default policy in
+ * every district and an empty decision log.
+ */
+export function migrateV4ToV5(raw: Record<string, unknown>): Record<string, unknown> {
+  const projects: Record<string, Record<string, unknown>> = {};
+  for (const [id, project] of Object.entries(
+    raw['projects'] as Record<string, Record<string, unknown>>,
+  )) {
+    projects[id] = { ...project, speedUps: 0, pace: null, managerId: null };
+  }
+  const policies: Record<string, unknown> = {};
+  for (const id of Object.keys(raw['districts'] as Record<string, unknown>)) {
+    policies[id] = defaultPolicy();
+  }
+  return { ...raw, projects, managers: {}, candidates: [], policies, decisions: [] };
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1ToV2,
   2: migrateV2ToV3,
   3: migrateV3ToV4,
+  4: migrateV4ToV5,
 };
 
 const BIGINT_TAG = '$bigint';
@@ -211,6 +232,8 @@ const RECORD_FIELDS = [
   'units',
   'credit',
   'milestones',
+  'managers',
+  'policies',
 ] as const;
 
 /** Checks the top-level shape of a migrated save so a corrupt file fails loudly on load. */
@@ -231,7 +254,7 @@ export function assertStateShape(
   if (typeof raw['cash'] !== 'bigint') {
     throw new GameError('INVALID_INPUT', 'Save field cash must be a bigint');
   }
-  for (const field of ['inbox', 'loans'] as const) {
+  for (const field of ['inbox', 'loans', 'candidates', 'decisions'] as const) {
     if (!Array.isArray(raw[field])) {
       throw new GameError('INVALID_INPUT', `Save field ${field} must be an array`);
     }

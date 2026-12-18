@@ -39,7 +39,26 @@ async function pointOn(
   return inside ? { x: box.x + p.x, y: box.y + p.y } : null;
 }
 
-/** Taps the first lot matching `pick` that is visible and not hidden by a building in front. */
+/** Drags the camera so that `lot` comes to the middle of the canvas. */
+async function centerOn(page: Page, lot: CityLot): Promise<void> {
+  const box = (await page.getByTestId('city-view').locator('canvas').boundingBox())!;
+  const view = await currentView(page);
+  const c = isoPoint(lot.gx, lot.gy);
+  const p = toScreen(view, c.x, c.y - lotHeight(lot) / 2);
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + (box.width / 2 - p.x), from.y + (box.height / 2 - p.y), {
+    steps: 8,
+  });
+  await page.mouse.up();
+}
+
+/**
+ * Taps the first lot matching `pick` that is visible and not hidden by a building in front. When
+ * every match is outside the canvas (a small phone screen), the camera is dragged to the first
+ * one that is not hidden.
+ */
 export async function tapLot(
   page: Page,
   state: GameState,
@@ -47,12 +66,23 @@ export async function tapLot(
   districtId = 'kadikoy',
 ): Promise<CityLot> {
   const lots = districtLots(state, districtId);
-  for (const lot of lots.filter(pick)) {
+  const picked = lots.filter(pick);
+  for (const lot of picked) {
     const p = await pointOn(page, lots, lot);
     if (p !== null) {
       await page.mouse.click(p.x, p.y);
       return lot;
     }
   }
-  throw new Error('no tappable lot');
+  for (const lot of picked) {
+    const c = isoPoint(lot.gx, lot.gy);
+    if (lotAt(lots, c.x, c.y - lotHeight(lot) / 2)?.plotId !== lot.plotId) continue;
+    await centerOn(page, lot);
+    const p = await pointOn(page, lots, lot);
+    if (p !== null) {
+      await page.mouse.click(p.x, p.y);
+      return lot;
+    }
+  }
+  throw new Error(`no tappable lot among ${picked.length} matches`);
 }

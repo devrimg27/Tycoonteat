@@ -361,7 +361,7 @@ pnpm --filter @tycoon/web e2e                 # builds, serves on :4173, runs Pl
 
 ## Part 7 — city view
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
@@ -450,4 +450,102 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web dev                 # http://localhost:5173 → Şehrim
 pnpm --filter @tycoon/web e2e                 # builds, serves on :4173, runs Playwright (screenshots, perf, fps)
 cd apps/web && node scripts/build-atlas.ts    # regenerate the placeholder atlas
+```
+
+## Part 8 — managers and automation
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Managers** (`packages/economy/src/managers.ts`, `packages/game-core/src/managers.ts`).
+  - Two roles: site chiefs (şantiye şefi) and general managers (genel müdür).
+  - Each manager has a name, a trait (risk-taker, saver or salesperson), a level from 1 to 5 with experience points, and a monthly salary demand.
+  - Candidates come from a recruiter search (₺25.000 fee, 4 candidates).
+  - Salaries depend on role, level and trait, with ±10 % spread, rounded to ₺100.
+  - On a level up the manager asks for a higher salary and the inbox says so.
+  - Firing pays the salary owed plus one month of severance.
+  - Salaries are settled together with rent and agent pay.
+- **District policies.** For each district the player sets:
+  - allowed qualities, subcontractors and sale modes;
+  - whether the general manager may start projects;
+  - whether the site chief may pay for overtime;
+  - whether defective units may be sold with disclosure;
+  - a cash reserve the managers never spend into.
+
+  The player can save one district or apply the same policy to all districts.
+
+- **General managers** pick a project for every idle plot of their district, but only within the policy, guided by their trait:
+  - a risk-taker maximises profit;
+  - a saver maximises return on cost and keeps an extra buffer;
+  - a salesperson maximises sales speed and prices 3 % higher.
+
+  Higher levels compare more buyer groups. A manager who lacks cash or finds no profitable plan waits, and tries again at the next payment or player action.
+
+- **Site chiefs.**
+  - At project start they shorten site-event delays and lower the defect chance (by level).
+  - When a site event is revealed they may buy overtime within policy and trait: a risk-taker always does, a salesperson does for presold projects, a saver never does.
+  - At completion they repair defects. A saver may instead sell a defective unit with disclosure, if the policy allows it.
+- **Decisions run inside the deterministic simulation.** Decisions happen at fixed points: after player actions, and inside `advance()` at site events, completions and payments. So `advance(a+b) == advance(advance(a), b)` still holds, and offline progress stays event-driven.
+- **Bulk actions** (Projeler → "Toplu işlemler"):
+  - one template on many plots, each filled to its buildable area;
+  - "Tümünü hızlandır": speed up every site, earliest first, while cash lasts.
+
+  A single site can be sped up from its project page. Overtime costs 15 % of the remaining build cost and cuts the remaining time by 25 %, at most twice per project.
+
+- **Inbox.** One "Yöneticilerinin bugünkü kararları" digest per game day, updated in place (no spam). The last 200 decisions are kept and the latest are listed under Şirketim → Yönetim.
+- Save schema v5, with a migration from v4.
+
+**Policy test:** an automated company over 90 game days never violates a player policy. The test uses fast-check: 40 runs with a fixed seed, 4 districts, and random traits, levels, policies and cash. It took 226 manager decisions of all 4 kinds (start project, speed up, repair, disclose) and had 0 violations. In every run each project matches its district policy, overtime is used at most twice, and disclosure happens only where allowed.
+
+**Tests**
+
+| Package / suite    | Tests                              |
+| ------------------ | ---------------------------------- |
+| packages/economy   | 206 passed                         |
+| packages/game-core | 150 passed                         |
+| apps/web unit      | 48 passed                          |
+| Playwright e2e     | 50 passed (25 tests × 2 viewports) |
+
+The new e2e tests are in `managers.spec.ts`:
+
+- hiring a general manager starts a project, and the digest and the policy are saved;
+- bulk build on 3 plots, then speed up all sites;
+- a single speed-up.
+
+**Coverage:** packages/economy and packages/game-core 100 % statements, branches, functions and lines.
+
+**Performance:**
+
+- `advance` over 30 real days for 5,000 units: median 23 ms.
+- City fps on the phone viewport: 59,6 fps idle and 59,4 fps while dragging.
+
+**Screenshots** (`reports/part-8/`, each in `1280x720` and `844x390`, checked visually):
+
+- `sirketim-yonetim-*`: managers, candidates, policies;
+- `sirketim-adaylar-*`: candidates;
+- `sirketim-politika-*`: policy form;
+- `sirketim-kararlar-*`: recent decisions;
+- `projeler-toplu-*`: bulk actions;
+- `proje-hizlandir-*`: speed-up on a project page;
+- `inbox-yonetici-*`: daily digest.
+
+All earlier screens were retaken in the same folder.
+
+**Known limits**
+
+- General managers only build on plots the player already owns; they do not buy land.
+- A waiting general manager retries at payments and player actions. Rent income alone does not wake them.
+- A site chief's shorter delays apply to projects started while the chief works in that district.
+- Overtime moves the finish date, but presale handover payments keep their contract dates.
+- The decision log keeps the last 200 decisions.
+- Everything still runs in the browser; the server arrives in Part 9.
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web dev      # http://localhost:5173 → Şirketim → Yönetim, Projeler → Toplu işlemler
+pnpm --filter @tycoon/web e2e      # builds, serves on :4173, runs Playwright (incl. managers.spec.ts)
 ```

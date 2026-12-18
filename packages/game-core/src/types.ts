@@ -6,6 +6,8 @@ import type {
   Amenity,
   MilestoneKind,
   DistrictDemand,
+  ManagerRole,
+  ManagerTrait,
   Negotiator,
   OfferOutcome,
   TitleStatus,
@@ -154,6 +156,15 @@ export interface Project {
   /** Asking premium per unit type used when the project's units are listed. */
   pricing: Pricing;
   salesOffice: SalesOffice | null;
+  /** Overtime pushes applied so far (see SPEED_UP in packages/economy). */
+  speedUps: number;
+  /**
+   * Set by the last overtime push: work progress at that moment, and how much earlier the finish the
+   * player expects moved in total. Null until the project is sped up.
+   */
+  pace: { atMs: number; progressBp: number; shiftMs: number } | null;
+  /** General manager who started the project; null when the player started it. */
+  managerId: Id | null;
 }
 
 export interface Building {
@@ -249,7 +260,9 @@ export type InboxKind =
   | 'office_closed'
   | 'loan_taken'
   | 'loan_repaid'
-  | 'loan_late';
+  | 'loan_late'
+  | 'manager_report'
+  | 'manager_level';
 
 export interface InboxMessage {
   id: Id;
@@ -285,6 +298,77 @@ export interface Milestone {
   seen: boolean;
 }
 
+/** A hired manager. Salary accrues per whole game day like the sales agents' payroll. */
+export interface Manager {
+  id: Id;
+  /** Display name (fictional). */
+  name: string;
+  role: ManagerRole;
+  trait: ManagerTrait;
+  level: number;
+  /** Experience: projects started (general manager) or finished (site chief). */
+  xp: number;
+  monthlySalary: bigint;
+  hiredAtMs: number;
+  /** District the manager works in; null while unassigned. */
+  districtId: Id | null;
+  payrollSinceMs: number;
+  payrollPaid: bigint;
+  /**
+   * A general manager with idle plots who could not start a project: 'cash' waits until the
+   * company has `waitCash`, 'no_profit' waits for the player's next action.
+   */
+  waiting: 'cash' | 'no_profit' | null;
+  waitCash: bigint | null;
+}
+
+/** A job candidate from the recruiter. */
+export interface ManagerCandidate {
+  id: Id;
+  name: string;
+  role: ManagerRole;
+  trait: ManagerTrait;
+  level: number;
+  /** Monthly salary the candidate asks for. */
+  monthlySalary: bigint;
+}
+
+/** What the player lets managers do in one district. */
+export interface DistrictPolicy {
+  /** Quality levels a general manager may build. */
+  qualities: Quality[];
+  /** Subcontractor tiers a general manager may hire. */
+  subcontractors: SubcontractorTier[];
+  /** Sale modes a general manager may choose. */
+  saleModes: SaleMode[];
+  /** General manager may start projects on idle plots. */
+  autoBuild: boolean;
+  /** Site chief may pay overtime to speed up a delayed site. */
+  speedUp: boolean;
+  /** Site chief may list a unit with a found defect at a disclosed discount instead of repairing. */
+  disclose: boolean;
+  /** Managers never spend if cash would fall below this. */
+  cashReserve: bigint;
+}
+
+export type DecisionKind = 'start_project' | 'speed_up' | 'repair' | 'disclose';
+
+/** One decision a manager took, kept in the company's decision log. */
+export interface ManagerDecision {
+  atMs: number;
+  managerId: Id;
+  districtId: Id;
+  kind: DecisionKind;
+  /** Project or unit the decision is about. */
+  refId: Id;
+  /** Cash spent (0 for a disclosed listing). */
+  amount: bigint;
+  /** Company cash right after the decision. */
+  cashAfter: bigint;
+  /** Choices of a started project; null for other decisions. */
+  design: { quality: Quality; subcontractor: SubcontractorTier; saleMode: SaleMode } | null;
+}
+
 export interface GameState {
   schemaVersion: number;
   seed: number;
@@ -306,4 +390,11 @@ export interface GameState {
   loans: Loan[];
   credit: CreditHistory;
   milestones: Record<MilestoneKind, Milestone | null>;
+  managers: Record<Id, Manager>;
+  /** Candidates of the last recruiter search. */
+  candidates: ManagerCandidate[];
+  /** Manager policy per district. */
+  policies: Record<Id, DistrictPolicy>;
+  /** Most recent manager decisions, oldest first (capped, see MANAGERS.logLimit). */
+  decisions: ManagerDecision[];
 }

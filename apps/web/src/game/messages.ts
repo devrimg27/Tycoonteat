@@ -1,6 +1,12 @@
 /** Turkish text of inbox messages, built from structured game-core messages. */
 import { formatTL, type SiteEventKind } from '@tycoon/economy';
-import { idNumber, type GameState, type InboxMessage } from '@tycoon/game-core';
+import {
+  DECISION_KINDS,
+  digestCounts,
+  idNumber,
+  type GameState,
+  type InboxMessage,
+} from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
 import { formatPercentBp } from './format';
 
@@ -85,6 +91,20 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return tr.messages.loanRepaid(formatTL(message.amount ?? 0n));
     case 'loan_late':
       return tr.messages.loanLate(formatTL(message.amount ?? 0n));
+    case 'manager_report': {
+      const counts = digestCounts(message.detail);
+      const parts = DECISION_KINDS.filter((k) => counts[k] > 0)
+        .map((k) => tr.messages.decisionCount[k](counts[k]))
+        .join(', ');
+      const spent = message.amount ?? 0n;
+      return tr.messages.managerReport(parts, spent > 0n ? formatTL(spent) : '');
+    }
+    case 'manager_level':
+      return tr.messages.managerLevel(
+        state.managers[ref]?.name ?? '',
+        Number(message.detail ?? 0),
+        formatTL(message.amount ?? 0n),
+      );
     case 'plot_bought':
       return tr.messages.plotBought(
         tr.plots.number(idNumber(ref)),

@@ -21,6 +21,7 @@ import {
   type UnitType,
 } from '@tycoon/economy';
 import { settle } from './accounts';
+import { chiefOnCompletion, chiefOnDelay, lowestWaitCash, managersOnCash } from './automation';
 import { loanDueAtMaturity } from './bank';
 import { withMilestone } from './milestones';
 import { closedOffice } from './office';
@@ -32,6 +33,8 @@ import type {
   Complaint,
   CreditHistory,
   Loan,
+  Manager,
+  ManagerDecision,
   Milestone,
   District,
   GameState,
@@ -71,7 +74,14 @@ export interface PendingEvent {
 
 /** Mutable working copy used only inside advance(); the input state is never mutated. */
 interface World {
+  /** The input state, for the fields advance() never changes. */
+  base: GameState;
   cash: bigint;
+  rngState: number;
+  managers: Record<string, Manager>;
+  decisions: ManagerDecision[];
+  /** Lowest cash a general manager waits for (see lowestWaitCash); null if none waits. */
+  waitCash: bigint | null;
   nextId: number;
   reputationBp: number;
   msPerGameDay: number;
@@ -237,6 +247,97 @@ function listedCounts(world: World): Map<string, number> {
   return world.listed;
 }
 
+/** The world as a game state at `atMs`, so manager decisions can run the ordinary reducers. */
+function snapshot(world: World, atMs: number): GameState {
+  return {
+    ...world.base,
+    cash: world.cash,
+    nextId: world.nextId,
+    rngState: world.rngState,
+    reputationBp: world.reputationBp,
+    plots: world.plots,
+    projects: world.projects,
+    buildings: world.buildings,
+    units: world.units,
+    inbox: world.inbox,
+    loans: world.loans,
+    credit: world.credit,
+    milestones: world.milestones,
+    managers: world.managers,
+    decisions: world.decisions,
+    nowMs: atMs,
+  };
+}
+
+/** Takes over a state returned by a reducer. Reducers copy what they change, so the world owns it. */
+function load(world: World, state: GameState): void {
+  world.cash = state.cash;
+  world.nextId = state.nextId;
+  world.rngState = state.rngState;
+  world.reputationBp = state.reputationBp;
+  world.plots = state.plots === world.plots ? state.plots : { ...state.plots };
+  world.projects = state.projects === world.projects ? state.projects : { ...state.projects };
+  // No manager decision adds buildings: world.buildings stays the world's own.
+  world.units = state.units === world.units ? state.units : { ...state.units };
+  world.inbox = state.inbox === world.inbox ? state.inbox : [...state.inbox];
+  world.loans = state.loans;
+  world.credit = state.credit;
+  world.milestones = state.milestones;
+  world.managers = state.managers;
+  world.decisions = state.decisions;
+  world.waitCash = lowestWaitCash(state.managers);
+  world.listed = null;
+}
+
+/** Queues the site events and the finish of a project under construction that fall in the window. */
+function queueSite(project: Project, targetMs: number, queue: EventQueue): void {
+  if (project.status !== 'under_construction') return;
+  project.siteEvents.forEach((site, index) => {
+    if (!site.revealed && site.atMs <= targetMs) {
+      queue.push(event('siteEvent', site.atMs, project.id, index));
+    }
+  });
+  if (project.finishAtMs <= targetMs) {
+    queue.push(event('construction', project.finishAtMs, project.id));
+  }
+}
+
+/** Queues the sale events (in the window) of units that were listed by a manager decision. */
+function queueNewSales(
+  world: World,
+  before: Record<string, Unit>,
+  targetMs: number,
+  queue: EventQueue,
+) {
+  for (const unit of Object.values(world.units)) {
+    if (unit.sale !== null && before[unit.id]?.sale !== unit.sale) {
+      const generated: PendingEvent[] = [];
+      saleEvents(unit, unit.sale, targetMs, generated);
+      for (const item of generated) queue.push(item);
+    }
+  }
+}
+
+/** Runs a manager decision at `atMs` and queues whatever it scheduled inside the window. */
+function decide(
+  world: World,
+  atMs: number,
+  targetMs: number,
+  queue: EventQueue,
+  decision: (state: GameState) => GameState,
+): void {
+  const state = snapshot(world, atMs);
+  const next = decision(state);
+  if (next === state) return;
+  const unitsBefore = world.units;
+  const projectsBefore = world.projects;
+  load(world, next);
+  for (const project of Object.values(world.projects)) {
+    if (projectsBefore[project.id] !== project) queueSite(project, targetMs, queue);
+  }
+  queueNewSales(world, unitsBefore, targetMs, queue);
+}
+
 function revealSurvey(world: World, plotId: string): void {
   const plot = world.plots[plotId] as Plot;
   const survey = plot.survey as Survey;
@@ -247,17 +348,39 @@ function revealSurvey(world: World, plotId: string): void {
   notify(world, survey.completesAtMs, 'survey_done', plotId, null);
 }
 
-function revealSiteEvent(world: World, projectId: string, index: number): void {
+function revealSiteEvent(
+  world: World,
+  due: PendingEvent,
+  queue: EventQueue,
+  targetMs: number,
+): void {
+  const projectId = due.id;
+  const index = due.index;
   const project = world.projects[projectId] as Project;
   const site = project.siteEvents[index] as ProjectSiteEvent;
+  // Overtime moves events: a queued copy whose time no longer matches is stale.
+  if (project.status !== 'under_construction' || site.revealed || site.atMs !== due.atMs) return;
   world.cash -= site.extraCost;
   const siteEvents = project.siteEvents.map((e, i) => (i === index ? { ...e, revealed: true } : e));
   world.projects[projectId] = { ...project, siteEvents };
   notify(world, site.atMs, 'site_event', projectId, site.extraCost, site.kind);
+  if (site.delayDays > 0) {
+    decide(world, site.atMs, targetMs, queue, (state) => chiefOnDelay(state, projectId));
+  }
 }
 
-function completeProject(world: World, projectId: string, queue: EventQueue, targetMs: number) {
+function completeProject(world: World, due: PendingEvent, queue: EventQueue, targetMs: number) {
+  const projectId = due.id;
   const project = world.projects[projectId] as Project;
+  if (project.status !== 'under_construction' || project.finishAtMs !== due.atMs) return;
+  finishProject(world, project, queue, targetMs);
+  decide(world, project.finishAtMs, targetMs, queue, (state) =>
+    chiefOnCompletion(state, projectId),
+  );
+}
+
+function finishProject(world: World, project: Project, queue: EventQueue, targetMs: number) {
+  const projectId = project.id;
   const buildingId = newId(world, 'b');
   world.buildings[buildingId] = {
     id: buildingId,
@@ -371,9 +494,16 @@ function setReputation(world: World, reputationBp: number, atMs: number): void {
  */
 function loanDue(world: World, loanId: string): void {
   const loan = world.loans.find((l) => l.id === loanId) as Loan;
-  const settled = settle(world.units, world.projects, loan.dueAtMs, world.msPerGameDay);
+  const settled = settle(
+    world.units,
+    world.projects,
+    world.managers,
+    loan.dueAtMs,
+    world.msPerGameDay,
+  );
   world.units = settled.units;
   world.projects = settled.projects;
+  world.managers = settled.managers;
   world.cash += settled.rent - settled.payroll;
   const due = loanDueAtMaturity(loan);
   const late = world.cash < due;
@@ -396,13 +526,17 @@ function closeSale(world: World, unitId: string): void {
   notify(world, sale.closesAtMs, 'unit_sold', unitId, sale.price);
 }
 
-function payUnit(world: World, unitId: string, index: number): void {
-  const unit = world.units[unitId] as Unit;
+function payUnit(world: World, due: PendingEvent, queue: EventQueue, targetMs: number): void {
+  const unit = world.units[due.id] as Unit;
   const sale = unit.sale as Sale;
-  const payment = sale.payments[index] as Payment;
+  const payment = sale.payments[due.index] as Payment;
   world.cash += payment.amount;
-  const payments = sale.payments.map((p, i) => (i === index ? { ...p, paid: true } : p));
-  world.units[unitId] = { ...unit, sale: { ...sale, payments } };
+  const payments = sale.payments.map((p, i) => (i === due.index ? { ...p, paid: true } : p));
+  world.units[due.id] = { ...unit, sale: { ...sale, payments } };
+  // General managers waiting for cash try again once the company has what they wait for.
+  if (world.waitCash !== null && world.cash >= world.waitCash) {
+    decide(world, payment.atMs, targetMs, queue, managersOnCash);
+  }
 }
 
 function fileComplaint(world: World, unitId: string): void {
@@ -424,7 +558,12 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     return { ...state, nowMs: targetMs };
   }
   const world: World = {
+    base: state,
     cash: state.cash,
+    rngState: state.rngState,
+    managers: state.managers,
+    decisions: state.decisions,
+    waitCash: lowestWaitCash(state.managers),
     nextId: state.nextId,
     reputationBp: state.reputationBp,
     msPerGameDay: state.msPerGameDay,
@@ -446,16 +585,16 @@ export function advance(state: GameState, elapsedMs: number): GameState {
         revealSurvey(world, next.id);
         break;
       case 'siteEvent':
-        revealSiteEvent(world, next.id, next.index);
+        revealSiteEvent(world, next, queue, targetMs);
         break;
       case 'construction':
-        completeProject(world, next.id, queue, targetMs);
+        completeProject(world, next, queue, targetMs);
         break;
       case 'saleClose':
         closeSale(world, next.id);
         break;
       case 'payment':
-        payUnit(world, next.id, next.index);
+        payUnit(world, next, queue, targetMs);
         break;
       case 'complaint':
         fileComplaint(world, next.id);
@@ -478,6 +617,9 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     loans: world.loans,
     credit: world.credit,
     milestones: world.milestones,
+    rngState: world.rngState,
+    managers: world.managers,
+    decisions: world.decisions,
     nowMs: targetMs,
   };
 }

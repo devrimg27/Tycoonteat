@@ -3,16 +3,18 @@
  * actions the player can take on them (sell, rent, repair or disclose a defect).
  */
 import { useState } from 'react';
-import { BP_ONE, formatTL, type SiteEventKind } from '@tycoon/economy';
+import { BP_ONE, SPEED_UP, formatTL, type SiteEventKind } from '@tycoon/economy';
 import {
   buyersWaiting,
+  canSpeedUp,
   expectedFinishAtMs,
   hasOpenDefect,
   idNumber,
   rentUnit,
   repairCost,
   repairDefect,
-  revealedDelayDays,
+  speedUpProject,
+  speedUpQuote,
   sellUnit,
   startBuyerTalk,
   unitValue,
@@ -185,7 +187,9 @@ function UnitRow({
 }
 
 function Timeline({ state, project }: { state: GameState; project: Project }) {
-  const delay = revealedDelayDays(project);
+  const expected = expectedFinishAtMs(project, state.msPerGameDay);
+  // Days against the plan: revealed delays minus what overtime won back.
+  const delay = Math.ceil((expected - project.plannedFinishAtMs) / state.msPerGameDay);
   const completed = project.status === 'completed';
   return (
     <dl className="rows">
@@ -203,7 +207,11 @@ function Timeline({ state, project }: { state: GameState; project: Project }) {
         </dt>
         <dd className={delay > 0 ? 'bad' : 'good'}>
           {tr.inbox.day(dayNumber(state, expectedFinishAtMs(project, state.msPerGameDay)))} ·{' '}
-          {delay > 0 ? tr.detail.delay(delay) : tr.detail.onTime}
+          {delay > 0
+            ? tr.detail.delay(delay)
+            : delay < 0
+              ? tr.detail.early(-delay)
+              : tr.detail.onTime}
         </dd>
       </div>
       <div>
@@ -241,6 +249,38 @@ function Timeline({ state, project }: { state: GameState; project: Project }) {
         </dd>
       </div>
     </dl>
+  );
+}
+
+/** Overtime button of a site under construction, and who started the project. */
+function SpeedUp({ state, project }: { state: GameState; project: Project }) {
+  const { act } = useGame();
+  const manager = project.managerId === null ? undefined : state.managers[project.managerId];
+  const can = canSpeedUp(state, project);
+  return (
+    <div className="speed-up">
+      {project.managerId !== null && (
+        <p className="muted small">
+          <Icon name="people" size={13} /> {tr.detail.manager(manager?.name ?? '—')}
+        </p>
+      )}
+      {project.speedUps > 0 && <p className="small good">{tr.detail.spedUp(project.speedUps)}</p>}
+      {can && (
+        <>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => act((s) => speedUpProject(s, project.id))}
+          >
+            <Icon name="crane" size={14} />
+            {tr.detail.speedUp(formatTL(speedUpQuote(state, project)))}
+          </button>
+          <p className="muted small">
+            {tr.detail.speedUpHint(SPEED_UP.maxPerProject - project.speedUps)}
+          </p>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -330,6 +370,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
               ))}
             </ol>
             <Timeline state={state} project={project} />
+            <SpeedUp state={state} project={project} />
           </article>
           <article className="card">
             <h2>{tr.detail.events}</h2>

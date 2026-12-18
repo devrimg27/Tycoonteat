@@ -4,7 +4,7 @@
  * rarely yields exactly the same totals and offline time never has to be simulated.
  */
 import { officeMonthlyPayroll, rentForDays } from '@tycoon/economy';
-import type { GameState, Project, SalesOffice, Unit } from './types';
+import type { GameState, Manager, Project, SalesOffice, Unit } from './types';
 
 function wholeDays(fromMs: number, toMs: number, msPerGameDay: number): number {
   return Math.max(0, Math.floor((toMs - fromMs) / msPerGameDay));
@@ -46,17 +46,47 @@ export function restartPayroll(
   };
 }
 
+/** Salary a manager is owed up to `nowMs` and has not been paid yet. */
+export function salaryDue(manager: Manager, nowMs: number, msPerGameDay: number): bigint {
+  const days = wholeDays(manager.payrollSinceMs, nowMs, msPerGameDay);
+  return rentForDays(manager.monthlySalary, days) - manager.payrollPaid;
+}
+
+/**
+ * Pays a manager's salary up to `nowMs` and restarts the accrual at the last whole day, so a new
+ * salary applies from there on.
+ */
+export function restartSalary(
+  manager: Manager,
+  nowMs: number,
+  msPerGameDay: number,
+): { manager: Manager; paid: bigint } {
+  const paid = salaryDue(manager, nowMs, msPerGameDay);
+  const days = wholeDays(manager.payrollSinceMs, nowMs, msPerGameDay);
+  return {
+    manager: {
+      ...manager,
+      payrollSinceMs: manager.payrollSinceMs + days * msPerGameDay,
+      payrollPaid: 0n,
+    },
+    paid,
+  };
+}
+
 export interface Settlement {
   units: Record<string, Unit>;
   projects: Record<string, Project>;
+  managers: Record<string, Manager>;
   rent: bigint;
+  /** Sales agents' and managers' pay. */
   payroll: bigint;
 }
 
-/** Moves all accrued rent in and all accrued payroll out, as of `nowMs`. */
+/** Moves all accrued rent in and all accrued payroll and salaries out, as of `nowMs`. */
 export function settle(
   units: Record<string, Unit>,
   projects: Record<string, Project>,
+  managers: Record<string, Manager>,
   nowMs: number,
   msPerGameDay: number,
 ): Settlement {
@@ -88,7 +118,16 @@ export function settle(
       };
     }
   }
-  return { units: nextUnits, projects: nextProjects, rent, payroll };
+  let nextManagers = managers;
+  for (const manager of Object.values(managers)) {
+    const due = salaryDue(manager, nowMs, msPerGameDay);
+    if (due > 0n) {
+      if (nextManagers === managers) nextManagers = { ...managers };
+      payroll += due;
+      nextManagers[manager.id] = { ...manager, payrollPaid: manager.payrollPaid + due };
+    }
+  }
+  return { units: nextUnits, projects: nextProjects, managers: nextManagers, rent, payroll };
 }
 
 /**
@@ -96,7 +135,13 @@ export function settle(
  * negative (wages are owed). Returns the same state when nothing is due.
  */
 export function collectIncome(state: GameState): GameState {
-  const result = settle(state.units, state.projects, state.nowMs, state.msPerGameDay);
+  const result = settle(
+    state.units,
+    state.projects,
+    state.managers,
+    state.nowMs,
+    state.msPerGameDay,
+  );
   if (result.rent === 0n && result.payroll === 0n) {
     return state;
   }
@@ -105,6 +150,7 @@ export function collectIncome(state: GameState): GameState {
     cash: state.cash + result.rent - result.payroll,
     units: result.units,
     projects: result.projects,
+    managers: result.managers,
   };
 }
 

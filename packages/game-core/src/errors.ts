@@ -22,7 +22,10 @@ export type GameErrorCode =
   | 'TALK_IN_PROGRESS'
   | 'NO_TALK'
   | 'LOAN_LIMIT'
-  | 'NOT_ENOUGH_CREDIT';
+  | 'NOT_ENOUGH_CREDIT'
+  | 'POSITION_TAKEN'
+  | 'NOT_UNDER_CONSTRUCTION'
+  | 'SPEED_UP_LIMIT';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

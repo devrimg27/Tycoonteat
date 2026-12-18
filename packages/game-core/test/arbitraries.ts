@@ -28,6 +28,12 @@ import {
   repairDefect,
   sellUnit,
   startProject,
+  fireManager,
+  hireManager,
+  runManagers,
+  searchCandidates,
+  setPolicy,
+  speedUpProject,
   type GameState,
 } from '../src/index';
 
@@ -52,7 +58,22 @@ type Action =
   | { t: 'office'; i: number; op: number; agents: number }
   | { t: 'talk'; i: number; n: number; askBp: number }
   | { t: 'loan'; amountTl: number; term: number; repay: boolean }
-  | { t: 'wait'; days: number; extraMs: number };
+  | { t: 'wait'; days: number; extraMs: number }
+  | { t: 'recruit' }
+  | { t: 'hire'; i: number; d: number }
+  | { t: 'fire'; i: number }
+  | {
+      t: 'policy';
+      d: number;
+      q: number;
+      s: number;
+      m: number;
+      speedUp: boolean;
+      disclose: boolean;
+      autoBuild: boolean;
+      reserveTl: number;
+    }
+  | { t: 'speed'; i: number };
 
 const actionArb: fc.Arbitrary<Action> = fc.oneof(
   fc.record({ t: fc.constant('buy' as const), i: fc.nat(40) }),
@@ -106,7 +127,27 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
     repay: fc.boolean(),
   }),
   fc.record({ t: fc.constant('wait' as const), days: fc.nat(200), extraMs: fc.nat(59_999) }),
+  fc.record({ t: fc.constant('recruit' as const) }),
+  fc.record({ t: fc.constant('hire' as const), i: fc.nat(3), d: fc.nat(5) }),
+  fc.record({ t: fc.constant('fire' as const), i: fc.nat(10) }),
+  fc.record({
+    t: fc.constant('policy' as const),
+    d: fc.nat(4),
+    q: fc.integer({ min: 1, max: 15 }),
+    s: fc.integer({ min: 1, max: 7 }),
+    m: fc.integer({ min: 1, max: 7 }),
+    speedUp: fc.boolean(),
+    disclose: fc.boolean(),
+    autoBuild: fc.boolean(),
+    reserveTl: fc.nat(50_000_000),
+  }),
+  fc.record({ t: fc.constant('speed' as const), i: fc.nat(40) }),
 );
+
+/** Options of `all` picked by the bits of `mask`. */
+export function maskPick<T>(all: readonly T[], mask: number): T[] {
+  return all.filter((_, i) => (mask >> i) & 1);
+}
 
 function pick<T>(items: T[], i: number): T | undefined {
   return items.length === 0 ? undefined : items[i % items.length];
@@ -207,6 +248,32 @@ function apply(state: GameState, action: Action): GameState {
         state,
         action.days * state.msPerGameDay + (action.extraMs % state.msPerGameDay),
       );
+    case 'recruit':
+      return searchCandidates(state);
+    case 'hire': {
+      const candidate = pick(state.candidates, action.i);
+      if (candidate === undefined) return state;
+      const districts = Object.keys(state.districts);
+      return hireManager(state, candidate.id, districts[action.d] ?? null);
+    }
+    case 'fire': {
+      const manager = pick(Object.values(state.managers), action.i);
+      return manager === undefined ? state : fireManager(state, manager.id);
+    }
+    case 'policy':
+      return setPolicy(state, Object.keys(state.districts)[action.d]!, {
+        qualities: maskPick(QUALITY_LEVELS, action.q),
+        subcontractors: maskPick(SUBCONTRACTOR_TIERS, action.s),
+        saleModes: maskPick(SALE_MODES, action.m),
+        speedUp: action.speedUp,
+        disclose: action.disclose,
+        autoBuild: action.autoBuild,
+        cashReserve: BigInt(action.reserveTl) * 100n,
+      });
+    case 'speed': {
+      const project = pick(Object.values(state.projects), action.i);
+      return project === undefined ? state : speedUpProject(state, project.id);
+    }
   }
 }
 
@@ -223,7 +290,8 @@ export const stateArb: fc.Arbitrary<GameState> = fc
     if (rich) state = { ...state, cash: 10n ** 13n };
     for (const action of actions) {
       try {
-        state = apply(state, action);
+        // Managers react right after every player action, as in the game.
+        state = runManagers(apply(state, action));
       } catch (e) {
         if (!(e instanceof GameError)) throw e;
       }

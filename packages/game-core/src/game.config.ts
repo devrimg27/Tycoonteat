@@ -228,3 +228,6 @@ export const OWNER_LAST_NAMES = [
 
 /** Range (bp) of the asking premium the player can set per unit type: −20% to +30%. */
 export const PRICING_RANGE_BP = { min: -2_000, max: 3_000 } as const;
+
+/** Cash a district policy keeps untouched by managers unless the player changes it: ₺1,000,000. */
+export const DEFAULT_CASH_RESERVE = tl(1_000_000);

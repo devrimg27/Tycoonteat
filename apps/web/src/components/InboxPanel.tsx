@@ -20,6 +20,8 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   loan_taken: 'cash',
   loan_repaid: 'cash',
   loan_late: 'alert',
+  manager_report: 'people',
+  manager_level: 'rich',
 };
 
 function markAllRead(state: GameState): GameState {

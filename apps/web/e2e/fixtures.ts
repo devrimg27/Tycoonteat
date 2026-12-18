@@ -1,13 +1,24 @@
 /** Game states for end-to-end tests, built with the real game-core reducers. */
 import { expect, type Page } from '@playwright/test';
-import { buildableAreaM2 } from '@tycoon/economy';
+import {
+  buildableAreaM2,
+  managerSalary,
+  type ManagerRole,
+  type ManagerTrait,
+} from '@tycoon/economy';
 import {
   advance,
   buyPlot,
   checkMilestones,
   collectIncome,
   commissionSurvey,
+  defaultPolicy,
+  hireManager,
+  loadGame,
   newGame,
+  runManagers,
+  searchCandidates,
+  setPolicy,
   openSalesOffice,
   rentUnit,
   setAgents,
@@ -258,4 +269,71 @@ export function cityState(count: number, daysApart = 1, districtId = 'kadikoy'):
     s = advance(s, daysApart * s.msPerGameDay);
   }
   return milestonesSeen(collectIncome(s));
+}
+
+/** Hires a manager with exactly these attributes, through the recruiter's candidate list. */
+export function withManager(
+  state: GameState,
+  role: ManagerRole,
+  trait: ManagerTrait,
+  level: number,
+  districtId: string | null,
+  name: string,
+): GameState {
+  const id = `c${state.nextId}`;
+  const candidate = {
+    id,
+    name,
+    role,
+    trait,
+    level,
+    monthlySalary: managerSalary(role, level, trait),
+  };
+  return hireManager(
+    { ...state, nextId: state.nextId + 1, candidates: [candidate] },
+    id,
+    districtId,
+  );
+}
+
+/**
+ * Part 8: the mid-game company with a general manager and a site chief in Esenyurt who have
+ * started projects and paid overtime, idle plots in Ataşehir and Beşiktaş for a bulk build, and a
+ * fresh candidate list.
+ */
+export function managedState(): GameState {
+  let s = midGameState();
+  s = { ...s, cash: s.cash + 40_000_000_000n };
+  for (const plot of plotsIn(s, 'esenyurt').slice(0, 2)) s = buyPlot(s, plot.id);
+  for (const plot of plotsIn(s, 'besiktas').slice(0, 2)) s = buyPlot(s, plot.id);
+  s = setPolicy(s, 'esenyurt', {
+    ...defaultPolicy(),
+    subcontractors: ['standard', 'premium'],
+    speedUp: true,
+  });
+  s = withManager(s, 'site_chief', 'risk_taker', 2, 'esenyurt', 'Selin Aydın');
+  s = withManager(s, 'general_manager', 'salesperson', 3, 'esenyurt', 'Murat Koç');
+  s = runManagers(s);
+  s = advance(s, 40 * DAY);
+  s = searchCandidates(s);
+  return milestonesSeen(collectIncome(s));
+}
+
+/** The game state the app has saved. */
+export async function savedState(page: Page): Promise<GameState> {
+  const json = await page.evaluate(async () => {
+    const open = indexedDB.open('tycoon', 1);
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const record = await new Promise<{ json: string }>((resolve, reject) => {
+      const get = db.transaction('saves').objectStore('saves').get('current');
+      get.onsuccess = () => resolve(get.result as { json: string });
+      get.onerror = () => reject(get.error);
+    });
+    db.close();
+    return record.json;
+  });
+  return loadGame(json);
 }

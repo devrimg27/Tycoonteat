@@ -7,8 +7,6 @@ import {
   buildableAreaM2,
   phaseAt,
   unitNetM2,
-  workDaysDone,
-  workProgressBp,
   type Phase,
   type UnitType,
 } from '@tycoon/economy';
@@ -21,6 +19,7 @@ import {
   type ProjectSiteEvent,
   type StartProjectInput,
   type UnitMix,
+  workProgressBpAt,
 } from '@tycoon/game-core';
 
 export const EMPTY_MIX: UnitMix = { '1+1': 0, '2+1': 0, '3+1': 0, luxury: 0 };
@@ -82,16 +81,9 @@ export function extraCosts(project: Project): bigint {
   return revealedEvents(project).reduce((sum, e) => sum + e.extraCost, 0n);
 }
 
-/** Work progress in bp: elapsed time minus the delays revealed so far, over the planned work. */
+/** Work progress in bp as the player sees it now (see workProgressBpAt in game-core). */
 export function workProgress(state: GameState, project: Project): number {
-  if (project.status === 'completed') return BP_ONE;
-  const day = state.msPerGameDay;
-  const delays = revealedEvents(project).map((e) => ({
-    wallDay: (e.atMs - project.startedAtMs) / day,
-    delayDays: e.delayDays,
-  }));
-  const elapsed = (state.nowMs - project.startedAtMs) / day;
-  return workProgressBp(workDaysDone(elapsed, delays), project.durationDays);
+  return workProgressBpAt(project, state.nowMs, state.msPerGameDay);
 }
 
 /** Phase under way, or null once the building is finished. */

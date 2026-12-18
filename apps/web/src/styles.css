@@ -2398,6 +2398,212 @@ td .dot {
   align-self: flex-start;
 }
 
+/* --- Part 8: management, policies, bulk actions --- */
+select {
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.tabs {
+  margin-bottom: 8px;
+}
+
+.tabs .chip {
+  padding: 5px 14px;
+  font-size: 13px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.tabs .chip.active {
+  color: #fff;
+}
+
+.people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fbfcfe, #f4f7fb);
+}
+
+.person-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.person-head strong {
+  font-size: 14px;
+}
+
+.person-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.person-tags .tag {
+  margin-left: 0;
+}
+
+.tag-level {
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+
+.meter.xp div {
+  background: linear-gradient(90deg, var(--purple), #a685d6);
+}
+
+.person-status {
+  color: var(--navy-2);
+}
+
+.person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.person-actions select {
+  flex: 1 1 110px;
+  min-width: 0;
+}
+
+.policy-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.policy-check {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.policy-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.policy-check span {
+  flex: 1;
+  min-width: 0;
+}
+
+.reserve {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.decisions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decisions li {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  gap: 6px;
+  align-items: baseline;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 12px;
+}
+
+.bulk-card {
+  margin-bottom: var(--pad);
+}
+
+.bulk-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 3fr;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.bulk-speed,
+.bulk-build {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bulk-speed {
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+}
+
+.bulk-build h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.bulk-template {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bulk-select {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.speed-up {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.speed-up .ghost {
+  align-self: flex-start;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -2819,6 +3025,17 @@ dd.bad {
 /* ---------- Phone landscape: tighter layouts ---------- */
 
 @media (max-width: 1023px), (max-height: 559px) {
+  .bulk-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bulk-speed {
+    padding-right: 0;
+    padding-bottom: 8px;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+
   .stat dt {
     display: none;
   }
@@ -3079,4 +3296,10 @@ dd.bad {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The policy district picker wraps on every screen size: five districts fit in two rows. */
+.city-tabs.policy-districts {
+  flex-wrap: wrap;
+  overflow-x: visible;
 }

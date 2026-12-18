@@ -10,6 +10,8 @@ import {
   TARGET_BUYERS,
   UNIT_TYPES,
   buildableAreaM2,
+  chiefDefectChanceBp,
+  supervisedSiteEvents,
   constructionDurationDays,
   createRng,
   defectChanceBp,
@@ -43,6 +45,7 @@ import { GameError, mustFind } from './errors';
 import { allocateId } from './ids';
 import { listingSale, unitValue, unitsOnSale } from './market';
 import { withMilestone } from './milestones';
+import { managerIn } from './managers';
 import { afterUnitCommitted } from './office';
 import { currentSeller, isRefusing } from './sellers';
 import type {
@@ -262,15 +265,21 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
     subcontractor,
   });
   const rng = createRng(state.rngState);
-  const rolled = rollSiteEvents(rng, {
-    plannedDays: durationDays,
-    buildingCost: cost.building,
-    totalCost: cost.total,
-    plannedSoil: plannedSoil(plot),
-    trueSoil: plot.trueSoil,
-    survey: plot.survey?.status === 'done' ? plot.survey.kind : null,
-    subcontractor,
-  });
+  // A site chief in the district supervises the site: shorter delays and fewer hidden defects.
+  const chief = managerIn(state.managers, plot.districtId, 'site_chief');
+  const chiefLevel = chief === null ? null : chief.level;
+  const rolled = supervisedSiteEvents(
+    rollSiteEvents(rng, {
+      plannedDays: durationDays,
+      buildingCost: cost.building,
+      totalCost: cost.total,
+      plannedSoil: plannedSoil(plot),
+      trueSoil: plot.trueSoil,
+      survey: plot.survey?.status === 'done' ? plot.survey.kind : null,
+      subcontractor,
+    }),
+    chiefLevel,
+  );
   const siteEvents: ProjectSiteEvent[] = rolled.map((event) => ({
     kind: event.kind,
     atMs: state.nowMs + daysToMs(state, event.wallDay),
@@ -278,7 +287,10 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
     delayDays: event.delayDays,
     revealed: false,
   }));
-  const defectChance = defectChanceBp(subcontractor, input.quality);
+  const defectChance = chiefDefectChanceBp(
+    defectChanceBp(subcontractor, input.quality),
+    chiefLevel,
+  );
   const projectAlloc = allocateId(next, 'pr');
   next = projectAlloc.state;
   const projectId = projectAlloc.id;
@@ -333,6 +345,9 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
     buildingId: null,
     pricing: { '1+1': 0, '2+1': 0, '3+1': 0, luxury: 0 },
     salesOffice: null,
+    speedUps: 0,
+    pace: null,
+    managerId: null,
   };
   if (input.saleMode === 'presale') {
     const listed = listedByType(state, plot.districtId);

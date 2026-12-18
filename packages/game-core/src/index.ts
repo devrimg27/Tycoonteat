@@ -17,3 +17,6 @@ export * from './accounts';
 export * from './office';
 export * from './bank';
 export * from './milestones';
+export * from './managers';
+export * from './speedUp';
+export * from './automation';

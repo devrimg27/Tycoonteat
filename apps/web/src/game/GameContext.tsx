@@ -19,6 +19,7 @@ import {
   collectIncome,
   loadGame,
   newGame,
+  runManagers,
   saveGame,
   type GameErrorCode,
   type GameState,
@@ -146,7 +147,8 @@ export function GameProvider({
       const current = stateRef.current;
       if (current === null) return;
       try {
-        const next = checkMilestones(reducer(current));
+        // Managers react right after every player action (see runManagers in game-core).
+        const next = checkMilestones(runManagers(reducer(current)));
         stateRef.current = next;
         setState(next);
         setError(null);
