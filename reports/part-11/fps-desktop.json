@@ -1,0 +1,19 @@
+{
+  "buildings": 200,
+  "activeSites": 108,
+  "cpuSlowdown": 4,
+  "idle": {
+    "fps": 58.6,
+    "frames": 294,
+    "p50Ms": 16.7,
+    "p95Ms": 16.8,
+    "worstMs": 50
+  },
+  "pan": {
+    "fps": 59.4,
+    "frames": 298,
+    "p50Ms": 16.7,
+    "p95Ms": 16.7,
+    "worstMs": 50
+  }
+}

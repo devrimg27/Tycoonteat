@@ -814,6 +814,11 @@ pnpm --filter @tycoon/web e2e
 
 **Coverage:** packages/economy 100 % statements, branches, functions and lines. packages/game-core 100 % statements, functions and lines, and 99.91 % branches.
 
+**Performance** (`reports/part-11/perf-*.json`, `fps-*.json`):
+
+- With 5,000 units, every screen commits in at most 37 ms, worst of 3.
+- The city view with 200 buildings at 4× CPU slowdown runs at 58.6–59.6 fps (idle and pan, both viewports).
+
 **Screenshots** (`reports/part-11/`, each in `1280x720` and `844x390`, checked visually):
 
 - `sirketim-finans-*`, `sirketim-finans-projeler-*`: income statement, cash flow, balance sheet, project profits;
