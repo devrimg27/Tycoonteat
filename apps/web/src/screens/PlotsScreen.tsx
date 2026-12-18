@@ -140,7 +140,7 @@ function PlotCard({
         </span>
       </div>
       {!surveyBusy && !rivalOwned && plot.projectId === null && (
-        <div className="survey-buttons">
+        <div className="survey-buttons" title={tr.plots.surveyHint}>
           {(['cheap', 'detailed'] as const).map((kind) => (
             <button key={kind} type="button" className="ghost" onClick={() => onSurvey(kind)}>
               {kind === 'cheap' ? tr.plots.surveyCheapShort : tr.plots.surveyDetailedShort}{' '}

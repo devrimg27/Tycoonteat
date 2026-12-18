@@ -97,3 +97,23 @@ test('floor-for-land: the owner names a share and the plot changes hands without
   await expect(page.getByTestId('deal-price')).toContainText('Kat karşılığı anlaşma');
   await expect(page.getByTestId('cash')).toHaveText(formatTL(s0.cash));
 });
+
+test('short of cash: the deal says so next to the buttons and does not send the offer', async ({
+  page,
+}) => {
+  const rich = freshGame();
+  const plot = plotWith(rich, 'stubborn');
+  const ask = plot.seller!.negotiator.currentAsk;
+  // Cash for 80 % of the ask: the ask is out of reach, a lower offer is not.
+  const cash = applyBp(ask, 8_000) + titleDeedFee(applyBp(ask, 8_000)).buyer;
+  await openDeal(page, { ...rich, cash }, plot);
+  await expect(page.getByRole('button', { name: 'İstenen fiyata al' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Teklif ver' })).toBeDisabled();
+  const short = page.getByTestId('deal-short');
+  await expect(short).toContainText('Nakit yetmiyor');
+  await expect(short).toContainText(formatTL(cash));
+  await page.getByRole('slider', { name: 'Teklif tutarı' }).fill('7500');
+  await expect(page.getByRole('button', { name: 'Teklif ver' })).toBeEnabled();
+  // The ask is still out of reach, so the note stays for it.
+  await expect(short).toContainText(formatTL(ask + titleDeedFee(ask).buyer));
+});

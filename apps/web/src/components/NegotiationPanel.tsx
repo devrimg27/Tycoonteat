@@ -83,6 +83,10 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
   const canAct = talking && !sending;
   const mood = moodFor(negotiator.patience, negotiator.maxPatience);
   const share = seller.floorForLandShareBp;
+  /** Cash a cash price needs: the price plus the buyer's title deed fee. */
+  const needs = (price: bigint) => price + titleDeedFee(price).buyer;
+  const offerShort = state.cash < needs(offer);
+  const askShort = state.cash < needs(ask);
 
   const send = async (intent: Intent) => {
     setSending(true);
@@ -182,7 +186,7 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
           <button
             type="button"
             className="primary"
-            disabled={!canAct}
+            disabled={!canAct || offerShort}
             onClick={() => {
               setTopic('offer');
               void offerAt(offer);
@@ -190,7 +194,14 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
           >
             <Icon name="handshake" size={16} /> {tr.deal.offer}
           </button>
-          <button type="button" disabled={!canAct} onClick={() => void offerAt(ask)}>
+          <button
+            type="button"
+            disabled={!canAct || askShort}
+            onClick={() => {
+              setTopic('offer');
+              void offerAt(ask);
+            }}
+          >
             {tr.deal.acceptAsk}
           </button>
           <button
@@ -204,6 +215,14 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
             {tr.deal.walkAway}
           </button>
         </div>
+        {talking && (offerShort || askShort) && (
+          <div className="deal-short" role="note" data-testid="deal-short">
+            <p className="small">
+              {tr.deal.shortOfCash(formatTL(needs(offerShort ? offer : ask)), formatTL(state.cash))}
+            </p>
+            <p className="muted small">{tr.deal.shortOfCashHint}</p>
+          </div>
+        )}
         <div className="floor-box">
           {share === null ? (
             <button

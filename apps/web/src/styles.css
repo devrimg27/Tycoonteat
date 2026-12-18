@@ -3810,3 +3810,20 @@ p.notice {
     gap: 5px;
   }
 }
+
+/* Not enough cash for the price on the slider or the ask: said next to the buttons. */
+.deal-short {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fdecea;
+  border: 1px solid #f3b8b1;
+  color: #8a2a1f;
+}
+.deal-short p {
+  margin: 0;
+}
+.deal-short .muted {
+  color: #8a4a40;
+  margin-top: 2px;
+}

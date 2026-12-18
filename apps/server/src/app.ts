@@ -28,7 +28,6 @@ import {
   importLocalSave,
   importOpen,
   requestHash,
-  snapshotJson,
   syncGame,
   type GameSnapshot,
 } from './games';
@@ -40,6 +39,7 @@ import { executeStockTrade, setPayout, stockViews } from './stocks';
 import { placeBid, tenderViews } from './tenders';
 import { hashPassword, verifyPassword } from './passwords';
 import { createSession, deleteSession, resolveSession, underRateLimit } from './sessions';
+import { askedBase, SYNC_HEADER, syncedJson } from './sync';
 
 export interface AppDeps {
   db: Db;
@@ -135,15 +135,6 @@ function bearer(request: FastifyRequest): string | null {
   return header.slice('Bearer '.length);
 }
 
-function sendSnapshot(
-  reply: FastifyReply,
-  status: number,
-  snapshot: GameSnapshot,
-  extra: Record<string, unknown> = {},
-): FastifyReply {
-  return reply.code(status).type('application/json').send(snapshotJson(snapshot, extra));
-}
-
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const { db, redis, config, now } = deps;
   const app = Fastify({ bodyLimit: MAX_BODY, logger: false, trustProxy: config.trustProxy });
@@ -153,7 +144,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(cors, {
     origin: (origin, done) => done(null, origin !== undefined && allowed.has(origin)),
     methods: ['GET', 'POST'],
-    allowedHeaders: ['authorization', 'content-type', 'idempotency-key'],
+    allowedHeaders: ['authorization', 'content-type', 'idempotency-key', SYNC_HEADER],
     maxAge: 86_400,
   });
 
@@ -161,6 +152,24 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const hub = new LiveHub(redis.duplicate());
   await hub.start();
   app.addHook('onClose', () => hub.stop());
+
+  /**
+   * A game answer for `slot` (the stored slot: MAIN or a challenge week): only the changes since
+   * the base the device names, or the whole state.
+   */
+  async function sendSnapshot(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    slot: string,
+    status: number,
+    snapshot: GameSnapshot,
+    extra: Record<string, unknown> = {},
+  ): Promise<FastifyReply> {
+    const head = { ...extra, version: snapshot.version, serverNowMs: snapshot.serverNowMs };
+    const asked = askedBase(request.headers[SYNC_HEADER]);
+    const body = await syncedJson(redis, request.token, slot, asked, snapshot.state, head);
+    return reply.code(status).type('application/json').send(body);
+  }
 
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ApiError) {
@@ -345,7 +354,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.get('/api/game', { preHandler: authenticate }, async (request, reply) => {
     const slot = await slotOf(request);
     const snapshot = await syncGame(db, request.accountId, now(), config.checkpointMs, slot);
-    return sendSnapshot(reply, 200, snapshot, slot === MAIN ? {} : { slot });
+    return sendSnapshot(request, reply, slot, 200, snapshot, slot === MAIN ? {} : { slot });
   });
 
   app.post('/api/game/actions', { preHandler: authenticate }, async (request, reply) => {
@@ -367,13 +376,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     );
     switch (result.kind) {
       case 'applied':
-        return sendSnapshot(reply, 200, result.snapshot);
+        return sendSnapshot(request, reply, slot, 200, result.snapshot);
       case 'replayed':
-        return sendSnapshot(reply, 200, result.snapshot, { replayed: true });
+        return sendSnapshot(request, reply, slot, 200, result.snapshot, { replayed: true });
       case 'conflict':
-        return sendSnapshot(reply, 409, result.snapshot, { error: 'VERSION_CONFLICT' });
+        return sendSnapshot(request, reply, slot, 409, result.snapshot, {
+          error: 'VERSION_CONFLICT',
+        });
       case 'refused':
-        return sendSnapshot(reply, 422, result.snapshot, { error: result.code });
+        return sendSnapshot(request, reply, slot, 422, result.snapshot, { error: result.code });
       case 'key_reused':
         return fail(422, 'IDEMPOTENCY_KEY_REUSED');
     }
@@ -400,9 +411,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       );
       switch (result.kind) {
         case 'imported':
-          return sendSnapshot(reply, 200, result.snapshot);
+          return sendSnapshot(request, reply, MAIN, 200, result.snapshot);
         case 'replayed':
-          return sendSnapshot(reply, 200, result.snapshot, { replayed: true });
+          return sendSnapshot(request, reply, MAIN, 200, result.snapshot, { replayed: true });
         case 'closed':
           return fail(409, 'IMPORT_CLOSED');
         case 'key_reused':
@@ -470,16 +481,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
           price: fill.newPrice,
         });
         if (news !== null) await publish(redis, { type: 'news', item: news });
-        return sendSnapshot(reply, 200, result.snapshot, {
+        return sendSnapshot(request, reply, MAIN, 200, result.snapshot, {
           fill: JSON.parse(liveJson(fill)) as unknown,
         });
       }
       case 'replayed':
-        return sendSnapshot(reply, 200, result.snapshot, { replayed: true });
+        return sendSnapshot(request, reply, MAIN, 200, result.snapshot, { replayed: true });
       case 'conflict':
-        return sendSnapshot(reply, 409, result.snapshot, { error: 'VERSION_CONFLICT' });
+        return sendSnapshot(request, reply, MAIN, 409, result.snapshot, {
+          error: 'VERSION_CONFLICT',
+        });
       case 'refused':
-        return sendSnapshot(reply, 422, result.snapshot, {
+        return sendSnapshot(request, reply, MAIN, 422, result.snapshot, {
           error: result.code,
           ...(result.maxQuantity === null ? {} : { maxQuantity: result.maxQuantity.toString() }),
         });
@@ -531,16 +544,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
           atMs: result.snapshot.serverNowMs,
           prices: result.snapshot.state.stocks,
         });
-        return sendSnapshot(reply, 200, result.snapshot, {
+        return sendSnapshot(request, reply, MAIN, 200, result.snapshot, {
           fill: JSON.parse(liveJson(result.fill)) as unknown,
         });
       }
       case 'replayed':
-        return sendSnapshot(reply, 200, result.snapshot, { replayed: true });
+        return sendSnapshot(request, reply, MAIN, 200, result.snapshot, { replayed: true });
       case 'conflict':
-        return sendSnapshot(reply, 409, result.snapshot, { error: 'VERSION_CONFLICT' });
+        return sendSnapshot(request, reply, MAIN, 409, result.snapshot, {
+          error: 'VERSION_CONFLICT',
+        });
       case 'refused':
-        return sendSnapshot(reply, 422, result.snapshot, {
+        return sendSnapshot(request, reply, MAIN, 422, result.snapshot, {
           error: result.code,
           ...(result.maxQuantity === null ? {} : { maxQuantity: result.maxQuantity.toString() }),
         });
@@ -602,7 +617,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   /** Joins this week's challenge (once a week) and returns its game. */
   app.post('/api/challenge/join', { preHandler: authenticate }, async (request, reply) => {
     const snapshot = await joinChallenge(db, request.accountId, now(), config.checkpointMs);
-    return sendSnapshot(reply, 200, snapshot, { slot: challengeWeek(now()) });
+    const week = challengeWeek(now());
+    return sendSnapshot(request, reply, week, 200, snapshot, { slot: week });
   });
 
   return app;

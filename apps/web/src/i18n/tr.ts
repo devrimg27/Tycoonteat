@@ -100,8 +100,9 @@ export const tr = {
     no: '—',
     noSurvey: 'Etüt yok',
     surveyPending: 'Etüt sürüyor',
-    surveyCheapShort: 'Hızlı',
-    surveyDetailedShort: 'Detaylı',
+    surveyCheapShort: 'Hızlı etüt',
+    surveyDetailedShort: 'Detaylı etüt',
+    surveyHint: 'Etüt zemini inceler; arsayı satın almaz. Almak için sahibiyle pazarlık et.',
     surveyDoneCheap: 'hızlı etüt, yanılabilir',
     surveyDoneDetailed: 'detaylı etüt',
     surveyUntil: (day: number) => `Gün ${day} biter`,
@@ -141,6 +142,10 @@ export const tr = {
     slider: 'Teklif tutarı',
     offer: 'Teklif ver',
     acceptAsk: 'İstenen fiyata al',
+    shortOfCash: (need: string, cash: string) =>
+      `Nakit yetmiyor: bu fiyat için harçla birlikte ${need} gerekli, kasanda ${cash} var.`,
+    shortOfCashHint:
+      'Daha düşük teklif ver, Esenyurt gibi daha ucuz bir ilçeye bak, Şirketim > Banka’dan kredi çek ya da kat karşılığı sor.',
     askFloor: 'Kat karşılığı sor',
     acceptFloor: (share: string) => `Kat karşılığı anlaş (${share})`,
     floorNote: (share: string) =>
@@ -154,7 +159,8 @@ export const tr = {
   },
   projects: {
     title: 'Projeler',
-    empty: 'Henüz proje yok. Bir arsa al ve inşaata başla.',
+    empty:
+      'Henüz proje yok. Önce Arsalar’da sahibiyle pazarlık edip bir arsa satın al, sonra “Proje tasarla” ile inşaata başla. Etüt arsayı satın almaz, sadece zeminini inceler.',
     underConstruction: 'İnşaat sürüyor',
     completed: 'Tamamlandı',
     progress: 'İlerleme',

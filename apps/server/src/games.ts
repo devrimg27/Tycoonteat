@@ -308,13 +308,3 @@ export async function importOpen(db: Db, accountId: string): Promise<boolean> {
     .where(gameOf(accountId, MAIN));
   return row !== undefined && !row.importClosed && row.version === 0;
 }
-
-/** JSON for a snapshot; the state is embedded as saveGame() output (bigints tagged). */
-export function snapshotJson(snapshot: GameSnapshot, extra: Record<string, unknown> = {}): string {
-  const head = JSON.stringify({
-    ...extra,
-    version: snapshot.version,
-    serverNowMs: snapshot.serverNowMs,
-  });
-  return `${head.slice(0, -1)},"state":${saveGame(snapshot.state)}}`;
-}
