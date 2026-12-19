@@ -24,8 +24,8 @@ export const DRAWN_COVERAGE_BP = 4_000;
 /** Lots per side of a city block, and the block stride in tiles (lots plus one road). */
 const BLOCK_SIDE = 2;
 const STRIDE = BLOCK_SIDE + 1;
-/** Smallest grid of blocks, so a company with one plot still sits in a street grid. */
-const MIN_BLOCKS = 3;
+/** Smallest grid of blocks, so even a new company sits in a living neighbourhood. */
+const MIN_BLOCKS = 4;
 /** Room above the ground for buildings in the back row when fitting the camera. */
 export const SKY_MARGIN = 140;
 
@@ -53,22 +53,50 @@ export interface CityLot {
   /** Work progress in bp (0 for an empty lot, 10,000 when finished). */
   progressBp: number;
   phase: Phase | null;
+  /** The finished building has rented units, so it earns rent. */
+  earning: boolean;
 }
 
 export type RoadKind = 'x' | 'y' | 'cross';
 
+/**
+ * Ground of a cell: a park (grass with trees), one of the player's lots, the yard of a
+ * neighbouring building, a car park, or a road.
+ */
 export interface GroundTile {
   gx: number;
   gy: number;
-  kind: 'grass' | 'lot' | RoadKind;
+  kind: 'grass' | 'lot' | 'yard' | 'parking' | RoadKind;
   tree: boolean;
 }
+
+/** What stands on a cell that is not the player's: other plots of the district and the city. */
+export type NeighbourKind = 'rival' | 'forSale' | 'house' | 'apartment' | 'shop';
+
+export interface Neighbour {
+  gx: number;
+  gy: number;
+  kind: NeighbourKind;
+  floors: number;
+  /** Picks the facade colour (0 to NEIGHBOUR_VARIANTS - 1). */
+  variant: number;
+  /** The district plot behind a rival building or a for-sale lot (null for the city's own). */
+  plotId: string | null;
+  rivalId: string | null;
+}
+
+/** Facade colours a neighbouring building can have. */
+export const NEIGHBOUR_VARIANTS = 6;
 
 export interface CityLayout {
   cols: number;
   rows: number;
   /** Grid cell of each lot, in the order the lots were given. */
   cells: { gx: number; gy: number }[];
+  /** Cells of the district's other plots (rival and for sale), after the lots. */
+  plotCells: { gx: number; gy: number }[];
+  /** The city's own buildings on cells that hold no plot. */
+  filler: Neighbour[];
   ground: GroundTile[];
 }
 
@@ -174,6 +202,9 @@ export function districtLots(state: GameState, districtId: string): CityLot[] {
       projectId: project?.id ?? null,
       buildingId: project?.buildingId ?? null,
       quality: project?.quality ?? null,
+      earning:
+        project?.status === 'completed' &&
+        project.unitIds.some((id) => state.units[id]?.status === 'rented'),
       ...lotLook(state, plot),
     };
   });
@@ -196,17 +227,50 @@ export function defaultDistrict(state: GameState): string {
   return best;
 }
 
-/** Deterministic decoration: whether a grass tile gets a tree. */
+/** A stable pseudo-random number in [0, 1) for a cell and a salt. */
+export function cellNoise(gx: number, gy: number, salt = 0): number {
+  let h =
+    Math.imul(gx + 101, 73_856_093) ^ Math.imul(gy + 7, 19_349_663) ^ Math.imul(salt, 83_492_791);
+  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995);
+  return ((h ^ (h >>> 15)) >>> 0) / 2 ** 32;
+}
+
+/** Deterministic decoration: whether a park tile gets trees. */
 export function hasTree(gx: number, gy: number): boolean {
-  return ((gx * 73_856_093) ^ (gy * 19_349_663)) % 3 === 0;
+  return cellNoise(gx, gy, 1) < 0.75;
 }
 
 /**
- * Street grid for `count` lots: blocks of 2×2 lots with roads between them, at least 3×3
- * blocks. Blocks closest to the centre are filled first so the company grows from the middle.
+ * What the city builds on a cell that holds no plot: parks, car parks, houses, apartment blocks
+ * and shops, mixed so every block looks lived in. Cells near the edge are lower.
  */
-export function cityLayout(count: number): CityLayout {
-  const blocks = Math.ceil(count / (BLOCK_SIDE * BLOCK_SIDE));
+export function fillerAt(
+  gx: number,
+  gy: number,
+  cols: number,
+  rows: number,
+): Neighbour | 'park' | 'parking' {
+  const r = cellNoise(gx, gy, 2);
+  const variant = Math.floor(cellNoise(gx, gy, 3) * NEIGHBOUR_VARIANTS);
+  const tall = cellNoise(gx, gy, 4);
+  const edge = Math.min(gx, gy, cols - 1 - gx, rows - 1 - gy) <= 1;
+  const base = { gx, gy, variant, plotId: null, rivalId: null };
+  if (r < 0.2) return 'park';
+  if (r < 0.26) return 'parking';
+  if (r < 0.48) return { ...base, kind: 'house', floors: 2 };
+  if (r < 0.6) return { ...base, kind: 'shop', floors: 1 + Math.floor(tall * 2) };
+  return { ...base, kind: 'apartment', floors: (edge ? 3 : 4) + Math.floor(tall * (edge ? 3 : 6)) };
+}
+
+/**
+ * Street grid for `count` lots and `others` further plots of the district: blocks of 2×2 cells
+ * with roads between them, at least 4×4 blocks. Blocks closest to the centre are filled first, the
+ * player's lots before the other plots, so the company grows from the middle; the city fills the
+ * rest of the cells with its own buildings and parks.
+ */
+export function cityLayout(count: number, others = 0): CityLayout {
+  const total = count + others;
+  const blocks = Math.ceil(total / (BLOCK_SIDE * BLOCK_SIDE));
   const blockCols = Math.max(MIN_BLOCKS, Math.ceil(Math.sqrt(blocks)));
   const blockRows = Math.max(MIN_BLOCKS, Math.ceil(blocks / blockCols));
   const cols = blockCols * STRIDE + 1;
@@ -221,7 +285,7 @@ export function cityLayout(count: number): CityLayout {
     const db = (b.bx - centre.x) ** 2 + (b.by - centre.y) ** 2;
     return da - db || a.i - b.i;
   });
-  const cells = Array.from({ length: count }, (_, i) => {
+  const all = Array.from({ length: total }, (_, i) => {
     const block = order[Math.floor(i / (BLOCK_SIDE * BLOCK_SIDE))] as { bx: number; by: number };
     const k = i % (BLOCK_SIDE * BLOCK_SIDE);
     return {
@@ -229,23 +293,102 @@ export function cityLayout(count: number): CityLayout {
       gy: block.by * STRIDE + 1 + Math.floor(k / BLOCK_SIDE),
     };
   });
-  const taken = new Set(cells.map((c) => `${c.gx},${c.gy}`));
+  const cells = all.slice(0, count);
+  const plotCells = all.slice(count);
+  const lotCells = new Set(cells.map((c) => `${c.gx},${c.gy}`));
+  const plotSet = new Set(plotCells.map((c) => `${c.gx},${c.gy}`));
   const ground: GroundTile[] = [];
+  const filler: Neighbour[] = [];
   for (let gy = 0; gy < rows; gy++) {
     for (let gx = 0; gx < cols; gx++) {
       const roadX = gy % STRIDE === 0;
       const roadY = gx % STRIDE === 0;
+      const cell = `${gx},${gy}`;
       if (roadX || roadY) {
         ground.push({ gx, gy, kind: roadX && roadY ? 'cross' : roadX ? 'x' : 'y', tree: false });
-      } else if (taken.has(`${gx},${gy}`)) {
+      } else if (lotCells.has(cell)) {
         ground.push({ gx, gy, kind: 'lot', tree: false });
+      } else if (plotSet.has(cell)) {
+        ground.push({ gx, gy, kind: 'yard', tree: false });
       } else {
-        ground.push({ gx, gy, kind: 'grass', tree: hasTree(gx, gy) });
+        const fill = fillerAt(gx, gy, cols, rows);
+        if (fill === 'park') ground.push({ gx, gy, kind: 'grass', tree: hasTree(gx, gy) });
+        else if (fill === 'parking') ground.push({ gx, gy, kind: 'parking', tree: false });
+        else {
+          ground.push({ gx, gy, kind: 'yard', tree: false });
+          filler.push(fill);
+        }
       }
     }
   }
-  return { cols, rows, cells, ground };
+  return { cols, rows, cells, plotCells, filler, ground };
 }
+
+/** Floors of a rival's building: steady for the plot, 5 to 12. */
+export function rivalFloors(plot: Pick<Plot, 'id' | 'spec'>): number {
+  const n = idNumber(plot.id);
+  return Math.max(3, Math.min(plot.spec.floorLimit, 5 + (n % 8)));
+}
+
+/**
+ * The district's plots that are not the player's, in a stable order: rivals' plots (as their
+ * buildings) and plots for sale (as fenced lots with a sign).
+ */
+export function districtOthers(
+  state: GameState,
+  districtId: string,
+): Omit<Neighbour, 'gx' | 'gy'>[] {
+  const rivalIndex = new Map<string, number>();
+  return Object.values(state.plots)
+    .filter((p) => p.districtId === districtId && p.owner !== 'player')
+    .sort(
+      (a, b) =>
+        (a.owner === b.owner ? 0 : a.owner === 'rival' ? -1 : 1) || idNumber(a.id) - idNumber(b.id),
+    )
+    .map((plot) => {
+      if (plot.owner === 'rival') {
+        const rivalId = plot.rival?.rivalId ?? null;
+        const key = rivalId ?? '';
+        if (!rivalIndex.has(key)) rivalIndex.set(key, rivalIndex.size);
+        return {
+          kind: 'rival' as const,
+          floors: rivalFloors(plot),
+          variant: (rivalIndex.get(key) as number) % NEIGHBOUR_VARIANTS,
+          plotId: plot.id,
+          rivalId,
+        };
+      }
+      return { kind: 'forSale' as const, floors: 0, variant: 0, plotId: plot.id, rivalId: null };
+    });
+}
+
+/** The district's other plots placed on their cells. */
+export function placeOthers(
+  others: readonly Omit<Neighbour, 'gx' | 'gy'>[],
+  layout: Pick<CityLayout, 'plotCells'>,
+): Neighbour[] {
+  return others.map((o, i) => ({ ...o, ...(layout.plotCells[i] as { gx: number; gy: number }) }));
+}
+
+/** Height in pixels of a neighbour (a house and a shop are drawn with their own sprites). */
+export function neighbourHeight(n: Pick<Neighbour, 'kind' | 'floors'>): number {
+  switch (n.kind) {
+    case 'forSale':
+      return 0;
+    case 'house':
+      return HOUSE_H;
+    case 'shop':
+      return n.floors * FLOOR_H;
+    case 'apartment':
+    case 'rival':
+      return n.floors * FLOOR_H + ROOF_H;
+  }
+}
+
+/** Height of a house sprite (two floors and a pitched roof). */
+export const HOUSE_H = 58;
+/** Height a roof adds above the last floor. */
+export const ROOF_H = 10;
 
 /** Screen position (world pixels) of a tile's centre. */
 export function isoPoint(gx: number, gy: number): { x: number; y: number } {
@@ -375,7 +518,12 @@ function insideConvex(
 
 /** Whether a world point falls on a lot: its ground diamond or the building standing on it. */
 export function hitsLot(lot: CityLot, x: number, y: number): boolean {
-  const c = isoPoint(lot.gx, lot.gy);
+  return hitsCell(lot.gx, lot.gy, lotHeight(lot), x, y);
+}
+
+/** Whether a world point falls on a cell's ground diamond or a box `h` high standing on it. */
+export function hitsCell(gx: number, gy: number, h: number, x: number, y: number): boolean {
+  const c = isoPoint(gx, gy);
   const dx = x - c.x;
   const dy = y - c.y;
   const tile: [number, number][] = [
@@ -385,7 +533,6 @@ export function hitsLot(lot: CityLot, x: number, y: number): boolean {
     [0, TILE_H / 2],
   ];
   if (insideConvex(tile, dx, dy)) return true;
-  const h = lotHeight(lot);
   if (h === 0) return false;
   const body: [number, number][] = [
     [-FOOT_HW, 0],
@@ -404,6 +551,25 @@ export function lotAt(lots: readonly CityLot[], x: number, y: number): CityLot |
   for (const lot of lots) {
     if (hitsLot(lot, x, y) && (best === null || depth(lot.gx, lot.gy) > depth(best.gx, best.gy))) {
       best = lot;
+    }
+  }
+  return best;
+}
+
+/** The front-most rival building or for-sale lot under a world point, or null. */
+export function plotNeighbourAt(
+  neighbours: readonly Neighbour[],
+  x: number,
+  y: number,
+): Neighbour | null {
+  let best: Neighbour | null = null;
+  for (const n of neighbours) {
+    if (n.plotId === null) continue;
+    if (
+      hitsCell(n.gx, n.gy, neighbourHeight(n), x, y) &&
+      (best === null || depth(n.gx, n.gy) > depth(best.gx, best.gy))
+    ) {
+      best = n;
     }
   }
   return best;

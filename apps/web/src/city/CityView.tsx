@@ -5,11 +5,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { tr } from '../i18n/tr';
 import { CityEngine } from './engine';
-import { lotAt, type CityLayout, type CityLot, type View } from './scene';
+import {
+  lotAt,
+  plotNeighbourAt,
+  type CityLayout,
+  type CityLot,
+  type Neighbour,
+  type View,
+} from './scene';
 
 export interface CityViewProps {
   lots: readonly CityLot[];
   layout: CityLayout;
+  /** The district's other plots: rival buildings and lots for sale (tappable too). */
+  neighbours: readonly Neighbour[];
   selected: string | null;
   onSelect: (plotId: string | null) => void;
   label: string;
@@ -20,6 +29,7 @@ export interface CityViewProps {
 export default function CityView({
   lots,
   layout,
+  neighbours,
   selected,
   onSelect,
   label,
@@ -29,9 +39,9 @@ export default function CityView({
   const engine = useRef<CityEngine | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   // Latest props for the engine's callbacks, which are created once.
-  const latest = useRef({ lots, onSelect });
+  const latest = useRef({ lots, neighbours, onSelect });
   useEffect(() => {
-    latest.current = { lots, onSelect };
+    latest.current = { lots, neighbours, onSelect };
   });
 
   useEffect(() => {
@@ -39,7 +49,10 @@ export default function CityView({
     let cancelled = false;
     let created: CityEngine | null = null;
     CityEngine.create(el, {
-      onTap: (x, y) => latest.current.onSelect(lotAt(latest.current.lots, x, y)?.plotId ?? null),
+      onTap: (x, y) => {
+        const { lots: shownLots, neighbours: others, onSelect: select } = latest.current;
+        select(lotAt(shownLots, x, y)?.plotId ?? plotNeighbourAt(others, x, y)?.plotId ?? null);
+      },
       // Written straight to the element: a React render per pointer move would cost frames.
       onView: (v: View) => el.setAttribute('data-view', `${v.scale} ${v.x} ${v.y}`),
     }).then(
@@ -75,13 +88,13 @@ export default function CityView({
   const shown = useRef<string | null>(null);
   useEffect(() => {
     if (status !== 'ready') return;
-    engine.current?.setScene(lots, layout, shown.current !== sceneId);
+    engine.current?.setScene(lots, layout, neighbours, shown.current !== sceneId);
     shown.current = sceneId;
-  }, [status, lots, layout, sceneId]);
+  }, [status, lots, layout, neighbours, sceneId]);
 
   useEffect(() => {
     if (status === 'ready') engine.current?.setSelected(selected);
-  }, [status, selected, lots]);
+  }, [status, selected, lots, neighbours]);
 
   return (
     <div

@@ -48,10 +48,106 @@
         "y": 0.7093023255813954
       }
     },
-    "building-ground": {
+    "house-body": {
       "frame": {
         "x": 248,
         "y": 4,
+        "w": 152,
+        "h": 148
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 152,
+        "h": 148
+      },
+      "sourceSize": {
+        "w": 152,
+        "h": 148
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.7432432432432432
+      }
+    },
+    "shop-floor": {
+      "frame": {
+        "x": 404,
+        "y": 4,
+        "w": 192,
+        "h": 144
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 192,
+        "h": 144
+      },
+      "sourceSize": {
+        "w": 192,
+        "h": 144
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.6527777777777778
+      }
+    },
+    "balcony-floor": {
+      "frame": {
+        "x": 600,
+        "y": 4,
+        "w": 192,
+        "h": 144
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 192,
+        "h": 144
+      },
+      "sourceSize": {
+        "w": 192,
+        "h": 144
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.6527777777777778
+      }
+    },
+    "glass-floor": {
+      "frame": {
+        "x": 796,
+        "y": 4,
+        "w": 192,
+        "h": 144
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 192,
+        "h": 144
+      },
+      "sourceSize": {
+        "w": 192,
+        "h": 144
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.6527777777777778
+      }
+    },
+    "building-ground": {
+      "frame": {
+        "x": 4,
+        "y": 452,
         "w": 192,
         "h": 144
       },
@@ -74,8 +170,8 @@
     },
     "building-floor": {
       "frame": {
-        "x": 444,
-        "y": 4,
+        "x": 200,
+        "y": 452,
         "w": 192,
         "h": 144
       },
@@ -98,8 +194,8 @@
     },
     "site-foundation": {
       "frame": {
-        "x": 640,
-        "y": 4,
+        "x": 396,
+        "y": 452,
         "w": 208,
         "h": 132
       },
@@ -122,7 +218,7 @@
     },
     "building-roof": {
       "frame": {
-        "x": 4,
+        "x": 608,
         "y": 452,
         "w": 192,
         "h": 132
@@ -146,8 +242,80 @@
     },
     "tile-grass": {
       "frame": {
-        "x": 200,
-        "y": 452,
+        "x": 4,
+        "y": 600,
+        "w": 256,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile-yard": {
+      "frame": {
+        "x": 264,
+        "y": 600,
+        "w": 256,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile-parking": {
+      "frame": {
+        "x": 524,
+        "y": 600,
+        "w": 256,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "lot-sale": {
+      "frame": {
+        "x": 4,
+        "y": 732,
         "w": 256,
         "h": 128
       },
@@ -170,8 +338,8 @@
     },
     "tile-road-x": {
       "frame": {
-        "x": 460,
-        "y": 452,
+        "x": 264,
+        "y": 732,
         "w": 256,
         "h": 128
       },
@@ -194,8 +362,8 @@
     },
     "tile-road-y": {
       "frame": {
-        "x": 720,
-        "y": 452,
+        "x": 524,
+        "y": 732,
         "w": 256,
         "h": 128
       },
@@ -219,7 +387,7 @@
     "tile-road-cross": {
       "frame": {
         "x": 4,
-        "y": 588,
+        "y": 864,
         "w": 256,
         "h": 128
       },
@@ -243,7 +411,7 @@
     "lot-empty": {
       "frame": {
         "x": 264,
-        "y": 588,
+        "y": 864,
         "w": 256,
         "h": 128
       },
@@ -267,7 +435,7 @@
     "lot-site": {
       "frame": {
         "x": 524,
-        "y": 588,
+        "y": 864,
         "w": 256,
         "h": 128
       },
@@ -291,7 +459,7 @@
     "lot-plaza": {
       "frame": {
         "x": 4,
-        "y": 720,
+        "y": 996,
         "w": 256,
         "h": 128
       },
@@ -315,7 +483,7 @@
     "tile-select": {
       "frame": {
         "x": 264,
-        "y": 720,
+        "y": 996,
         "w": 256,
         "h": 128
       },
@@ -339,7 +507,7 @@
     "crane-jib": {
       "frame": {
         "x": 524,
-        "y": 720,
+        "y": 996,
         "w": 320,
         "h": 112
       },
@@ -360,10 +528,106 @@
         "y": 0.14285714285714285
       }
     },
-    "tree": {
+    "house-roof": {
       "frame": {
         "x": 848,
-        "y": 720,
+        "y": 996,
+        "w": 160,
+        "h": 104
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 104
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 104
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.6153846153846154
+      }
+    },
+    "bus-x": {
+      "frame": {
+        "x": 4,
+        "y": 1128,
+        "w": 120,
+        "h": 100
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 100
+      },
+      "sourceSize": {
+        "w": 120,
+        "h": 100
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.68
+      }
+    },
+    "bus-y": {
+      "frame": {
+        "x": 128,
+        "y": 1128,
+        "w": 120,
+        "h": 100
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 100
+      },
+      "sourceSize": {
+        "w": 120,
+        "h": 100
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.68
+      }
+    },
+    "sale-sign": {
+      "frame": {
+        "x": 252,
+        "y": 1128,
+        "w": 76,
+        "h": 84
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 76,
+        "h": 84
+      },
+      "sourceSize": {
+        "w": 76,
+        "h": 84
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9523809523809523
+      }
+    },
+    "tree": {
+      "frame": {
+        "x": 332,
+        "y": 1128,
         "w": 60,
         "h": 84
       },
@@ -383,6 +647,198 @@
         "x": 0.5,
         "y": 0.9047619047619048
       }
+    },
+    "lamp": {
+      "frame": {
+        "x": 396,
+        "y": 1128,
+        "w": 24,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 24,
+        "h": 80
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.95
+      }
+    },
+    "flag": {
+      "frame": {
+        "x": 424,
+        "y": 1128,
+        "w": 40,
+        "h": 68
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 68
+      },
+      "sourceSize": {
+        "w": 40,
+        "h": 68
+      },
+      "anchor": {
+        "x": 0.1,
+        "y": 0.9411764705882353
+      }
+    },
+    "car-x": {
+      "frame": {
+        "x": 468,
+        "y": 1128,
+        "w": 60,
+        "h": 52
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 60,
+        "h": 52
+      },
+      "sourceSize": {
+        "w": 60,
+        "h": 52
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5769230769230769
+      }
+    },
+    "car-y": {
+      "frame": {
+        "x": 532,
+        "y": 1128,
+        "w": 60,
+        "h": 52
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 60,
+        "h": 52
+      },
+      "sourceSize": {
+        "w": 60,
+        "h": 52
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5769230769230769
+      }
+    },
+    "coin": {
+      "frame": {
+        "x": 596,
+        "y": 1128,
+        "w": 44,
+        "h": 44
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 44,
+        "h": 44
+      },
+      "sourceSize": {
+        "w": 44,
+        "h": 44
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "puff": {
+      "frame": {
+        "x": 644,
+        "y": 1128,
+        "w": 56,
+        "h": 40
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 56,
+        "h": 40
+      },
+      "sourceSize": {
+        "w": 56,
+        "h": 40
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "bush": {
+      "frame": {
+        "x": 704,
+        "y": 1128,
+        "w": 44,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 44,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 44,
+        "h": 32
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.75
+      }
+    },
+    "spark": {
+      "frame": {
+        "x": 752,
+        "y": 1128,
+        "w": 28,
+        "h": 28
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 28,
+        "h": 28
+      },
+      "sourceSize": {
+        "w": 28,
+        "h": 28
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
     }
   },
   "meta": {
@@ -391,7 +847,7 @@
     "format": "RGBA8888",
     "size": {
       "w": 1024,
-      "h": 852
+      "h": 1232
     },
     "scale": "2"
   }

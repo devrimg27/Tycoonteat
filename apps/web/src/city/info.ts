@@ -1,8 +1,9 @@
 /** Text and links of the card shown for a tapped lot in the city view. */
+import { RIVALS, formatTL } from '@tycoon/economy';
 import type { District, GameState, Plot, Unit } from '@tycoon/game-core';
 import { projectHash } from '../game/projects';
 import { tr } from '../i18n/tr';
-import type { CityLot } from './scene';
+import type { CityLot, Neighbour } from './scene';
 
 export interface LotInfo {
   title: string;
@@ -79,5 +80,36 @@ export function lotSignature(lot: CityLot): string {
     lot.frameFloors,
     lot.quality ?? '',
     lot.phase ?? '',
+    lot.earning ? 1 : 0,
   ].join(',');
+}
+
+/** Card of a tapped rival building or plot for sale. */
+export function neighbourInfo(state: GameState, n: Neighbour): LotInfo {
+  const plot = state.plots[n.plotId as string] as Plot;
+  const district = (state.districts[plot.districtId] as District).name;
+  const number = tr.plots.number(Number(plot.id.slice(1)));
+  const empty = { progressBp: null, quality: null, units: [] };
+  if (n.kind === 'rival') {
+    const rival = RIVALS.find((r) => r.id === n.rivalId)?.name ?? tr.city.rivalUnknown;
+    return {
+      ...empty,
+      title: rival,
+      district,
+      floors: n.floors,
+      stage: tr.city.rivalBuilding(number),
+      href: '#/zenginler',
+      action: tr.city.openRich,
+    };
+  }
+  const ask = plot.seller?.negotiator.currentAsk ?? plot.askingPrice;
+  return {
+    ...empty,
+    title: number,
+    district,
+    floors: 0,
+    stage: tr.city.forSale(formatTL(ask)),
+    href: '#/arsalar',
+    action: tr.plots.negotiate,
+  };
 }

@@ -80,6 +80,10 @@ export const tr = {
     loading: 'Şehir yükleniyor…',
     failed: 'Şehir görünümü bu cihazda açılamadı.',
     hint: 'Sürükle, yakınlaştır, binaya dokun.',
+    rivalUnknown: 'Rakip holding',
+    rivalBuilding: (plot: string) => `Rakip holdingin binası · ${plot}`,
+    openRich: 'Zenginler listesi',
+    forSale: (ask: string) => `Satılık arsa · istenen ${ask}`,
   },
   plots: {
     title: 'Arsalar',

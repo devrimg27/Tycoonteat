@@ -1,8 +1,15 @@
 import { Suspense, lazy, memo, useMemo, useState } from 'react';
 import { gameDay, type GameState } from '@tycoon/game-core';
 import office from '../assets/placeholder/container-office.svg';
-import { lotInfo, lotLabel, lotSignature } from '../city/info';
-import { cityLayout, defaultDistrict, districtLots, type CityLot } from '../city/scene';
+import { lotInfo, lotLabel, lotSignature, neighbourInfo, type LotInfo } from '../city/info';
+import {
+  cityLayout,
+  defaultDistrict,
+  districtLots,
+  districtOthers,
+  placeOthers,
+  type CityLot,
+} from '../city/scene';
 import { Icon, type IconName } from '../components/Icon';
 import { KIND_ICON } from '../components/InboxPanel';
 import { STATUS_TEXT } from '../components/ProjectDetail';
@@ -70,10 +77,8 @@ const DISTRICT_STATS: readonly { key: keyof DistrictSummary; icon: IconName; lab
   { key: 'units', icon: 'key', label: tr.city.units },
 ];
 
-/** Card for the tapped lot, over the city view. */
-function LotCard({ lot, onClose }: { lot: CityLot; onClose: () => void }) {
-  const { state } = useGame();
-  const info = lotInfo(state, lot);
+/** Card for the tapped lot or plot, over the city view. */
+function LotCard({ info, onClose }: { info: LotInfo; onClose: () => void }) {
   return (
     <article className="lot-card" data-testid="lot-card" aria-label={info.title}>
       <header>
@@ -158,9 +163,32 @@ export function CityScreen() {
   const key = fresh.map(lotSignature).join(';');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const lots = useMemo(() => fresh, [key]);
-  const layout = useMemo(() => cityLayout(lots.length), [lots.length]);
+  // Rival buildings and plots for sale change only when plots change hands or come on the market.
+  const others = useMemo(
+    () => districtOthers(state, districtId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.plots, districtId],
+  );
+  const othersKey = others.map((o) => `${o.kind}:${o.plotId ?? ''}:${o.floors}`).join(';');
+  const layout = useMemo(
+    () => cityLayout(lots.length, others.length),
+    [lots.length, others.length],
+  );
+  const neighbours = useMemo(
+    () => placeOthers(others, layout),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [othersKey, layout],
+  );
   // The card shows live progress, so it reads the lot computed this render.
   const selectedLot = fresh.find((l) => l.plotId === selected) ?? null;
+  const selectedOther =
+    selectedLot === null ? (neighbours.find((n) => n.plotId === selected) ?? null) : null;
+  const selectedInfo =
+    selectedLot !== null
+      ? lotInfo(state, selectedLot)
+      : selectedOther !== null
+        ? neighbourInfo(state, selectedOther)
+        : null;
   const districtName = state.districts[districtId]?.name ?? '';
   // Counts change with plots, projects, buildings and units, not with the clock.
   const summaries = useMemo(
@@ -210,6 +238,7 @@ export function CityScreen() {
               <CityView
                 lots={lots}
                 layout={layout}
+                neighbours={neighbours}
                 selected={selected}
                 onSelect={setSelected}
                 label={tr.city.viewLabel(districtName)}
@@ -224,10 +253,10 @@ export function CityScreen() {
                 </a>
               </div>
             ) : (
-              selectedLot === null && <p className="city-hint muted small">{tr.city.hint}</p>
+              selectedInfo === null && <p className="city-hint muted small">{tr.city.hint}</p>
             )}
-            {selectedLot !== null && (
-              <LotCard lot={selectedLot} onClose={() => setSelected(null)} />
+            {selectedInfo !== null && (
+              <LotCard info={selectedInfo} onClose={() => setSelected(null)} />
             )}
           </div>
           <LotList lots={lots} onSelect={setSelected} />

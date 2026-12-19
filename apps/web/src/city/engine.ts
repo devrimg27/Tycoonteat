@@ -8,6 +8,7 @@ import type { Quality } from '@tycoon/economy';
 import {
   FLOOR_H,
   TILE_H,
+  cellNoise,
   depth,
   fitView,
   initialView,
@@ -17,6 +18,7 @@ import {
   zoomAt,
   type CityLayout,
   type CityLot,
+  type Neighbour,
   type View,
 } from './scene';
 
@@ -30,6 +32,23 @@ const QUALITY_TINT: Record<Quality, number> = {
   premium: 0xdce8f4,
   luxury: 0xf5e3b0,
 };
+/** Facade colours of the city's own buildings (multipliers on near-white walls). */
+const FACADE_TINT: readonly number[] = [0xfff1dc, 0xffd2c2, 0xd4e9ff, 0xd6f3dc, 0xe6d9ff, 0xffe2a8];
+/** Colours of rival holdings: their towers' flags and a light tint of the glass. */
+const RIVAL_FLAG: readonly number[] = [0xe2412f, 0x2f7fe2, 0x2fae5c, 0x8e44ad, 0xf39c12, 0x16a085];
+/** Car paint colours. */
+const CAR_TINT: readonly number[] = [0xe2412f, 0x2f7fe2, 0xffffff, 0xf2c200, 0x3c3f44, 0x2fae5c];
+/** Most moving cars in one district, so a large city stays smooth. */
+const MAX_CARS = 36;
+/** Car speed in grid cells per millisecond (and buses a little slower). */
+const CAR_SPEED = 0.0011;
+/** Distance of a lane from the road's centre line, in grid cells. */
+const LANE = 0.17;
+/** How often a site puffs dust and an earning building shows a coin (ms). */
+const PUFF_EVERY_MS = 900;
+const COIN_EVERY_MS = 2_600;
+/** Most effect sprites alive at once. */
+const MAX_EFFECTS = 60;
 /** Pixels the pointer may move before a press becomes a drag instead of a tap. */
 const DRAG_THRESHOLD = 6;
 /** Zoom limits relative to the fitted view, and absolute. */
@@ -43,6 +62,30 @@ const CRANE_STEP_MS = 33;
 interface Crane {
   jib: Sprite;
   phase: number;
+}
+
+interface Car {
+  sprite: Sprite;
+  axis: 'x' | 'y';
+  /** The road's fixed coordinate (gy for an x road, gx for a y road). */
+  line: number;
+  /** Direction along the road (+1 or -1) and the lane side it implies. */
+  dir: 1 | -1;
+  start: number;
+  speed: number;
+  length: number;
+}
+
+/** A short-lived sprite: dust, a coin or a spark, moving and fading by itself. */
+interface Effect {
+  sprite: Sprite;
+  born: number;
+  life: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  grow: number;
 }
 
 interface PlacedLot {
@@ -75,11 +118,25 @@ export class CityEngine {
   // the slewing crane jibs (the only sprites that move every frame) sit in their own small group.
   private readonly ground = new Container({ isRenderGroup: true });
   private readonly marks = new Container();
+  // Cars move every frame: their own small group, above the ground and below the buildings (a
+  // building never stands on a road, so a car is only hidden by buildings behind it).
+  private readonly traffic = new Container({ isRenderGroup: true });
+  private readonly effects = new Container({ isRenderGroup: true });
   private readonly objects = new Container({ isRenderGroup: true });
   private readonly sky = new Container({ isRenderGroup: true });
   private readonly select: Sprite;
   private readonly cranes = new Map<string, Crane>();
   private readonly placed = new Map<string, PlacedLot>();
+  private readonly cars: Car[] = [];
+  private readonly live: Effect[] = [];
+  private neighbours: readonly Neighbour[] = [];
+  private lastPuff = 0;
+  private lastCoin = 0;
+  private now = 0;
+  /** Cars, dust and coins move; off when the player asks the system for reduced motion. */
+  private readonly motion =
+    typeof window.matchMedia !== 'function' ||
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private lots: readonly CityLot[] = [];
   private layout: Pick<CityLayout, 'cols' | 'rows'> = { cols: 1, rows: 1 };
   private view: View = { scale: 1, x: 0, y: 0 };
@@ -99,7 +156,14 @@ export class CityEngine {
     this.events = events;
     this.select = this.sprite('tile-select');
     this.select.visible = false;
-    this.world.addChild(this.ground, this.marks, this.objects, this.sky);
+    this.world.addChild(
+      this.ground,
+      this.marks,
+      this.traffic,
+      this.objects,
+      this.sky,
+      this.effects,
+    );
     this.marks.addChild(this.select);
     app.stage.addChild(this.world);
     this.detach = this.listen(app.canvas);
@@ -164,17 +228,24 @@ export class CityEngine {
    * whose drawing changed are rebuilt (a site gaining a floor redraws one lot, not the city).
    * `reset` moves the camera to the district's first view.
    */
-  setScene(lots: readonly CityLot[], layout: CityLayout, reset: boolean): void {
+  setScene(
+    lots: readonly CityLot[],
+    layout: CityLayout,
+    neighbours: readonly Neighbour[],
+    reset: boolean,
+  ): void {
     const sameGrid =
       !reset &&
+      neighbours === this.neighbours &&
       layout.cols === this.layout.cols &&
       layout.rows === this.layout.rows &&
       lots.length === this.placed.size &&
       lots.every((l) => this.placed.get(l.plotId)?.cell === `${l.gx},${l.gy}`);
     this.lots = lots;
     this.layout = layout;
+    this.neighbours = neighbours;
     if (sameGrid) this.updateLots(lots);
-    else this.rebuild(lots, layout);
+    else this.rebuild(lots, layout, neighbours);
     this.fitScale = this.fitted().scale;
     if (reset) this.start();
     this.requestRender();
@@ -185,6 +256,10 @@ export class CityEngine {
       const entry = this.placed.get(lot.plotId) as PlacedLot;
       const look = lotLook(lot);
       if (entry.look === look) continue;
+      // A building that was just finished gets a burst of sparks and coins.
+      if (lot.stage === 'finished' && !lot.crane && !entry.look.startsWith('finished|0')) {
+        this.celebrate(lot);
+      }
       const { node, crane } = this.lotNode(lot);
       const index = this.objects.getChildIndex(entry.node);
       this.objects.removeChildAt(index);
@@ -198,13 +273,22 @@ export class CityEngine {
     }
   }
 
-  private rebuild(lots: readonly CityLot[], layout: CityLayout): void {
-    for (const layer of [this.ground, this.objects, this.sky]) {
+  private rebuild(
+    lots: readonly CityLot[],
+    layout: CityLayout,
+    neighbours: readonly Neighbour[],
+  ): void {
+    for (const layer of [this.ground, this.objects, this.sky, this.traffic, this.effects]) {
       for (const child of layer.removeChildren()) child.destroy({ children: true });
     }
     this.cranes.clear();
     this.placed.clear();
+    this.cars.length = 0;
+    this.live.length = 0;
     const lotByCell = new Map(lots.map((l) => [`${l.gx},${l.gy}`, l]));
+    const forSale = new Set(
+      neighbours.filter((n) => n.kind === 'forSale').map((n) => `${n.gx},${n.gy}`),
+    );
     const grounds = new Map<string, Sprite>();
     const items: { d: number; x: number; node: Container }[] = [];
     for (const tile of layout.ground) {
@@ -215,10 +299,42 @@ export class CityEngine {
           ? 'tile-grass'
           : tile.kind === 'lot'
             ? this.lotGround(lotByCell.get(cell))
-            : `tile-road-${tile.kind}`;
+            : tile.kind === 'yard'
+              ? forSale.has(cell)
+                ? 'lot-sale'
+                : 'tile-yard'
+              : tile.kind === 'parking'
+                ? 'tile-parking'
+                : `tile-road-${tile.kind}`;
       const sprite = this.sprite(name, p.x, p.y);
       this.ground.addChild(sprite);
       if (tile.kind === 'lot') grounds.set(cell, sprite);
+      if (tile.kind === 'parking') {
+        // Parked cars, steady for the cell.
+        for (const [k, dx] of [
+          [0, -20],
+          [1, 20],
+        ] as const) {
+          if (cellNoise(tile.gx, tile.gy, 10 + k) < 0.3) continue;
+          const parked = this.sprite('car-y', p.x + dx, p.y + dx / 2 - 6);
+          parked.tint = CAR_TINT[
+            Math.floor(cellNoise(tile.gx, tile.gy, 20 + k) * CAR_TINT.length)
+          ] as number;
+          this.ground.addChild(parked);
+        }
+      }
+      if (tile.kind === 'grass' && !tile.tree) {
+        items.push({
+          d: depth(tile.gx, tile.gy),
+          x: p.x,
+          node: this.sprite('bush', p.x - 10, p.y + 4),
+        });
+        items.push({
+          d: depth(tile.gx, tile.gy),
+          x: p.x + 1,
+          node: this.sprite('bush', p.x + 16, p.y - 4),
+        });
+      }
       if (tile.tree) {
         // Two trees per park tile, placed by the tile's position so the scene never changes.
         const shift = ((tile.gx * 7 + tile.gy * 13) % 5) * 4 - 8;
@@ -240,8 +356,186 @@ export class CityEngine {
         ground: grounds.get(cell) as Sprite,
       });
     }
+    for (const n of [...layout.filler, ...neighbours]) {
+      const p = isoPoint(n.gx, n.gy);
+      items.push({ d: depth(n.gx, n.gy), x: p.x, node: this.neighbourNode(n) });
+    }
     items.sort((a, b) => a.d - b.d || a.x - b.x);
     for (const item of items) this.objects.addChild(item.node);
+    if (this.motion) this.addCars(layout);
+  }
+
+  /** A building of the city or of a rival, or a for-sale sign. */
+  private neighbourNode(n: Neighbour): Container {
+    const node = new Container();
+    const p = isoPoint(n.gx, n.gy);
+    node.position.set(p.x, p.y);
+    const tint = FACADE_TINT[n.variant % FACADE_TINT.length] as number;
+    switch (n.kind) {
+      case 'forSale':
+        node.addChild(this.sprite('sale-sign', 18, 2));
+        break;
+      case 'house': {
+        const body = this.sprite('house-body', 0, 2);
+        body.tint = tint;
+        node.addChild(body, this.sprite('house-roof', 0, 2 - 34));
+        node.addChild(this.sprite('bush', -34, 8), this.sprite('bush', 30, 10));
+        break;
+      }
+      case 'shop':
+      case 'apartment': {
+        for (let i = 0; i < n.floors; i++) {
+          const name =
+            i === 0
+              ? n.kind === 'shop'
+                ? 'shop-floor'
+                : 'building-ground'
+              : n.variant % 2 === 0
+                ? 'balcony-floor'
+                : 'building-floor';
+          const floor = this.sprite(name, 0, -i * FLOOR_H);
+          floor.tint = tint;
+          node.addChild(floor);
+        }
+        const roof = this.sprite('building-roof', 0, -n.floors * FLOOR_H);
+        roof.tint = tint;
+        node.addChild(roof);
+        break;
+      }
+      case 'rival': {
+        for (let i = 0; i < n.floors; i++) {
+          node.addChild(this.sprite(i === 0 ? 'building-ground' : 'glass-floor', 0, -i * FLOOR_H));
+        }
+        node.addChild(this.sprite('building-roof', 0, -n.floors * FLOOR_H));
+        const flag = this.sprite('flag', -6, -n.floors * FLOOR_H - 6);
+        flag.tint = RIVAL_FLAG[n.variant % RIVAL_FLAG.length] as number;
+        node.addChild(flag);
+        break;
+      }
+    }
+    return node;
+  }
+
+  /** Cars and buses on the roads: a few per road, spaced and timed by the road's position. */
+  private addCars(layout: Pick<CityLayout, 'cols' | 'rows'>): void {
+    const roads: { axis: 'x' | 'y'; line: number; length: number }[] = [];
+    for (let gy = 0; gy < layout.rows; gy += 3)
+      roads.push({ axis: 'x', line: gy, length: layout.cols });
+    for (let gx = 0; gx < layout.cols; gx += 3)
+      roads.push({ axis: 'y', line: gx, length: layout.rows });
+    const perRoad = Math.max(1, Math.min(3, Math.floor(MAX_CARS / roads.length)));
+    for (const road of roads) {
+      for (let k = 0; k < perRoad; k++) {
+        const r = cellNoise(road.line, k, road.axis === 'x' ? 30 : 31);
+        const isBus = r < 0.12;
+        const dir: 1 | -1 = k % 2 === 0 ? 1 : -1;
+        const sprite = this.sprite(`${isBus ? 'bus' : 'car'}-${road.axis}`);
+        sprite.tint = isBus ? 0xf2c200 : (CAR_TINT[Math.floor(r * 97) % CAR_TINT.length] as number);
+        this.traffic.addChild(sprite);
+        this.cars.push({
+          sprite,
+          axis: road.axis,
+          line: road.line,
+          dir,
+          start: r * road.length,
+          speed: CAR_SPEED * (isBus ? 0.7 : 0.85 + cellNoise(road.line, k, 32) * 0.4),
+          length: road.length,
+        });
+      }
+    }
+  }
+
+  private moveCars(t: number): void {
+    for (const car of this.cars) {
+      const run = car.length - 1;
+      const at = (((car.start + t * car.speed) % run) + run) % run;
+      const along = car.dir === 1 ? at : run - at;
+      // Drive on the right: the lane side follows the direction.
+      const side = LANE * car.dir;
+      const p =
+        car.axis === 'x' ? isoPoint(along, car.line - side) : isoPoint(car.line + side, along);
+      car.sprite.position.set(p.x, p.y);
+      car.sprite.scale.x = 1;
+    }
+  }
+
+  private spawn(name: string, x: number, y: number, v: Partial<Effect> = {}): void {
+    if (this.live.length >= MAX_EFFECTS) return;
+    const sprite = this.sprite(name, x, y);
+    this.effects.addChild(sprite);
+    this.live.push({
+      sprite,
+      born: this.now,
+      life: 1_400,
+      x,
+      y,
+      vx: 0,
+      vy: -0.02,
+      grow: 0,
+      ...v,
+    });
+  }
+
+  /** Sparks and coins over a building that was just finished. */
+  private celebrate(lot: CityLot): void {
+    if (!this.motion) return;
+    const p = isoPoint(lot.gx, lot.gy);
+    const top = p.y - lot.cladFloors * FLOOR_H - 20;
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      this.spawn('spark', p.x, top, {
+        vx: Math.cos(a) * 0.06,
+        vy: Math.sin(a) * 0.05 - 0.03,
+        life: 1_100,
+      });
+      const last = this.live[this.live.length - 1];
+      if (last !== undefined) last.sprite.tint = RIVAL_FLAG[i % RIVAL_FLAG.length] as number;
+    }
+    for (let i = 0; i < 5; i++) {
+      this.spawn('coin', p.x - 30 + i * 15, top + 10, { vy: -0.04 - i * 0.004, life: 1_600 });
+    }
+  }
+
+  /** Dust over active sites and coins over buildings that earn rent, from time to time. */
+  private ambient(t: number): void {
+    if (t - this.lastPuff >= PUFF_EVERY_MS) {
+      this.lastPuff = t;
+      for (const lot of this.lots) {
+        if (!lot.crane) continue;
+        const p = isoPoint(lot.gx, lot.gy);
+        const r = cellNoise(lot.gx, lot.gy, Math.floor(t / PUFF_EVERY_MS));
+        this.spawn('puff', p.x - 24 + r * 48, p.y - 4 - r * 8, {
+          vx: 0.006,
+          vy: -0.012,
+          grow: 0.0006,
+          life: 1_800,
+        });
+      }
+    }
+    if (t - this.lastCoin >= COIN_EVERY_MS) {
+      this.lastCoin = t;
+      const earning = this.lots.filter((l) => l.earning);
+      const lot = earning[Math.floor(t / COIN_EVERY_MS) % Math.max(1, earning.length)];
+      if (lot !== undefined) {
+        const p = isoPoint(lot.gx, lot.gy);
+        this.spawn('coin', p.x, p.y - lot.cladFloors * FLOOR_H - 24, { vy: -0.03, life: 1_500 });
+      }
+    }
+  }
+
+  private animateEffects(t: number): void {
+    for (let i = this.live.length - 1; i >= 0; i--) {
+      const e = this.live[i] as Effect;
+      const age = t - e.born;
+      if (age >= e.life) {
+        e.sprite.destroy();
+        this.live.splice(i, 1);
+        continue;
+      }
+      e.sprite.position.set(e.x + e.vx * age, e.y + e.vy * age);
+      e.sprite.alpha = 1 - age / e.life;
+      e.sprite.scale.set(1 + e.grow * age);
+    }
   }
 
   /** Sprites standing on one lot (none on an empty lot), and its crane if any. */
@@ -282,9 +576,11 @@ export class CityEngine {
     return { node, crane };
   }
 
-  /** Highlights a lot (or nothing). */
+  /** Highlights a lot or another plot of the district (or nothing). */
   setSelected(plotId: string | null): void {
-    const lot = this.lots.find((l) => l.plotId === plotId);
+    const lot =
+      this.lots.find((l) => l.plotId === plotId) ??
+      (plotId === null ? undefined : this.neighbours.find((n) => n.plotId === plotId));
     this.select.visible = lot !== undefined;
     if (lot !== undefined) {
       const p = isoPoint(lot.gx, lot.gy);
@@ -347,14 +643,27 @@ export class CityEngine {
     this.frame = requestAnimationFrame((t) => this.loop(t));
   }
 
+  /** Whether anything moves by itself (so the loop keeps running). */
+  private moving(): boolean {
+    return this.cranes.size > 0 || this.cars.length > 0 || this.live.length > 0;
+  }
+
   private loop(t: number): void {
     this.frame = 0;
-    if (this.cranes.size > 0) {
+    if (this.moving()) {
       const step = Math.floor(t / CRANE_STEP_MS);
       if (step !== this.craneStep) {
         this.craneStep = step;
-        const at = step * CRANE_STEP_MS * CRANE_SPEED;
-        for (const crane of this.cranes.values()) crane.jib.scale.x = Math.cos(at + crane.phase);
+        const at = step * CRANE_STEP_MS;
+        this.now = at;
+        for (const crane of this.cranes.values()) {
+          crane.jib.scale.x = Math.cos(at * CRANE_SPEED + crane.phase);
+        }
+        if (this.motion) {
+          this.moveCars(at);
+          this.ambient(at);
+          this.animateEffects(at);
+        }
         this.dirty = true;
       }
     }
@@ -362,7 +671,7 @@ export class CityEngine {
       this.dirty = false;
       this.app.render();
     }
-    if (this.cranes.size > 0) this.schedule();
+    if (this.moving()) this.schedule();
   }
 
   private local(e: PointerEvent | WheelEvent): { x: number; y: number } {

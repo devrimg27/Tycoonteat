@@ -243,8 +243,297 @@ function crate(x: number, y: number, color: string): string {
   return `<g transform="translate(${x} ${y})">${box(7, 3.5, 7, { left: color, right: '#9b7a50', top: '#e3c79a' })}</g>`;
 }
 
+/**
+ * A prism standing on a quadrilateral base (points in order around it), `h` pixels high: the two
+ * faces next to the base's front corner and the top. `light` colours the left face, `shade` the
+ * right one.
+ */
+function prism(
+  base: readonly Pt[],
+  h: number,
+  colors: { left: string; right: string; top: string },
+): string {
+  let front = 0;
+  base.forEach(([, y], i) => {
+    if (y > (base[front] as Pt)[1]) front = i;
+  });
+  const at = (i: number): Pt => base[(i + base.length) % base.length] as Pt;
+  const up = ([x, y]: Pt): Pt => [x, y - h];
+  const a = at(front - 1);
+  const b = at(front);
+  const c = at(front + 1);
+  const [leftFrom, rightTo] = a[0] < c[0] ? [a, c] : [c, a];
+  return (
+    poly([leftFrom, b, up(b), up(leftFrom)], colors.left) +
+    poly([b, rightTo, up(rightTo), up(b)], colors.right) +
+    poly(base.map(up), colors.top)
+  );
+}
+
+/** Base of a box `len` long along the gx axis (or gy) and `wid` wide, centred on (cx, cy). */
+function along(axis: 'x' | 'y', len: number, wid: number, cx = 0, cy = 0): Pt[] {
+  const u: Pt = axis === 'x' ? [1, 0.5] : [-1, 0.5];
+  const v: Pt = axis === 'x' ? [-1, 0.5] : [1, 0.5];
+  const p = (a: number, b: number): Pt => [cx + u[0] * a + v[0] * b, cy + u[1] * a + v[1] * b];
+  return [p(-len, -wid), p(len, -wid), p(len, wid), p(-len, wid)];
+}
+
+/** A car pointing along an axis: body, glass cabin, wheels. Drawn near white so it can be tinted. */
+function car(axis: 'x' | 'y'): string {
+  const body = { left: '#f4f4f4', right: '#cfcfcf', top: '#ffffff' };
+  const cabin = { left: '#3d566f', right: '#2c4157', top: '#e8e8e8' };
+  const wheels = along(axis, 7, 6.5)
+    .map(([x, y]) => `<ellipse cx="${x}" cy="${y + 1}" rx="2" ry="1.4" fill="#222"/>`)
+    .join('');
+  return (
+    `<ellipse cx="0" cy="1" rx="13" ry="6" fill="rgba(0,0,0,0.18)"/>` +
+    wheels +
+    prism(along(axis, 10, 5.5), 5, body) +
+    `<g transform="translate(0 -5)">${prism(along(axis, 5, 4.5, axis === 'x' ? -1 : 1, -0.5), 4, cabin)}</g>`
+  );
+}
+
+function bus(axis: 'x' | 'y'): string {
+  const body = { left: '#f2f2f2', right: '#cdcdcd', top: '#ffffff' };
+  const glassBand = (side: 'l' | 'r'): string => {
+    const base = along(axis, 18, 6.5);
+    const front = base.reduce((best, pt, i) => (pt[1] > (base[best] as Pt)[1] ? i : best), 0);
+    const a = base[(front + 3) % 4] as Pt;
+    const b = base[front] as Pt;
+    const c = base[(front + 1) % 4] as Pt;
+    const [l, r] = a[0] < c[0] ? [a, c] : [c, a];
+    const [p0, p1] = side === 'l' ? [l, b] : [b, r];
+    return poly(
+      [
+        [p0[0], p0[1] - 7],
+        [p1[0], p1[1] - 7],
+        [p1[0], p1[1] - 11],
+        [p0[0], p0[1] - 11],
+      ],
+      '#33495f',
+    );
+  };
+  return (
+    `<ellipse cx="0" cy="1" rx="22" ry="9" fill="rgba(0,0,0,0.18)"/>` +
+    prism(along(axis, 18, 6.5), 14, body) +
+    glassBand('l') +
+    glassBand('r')
+  );
+}
+
+/** Ground floor with a striped awning, for shops (tinted by the code). */
+function shopFloor(): string {
+  const stripes = (side: 'left' | 'right'): string =>
+    Array.from({ length: 6 }, (_, i) =>
+      faceQuad(side, i / 6, (i + 1) / 6, 15, 20, i % 2 === 0 ? '#e04b3a' : '#fff4e6'),
+    ).join('');
+  return (
+    floorBox() +
+    faceQuad('left', 0.08, 0.92, 2, 14, GLASS) +
+    faceQuad('left', 0.12, 0.2, 4, 13, GLASS_LIT) +
+    faceQuad('right', 0.08, 0.6, 2, 14, GLASS) +
+    faceQuad('right', 0.7, 0.88, 0, 13, '#6b4b33') +
+    stripes('left') +
+    stripes('right')
+  );
+}
+
+/** An apartment floor with balconies on the left face. */
+function balconyFloor(): string {
+  return (
+    floorBox() +
+    windowsRow(6, 17) +
+    faceQuad('left', 0.06, 0.4, 3, 6, '#ffffff') +
+    faceQuad('left', 0.6, 0.94, 3, 6, '#ffffff') +
+    faceQuad('right', 0.06, 0.94, 2.5, 3.5, '#bdb6a8')
+  );
+}
+
+/** A curtain-wall office floor (rival holdings' towers). */
+function glassFloor(): string {
+  const glass = { left: '#9cc3e6', right: '#6f9cc8', top: '#cfe2f3' };
+  const mullions = (['left', 'right'] as const)
+    .map((side) =>
+      [0.25, 0.5, 0.75]
+        .map((u) => faceQuad(side, u - 0.012, u + 0.012, 0, FLOOR_H, 'rgba(255,255,255,0.75)'))
+        .join(''),
+    )
+    .join('');
+  return (
+    box(FOOT_HW, FOOT_HH, FLOOR_H, glass) +
+    mullions +
+    faceQuad('left', 0, 1, 0, 2, '#e8eef5') +
+    faceQuad('right', 0, 1, 0, 2, '#c3cfdc') +
+    faceQuad('left', 0.05, 0.2, 6, 18, 'rgba(255,255,255,0.35)')
+  );
+}
+
+/** A two-storey house with a pitched tile roof (walls tinted by the code, roof drawn apart). */
+function houseBody(): string {
+  const hw = 36;
+  const hh = 18;
+  const h = 34;
+  return (
+    box(hw, hh, h, WALL) +
+    (['left', 'right'] as const)
+      .map((side) =>
+        [6, 22]
+          .map((v) =>
+            [
+              [0.15, 0.38],
+              [0.62, 0.85],
+            ]
+              .map(([u0, u1]) =>
+                faceQuad(side, u0 as number, u1 as number, v, v + 8, GLASS, hw, hh),
+              )
+              .join(''),
+          )
+          .join(''),
+      )
+      .join('') +
+    faceQuad('left', 0.42, 0.58, 0, 13, '#7a5235', hw, hh)
+  );
+}
+
+function houseRoof(): string {
+  const hw = 38;
+  const hh = 19;
+  // A hip roof: four slopes up to a short ridge along the gx axis.
+  const r1: Pt = [-9, -22 - 4.5];
+  const r2: Pt = [9, -22 + 4.5];
+  return (
+    poly([[-hw, 0], [0, -hh], r1], '#e5845c') +
+    poly([[0, -hh], [hw, 0], r2, r1], '#c85d38') +
+    poly([[-hw, 0], [0, hh], r2, r1], '#d9683f') +
+    poly([[0, hh], [hw, 0], r2], '#a84a2c') +
+    line(r1, r2, '#8f3d24', 2) +
+    `<rect x="14" y="-26" width="5" height="11" fill="#8d6a55"/>`
+  );
+}
+
+function saleSign(): string {
+  return (
+    line([-6, 0], [-6, -26], '#6b4b33', 2) +
+    line([6, 0], [6, -26], '#6b4b33', 2) +
+    `<rect x="-17" y="-38" width="34" height="15" rx="2" fill="#e2412f" stroke="#fff" stroke-width="1.5"/>` +
+    `<text x="0" y="-27.5" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="8.5" fill="#fff">SATILIK</text>`
+  );
+}
+
+function flag(): string {
+  return (
+    line([0, 0], [0, -30], '#5b6066', 1.5) + `<path d="M0 -30 L16 -26 L0 -21 Z" fill="#ffffff"/>`
+  );
+}
+
+const coin =
+  `<circle cx="0" cy="0" r="9" fill="#f5b400" stroke="#b37f00" stroke-width="1.5"/>` +
+  `<circle cx="0" cy="0" r="6" fill="#ffd23f"/>` +
+  `<text x="0" y="3.6" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="10" fill="#b37f00">₺</text>`;
+
+const parkingLines = [-30, -10, 10, 30]
+  .map((x) => line([x - 8, x / 2 - 12], [x + 8, x / 2 - 4], '#f4efe0', 1.5))
+  .join('');
+
 const sprites: SpriteDef[] = [
-  tileSprite('tile-grass', tile('#88bc5e', '#78a851', grassDots)),
+  tileSprite(
+    'tile-grass',
+    tile(
+      '#7cc457',
+      '#6cb04a',
+      grassDots +
+        [
+          [-22, 10, '#ff7aa8'],
+          [30, 4, '#ffe14d'],
+          [6, -16, '#ffffff'],
+        ]
+          .map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="2" fill="${c}"/>`)
+          .join(''),
+    ),
+  ),
+  tileSprite(
+    'tile-yard',
+    tile(
+      '#d8d4ca',
+      '#bdb8ac',
+      poly(diamond(TILE_HW - 6, TILE_HH - 3), '#e7e3da') +
+        poly(diamond(TILE_HW - 14, TILE_HH - 7), '#8fcf68'),
+    ),
+  ),
+  tileSprite('tile-parking', tile('#6b7280', '#5a606c', parkingLines)),
+  tileSprite(
+    'lot-sale',
+    tile(
+      '#d8b47f',
+      '#bf9a66',
+      `<ellipse cx="-14" cy="4" rx="12" ry="4" fill="#c9a26e"/><ellipse cx="20" cy="-4" rx="8" ry="3" fill="#7cc457"/>${fencePosts()}`,
+    ),
+  ),
+  { name: 'sale-sign', w: 38, h: 42, ax: 19, ay: 40, svg: saleSign() },
+  {
+    name: 'shop-floor',
+    w: FOOT_HW * 2,
+    h: FLOOR_H + FOOT_HH * 2 + 2,
+    ax: FOOT_HW,
+    ay: FLOOR_H + FOOT_HH + 1,
+    svg: shopFloor(),
+  },
+  {
+    name: 'balcony-floor',
+    w: FOOT_HW * 2,
+    h: FLOOR_H + FOOT_HH * 2 + 2,
+    ax: FOOT_HW,
+    ay: FLOOR_H + FOOT_HH + 1,
+    svg: balconyFloor(),
+  },
+  {
+    name: 'glass-floor',
+    w: FOOT_HW * 2,
+    h: FLOOR_H + FOOT_HH * 2 + 2,
+    ax: FOOT_HW,
+    ay: FLOOR_H + FOOT_HH + 1,
+    svg: glassFloor(),
+  },
+  { name: 'house-body', w: 76, h: 74, ax: 38, ay: 55, svg: houseBody() },
+  { name: 'house-roof', w: 80, h: 52, ax: 40, ay: 32, svg: houseRoof() },
+  { name: 'flag', w: 20, h: 34, ax: 2, ay: 32, svg: flag() },
+  { name: 'car-x', w: 30, h: 26, ax: 15, ay: 15, svg: car('x') },
+  { name: 'car-y', w: 30, h: 26, ax: 15, ay: 15, svg: car('y') },
+  { name: 'bus-x', w: 60, h: 50, ax: 30, ay: 34, svg: bus('x') },
+  { name: 'bus-y', w: 60, h: 50, ax: 30, ay: 34, svg: bus('y') },
+  {
+    name: 'bush',
+    w: 22,
+    h: 16,
+    ax: 11,
+    ay: 12,
+    svg: `<ellipse cx="0" cy="0" rx="10" ry="4" fill="rgba(0,0,0,0.15)"/><circle cx="-4" cy="-5" r="6" fill="#4f9b3a"/><circle cx="4" cy="-6" r="6" fill="#62b04a"/><circle cx="0" cy="-9" r="5" fill="#7cc457"/>`,
+  },
+  {
+    name: 'lamp',
+    w: 12,
+    h: 40,
+    ax: 6,
+    ay: 38,
+    svg: `${line([0, 0], [0, -30], '#4a5059', 2)}<circle cx="0" cy="-32" r="3.5" fill="#fff1b8" stroke="#4a5059"/>`,
+  },
+  {
+    name: 'puff',
+    w: 28,
+    h: 20,
+    ax: 14,
+    ay: 10,
+    svg: `<circle cx="-5" cy="1" r="7" fill="rgba(235,225,205,0.9)"/><circle cx="5" cy="-1" r="8" fill="rgba(245,238,222,0.9)"/><circle cx="0" cy="3" r="6" fill="rgba(225,212,188,0.9)"/>`,
+  },
+  { name: 'coin', w: 22, h: 22, ax: 11, ay: 11, svg: coin },
+  {
+    name: 'spark',
+    w: 14,
+    h: 14,
+    ax: 7,
+    ay: 7,
+    svg: `<path d="M0 -6 L1.8 -1.8 L6 0 L1.8 1.8 L0 6 L-1.8 1.8 L-6 0 L-1.8 -1.8 Z" fill="#ffffff"/>`,
+  },
   tileSprite('tile-road-x', roadTile('x')),
   tileSprite('tile-road-y', roadTile('y')),
   tileSprite('tile-road-cross', roadTile('cross')),
