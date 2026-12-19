@@ -13,6 +13,7 @@ import {
   STOCK_SYMBOLS,
   TENDERS,
   isMarketAsset,
+  findProduct,
   isStockSymbol,
   positionLimit,
 } from '@tycoon/economy';
@@ -31,7 +32,10 @@ import {
   syncGame,
   type GameSnapshot,
 } from './games';
+import { AdCallbackError, redeemAd, verifyAdCallback, type AdKeys } from './ads';
 import type { GoogleVerifier } from './google';
+import type { PlayStore } from './play';
+import { redeemPlayPurchase } from './purchases';
 import { LiveHub, liveJson, publish } from './live';
 import { challengeBoard, challengeWeek, joinChallenge, richList } from './leaderboards';
 import { executeTrade, marketView, priceHistory, recentNews } from './market';
@@ -49,6 +53,10 @@ export interface AppDeps {
   now: () => number;
   /** Null when Google sign-in is not configured. */
   google: GoogleVerifier | null;
+  /** Google Play purchase checks; null when the store is not configured (purchases refused). */
+  play: PlayStore | null;
+  /** Google's keys for AdMob reward callbacks. */
+  adKeys: AdKeys;
 }
 
 /** The market chart covers this much real time, thinned to this many points per asset. */
@@ -238,7 +246,64 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.get('/api/health', async () => ({ ok: true }));
 
-  app.get('/api/config', async () => ({ googleClientId: config.googleClientId }));
+  app.get('/api/config', async () => ({
+    googleClientId: config.googleClientId,
+    store: deps.play !== null,
+  }));
+
+  /**
+   * A store purchase made on a device: checked at the store, granted to the main game once per
+   * purchase token. Only Google Play is supported; App Store receipts are refused.
+   */
+  app.post('/api/store/purchase', { preHandler: authenticate }, async (request, reply) => {
+    exactBody(request.body, ['platform', 'productId', 'purchaseToken']);
+    const platform = field(request.body, 'platform');
+    if (platform === 'ios') fail(501, 'PLATFORM_UNSUPPORTED');
+    if (platform !== 'android') fail(400, 'BAD_REQUEST');
+    const product = findProduct(field(request.body, 'productId'));
+    if (product === null) fail(400, 'UNKNOWN_PRODUCT');
+    const token = text(request.body, 'purchaseToken', 4_096);
+    if (deps.play === null) fail(503, 'STORE_DISABLED');
+    const result = await redeemPlayPurchase(
+      db,
+      deps.play,
+      request.accountId,
+      product,
+      token,
+      now(),
+      (e) => app.log.error(e),
+    );
+    switch (result.kind) {
+      case 'granted':
+        return sendSnapshot(request, reply, MAIN, 200, result.snapshot, { granted: product.id });
+      case 'replayed':
+        return sendSnapshot(request, reply, MAIN, 200, result.snapshot, { replayed: true });
+      case 'invalid':
+        return fail(402, result.code);
+      case 'taken':
+        return fail(409, 'PURCHASE_TAKEN');
+      case 'refused':
+        return fail(409, result.code);
+    }
+  });
+
+  /**
+   * AdMob's signed reward callback (server-side verification). Answers 200 once handled, also
+   * when the game refuses the reward, so AdMob stops retrying; 400 for a callback that is not
+   * Google's.
+   */
+  app.get('/api/ads/reward', async (request, reply) => {
+    const url = request.raw.url ?? '';
+    const query = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '';
+    let callback;
+    try {
+      callback = await verifyAdCallback(query, deps.adKeys);
+    } catch (e) {
+      if (e instanceof AdCallbackError) return reply.code(400).send({ error: 'BAD_CALLBACK' });
+      throw e;
+    }
+    return { outcome: await redeemAd(db, callback, now()) };
+  });
 
   app.post('/api/auth/guest', async (request) => {
     const id = await newAccount(companyName(request.body), {});
@@ -502,7 +567,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   app.get('/api/richlist', async (request, reply) =>
-    reply.type('application/json').send(liveJson(await richList(db, await viewer(request)))),
+    reply.type('application/json').send(liveJson(await richList(db, await viewer(request), now()))),
   );
 
   /** Everything the stock screen shows: companies, prices, owners, control and charts. */

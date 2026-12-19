@@ -40,6 +40,29 @@ describe('loadConfig', () => {
     });
   });
 
+  it('reads the Google Play and AdMob settings', () => {
+    expect(loadConfig(base)).toMatchObject({
+      playPackageName: null,
+      playServiceAccount: null,
+      adKeysUrl: 'https://www.gstatic.com/admob/reward/verifier-keys.json',
+    });
+    const key = JSON.stringify({ client_email: 'a@b.iam', private_key: 'PEM', type: 'x' });
+    expect(
+      loadConfig({
+        ...base,
+        PLAY_PACKAGE_NAME: 'com.example',
+        PLAY_SERVICE_ACCOUNT_JSON: key,
+        ADMOB_KEYS_URL: 'https://keys.example',
+      }),
+    ).toMatchObject({
+      playPackageName: 'com.example',
+      playServiceAccount: { clientEmail: 'a@b.iam', privateKey: 'PEM' },
+      adKeysUrl: 'https://keys.example',
+    });
+    expect(() => loadConfig({ ...base, PLAY_SERVICE_ACCOUNT_JSON: '{' })).toThrow('JSON');
+    expect(() => loadConfig({ ...base, PLAY_SERVICE_ACCOUNT_JSON: '{}' })).toThrow('client_email');
+  });
+
   it('refuses missing and malformed settings', () => {
     expect(() => loadConfig({ REDIS_URL: 'redis://x' })).toThrow('DATABASE_URL is required');
     expect(() => loadConfig({ ...base, PORT: 'eighty' })).toThrow('PORT');

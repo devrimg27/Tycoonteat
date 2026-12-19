@@ -157,19 +157,21 @@ function applyBoost(state: GameState, kind: BoostKind, days: number | null): Gam
   const premium = { ...settled.premium, boosts: { ...settled.premium.boosts, [kind]: window } };
   let next: GameState = { ...settled, premium };
   if (kind === 'builder') {
-    // Only the time the purchase adds is new: from the end of a running window (or now) on.
-    const running = boostCovers(previous, now);
-    const addedFrom = running ? (previous?.untilMs ?? now) : now;
+    // Only the time the purchase adds is new: from the end of a running window (or now) on. A
+    // Builder boost bought for good is never bought again (grantProduct refuses it).
+    const addedFrom = boostCovers(previous, now) ? (previous?.untilMs ?? now) : now;
     const addedMs = window.untilMs === null ? null : window.untilMs - addedFrom;
-    if (!(running && previous?.untilMs === null)) {
-      const projects = { ...next.projects };
-      for (const project of Object.values(next.projects)) {
-        const after = Math.max(0, project.finishAtMs - addedFrom);
-        const saved = builderSavedMs(after, addedMs);
-        projects[project.id] = pullSchedule(project, now, saved, next.msPerGameDay);
-      }
-      next = { ...next, projects };
+    const projects = { ...next.projects };
+    for (const project of Object.values(next.projects)) {
+      const after = Math.max(0, project.finishAtMs - addedFrom);
+      projects[project.id] = pullSchedule(
+        project,
+        now,
+        builderSavedMs(after, addedMs),
+        next.msPerGameDay,
+      );
     }
+    next = { ...next, projects };
   }
   if (kind === 'sales') {
     next = { ...next, projects: retimeLeads(next, now) };
@@ -177,13 +179,20 @@ function applyBoost(state: GameState, kind: BoostKind, days: number | null): Gam
   return next;
 }
 
-/** Grants a store product the server has verified. Throws for unknown or one-time products. */
+/**
+ * Grants a store product the server has verified. Throws for unknown products, and for products
+ * that would change nothing (the starter pack again, a boost already running for good), so the
+ * store can leave such a purchase unacknowledged and the player is refunded.
+ */
 export function grantProduct(state: GameState, productId: string): GameState {
   const product = findProduct(productId);
   if (product === null) {
     throw new GameError('INVALID_INPUT', `unknown product ${productId}`);
   }
   if (product.type === 'boost') {
+    if (state.premium.boosts[product.boost]?.untilMs === null) {
+      throw new GameError('ALREADY_OWNED', `${product.boost} is already running for good`);
+    }
     return message(applyBoost(state, product.boost, product.days), 'purchase', null, product.id);
   }
   if (product.type === 'gold') {
@@ -221,7 +230,11 @@ export function adsLeft(premium: Premium, realMs: number): { cash: number; patro
   const ads = adCountersAt(premium, realMs);
   return {
     cash: ADS.cashPerDay - ads.cash,
-    patron: ads.patronGiven ? 0 : ADS.patronAdsPerWeek - ads.patron,
+    // No free Patron for a company that already has it for good: the ads would earn nothing.
+    patron:
+      ads.patronGiven || premium.boosts.patron?.untilMs === null
+        ? 0
+        : ADS.patronAdsPerWeek - ads.patron,
   };
 }
 

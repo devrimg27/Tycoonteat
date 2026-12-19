@@ -4,7 +4,9 @@ import { buildApp } from './app';
 import { cleanup } from './cleanup';
 import type { Config } from './config';
 import { connectDb, runMigrations } from './db/client';
+import { remoteAdKeys } from './ads';
 import { googleVerifier, remoteGoogleKeys } from './google';
+import { googlePlay } from './play';
 import { backfillSummaries } from './leaderboards';
 import { publish } from './live';
 import { ensureMarket, runTick } from './market';
@@ -33,7 +35,12 @@ export async function startServer(
   await ensureMarket(db, now());
   await ensureStocks(db, now());
   await backfillSummaries(db);
-  const app = await buildApp({ db, redis, config, now, google });
+  const play =
+    config.playPackageName === null || config.playServiceAccount === null
+      ? null
+      : googlePlay(config.playPackageName, config.playServiceAccount, fetch, now);
+  const adKeys = remoteAdKeys(config.adKeysUrl, fetch, now);
+  const app = await buildApp({ db, redis, config, now, google, play, adKeys });
   // Every server ticks; the tick number in the market rows makes each tick apply once.
   const ticker = setInterval(() => {
     marketTick(db, redis, now()).catch((e: unknown) => app.log.error(e));

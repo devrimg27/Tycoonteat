@@ -216,6 +216,9 @@ describe('Google', () => {
 
   it('publishes the client id for the sign-in button', async () => {
     const res = await h.app.inject({ method: 'GET', url: '/api/config' });
-    expect(res.json()).toEqual({ googleClientId: 'test-client.apps.googleusercontent.com' });
+    expect(res.json()).toEqual({
+      googleClientId: 'test-client.apps.googleusercontent.com',
+      store: false,
+    });
   });
 });

@@ -147,6 +147,9 @@ describe('store products', () => {
     expect(c.premium.boosts.patron).toEqual({ sinceMs: s.nowMs, untilMs: null });
     expect(boostActive(c.premium, 'patron', s.nowMs + 10 ** 9)).toBe(true);
     expect(activeBoosts(c)).toEqual(['patron']);
+    // Nothing more to buy once it runs for good; other boosts still can be.
+    expect(code(() => grantProduct(c, 'boost_patron_60'))).toBe('ALREADY_OWNED');
+    expect(grantProduct(c, 'boost_sales_15').premium.boosts.sales).not.toBeNull();
   });
 });
 
@@ -239,12 +242,12 @@ describe('Builder', () => {
     const left = b.projects[project.id]!.finishAtMs - (s.nowMs + 30 * DAY);
     expect(c.projects[project.id]!.finishAtMs).toBeLessThan(b.projects[project.id]!.finishAtMs);
     expect(left).toBeGreaterThan(0);
-    // Permanent: the whole speed-up of what is left; buying permanent again changes nothing.
+    // Permanent: the whole speed-up of what is left; it cannot be bought again.
     const p = grantProduct(s, 'boost_builder_perm');
     const full = builderSavedMs(remaining, null);
     expect(p.projects[project.id]!.finishAtMs).toBe(s.nowMs + remaining - full);
-    const again = grantProduct(p, 'boost_builder_perm');
-    expect(again.projects[project.id]!.finishAtMs).toBe(p.projects[project.id]!.finishAtMs);
+    expect(code(() => grantProduct(p, 'boost_builder_perm'))).toBe('ALREADY_OWNED');
+    expect(code(() => grantProduct(p, 'boost_builder_15'))).toBe('ALREADY_OWNED');
     // The site still finishes and is delivered.
     const done = passTime(p, remaining);
     expect(done.projects[project.id]!.status).toBe('completed');
@@ -336,6 +339,10 @@ describe('rewarded ads', () => {
       patron: 1,
       patronGiven: false,
     });
+    // A company with Patron for good is offered no Patron ads.
+    const forever = grantProduct(richGame(), 'boost_patron_perm');
+    expect(adsLeft(forever.premium, MONDAY).patron).toBe(0);
+    expect(code(() => grantAd(forever, 'patron', MONDAY))).toBe('AD_LIMIT');
   });
 });
 

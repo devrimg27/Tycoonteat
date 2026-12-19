@@ -71,6 +71,11 @@ export const games = pgTable(
     netWorthUsdCents: bigint('net_worth_usd_cents', { mode: 'bigint' })
       .notNull()
       .default(sql`0`),
+    /**
+     * Real time the stored state's last paid boost runs out (null: none running when stored;
+     * Number.MAX_SAFE_INTEGER: one is for good), for the rich list's crown.
+     */
+    boostedUntilRealMs: bigint('boosted_until_real_ms', { mode: 'number' }),
   },
   (t) => [
     primaryKey({ columns: [t.accountId, t.slot] }),
@@ -300,3 +305,37 @@ export const tenderBids = pgTable(
   },
   (t) => [primaryKey({ columns: [t.tenderId, t.bidderKind, t.bidderId] })],
 );
+
+/**
+ * Store purchases granted, one row per store receipt: a receipt sent again is never granted twice.
+ * Only a hash of the purchase token is kept.
+ */
+export const purchases = pgTable(
+  'purchases',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    platform: text('platform').notNull(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    productId: text('product_id').notNull(),
+    /** The store's order id. */
+    orderId: text('order_id').notNull(),
+    /** The store has been told the purchase was delivered (consumed or acknowledged). */
+    finished: boolean('finished').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('purchases_account_idx').on(t.accountId)],
+);
+
+/** Rewarded ads paid out, one row per ad network transaction (callbacks are retried). */
+export const adRewards = pgTable('ad_rewards', {
+  transactionId: text('transaction_id').primaryKey(),
+  accountId: uuid('account_id')
+    .notNull()
+    .references(() => accounts.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  /** 'granted', or the game's refusal code (AD_LIMIT ...). */
+  outcome: text('outcome').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});

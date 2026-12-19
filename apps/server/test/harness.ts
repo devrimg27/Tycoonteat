@@ -11,7 +11,7 @@ import {
   type GameState,
   type Intent,
 } from '@tycoon/game-core';
-import { buildApp } from '../src/app';
+import { buildApp, type AppDeps } from '../src/app';
 import { loadConfig, type Config } from '../src/config';
 import { connectDb, type Database } from '../src/db/client';
 import { googleVerifier } from '../src/google';
@@ -48,7 +48,11 @@ export function snapshot(body: string): Snapshot {
 }
 
 /** Starts a harness for one test file and closes it afterwards. */
-export function useHarness(overrides: Partial<Config> = {}, google = true): Harness {
+export function useHarness(
+  overrides: Partial<Config> = {},
+  google = true,
+  deps: Partial<Pick<AppDeps, 'play' | 'adKeys'>> = {},
+): Harness {
   const h = {} as Harness;
   beforeAll(async () => {
     const config = {
@@ -75,6 +79,9 @@ export function useHarness(overrides: Partial<Config> = {}, google = true): Harn
       config,
       now: () => clock.now,
       google: google ? verifier : null,
+      play: null,
+      adKeys: async () => new Map(),
+      ...deps,
     });
     Object.assign(h, {
       app,

@@ -23,7 +23,16 @@ export interface Config {
    * (capacitor://localhost on iOS, https://localhost on Android) by default.
    */
   corsOrigins: string[];
+  /** Android package whose Google Play purchases are checked; the store is off without it. */
+  playPackageName: string | null;
+  /** The Google Play service account (from PLAY_SERVICE_ACCOUNT_JSON); null: store off. */
+  playServiceAccount: { clientEmail: string; privateKey: string } | null;
+  /** Where Google publishes the keys that sign AdMob reward callbacks. */
+  adKeysUrl: string;
 }
+
+/** Google's published keys for AdMob reward callbacks. */
+export const ADMOB_KEYS_URL = 'https://www.gstatic.com/admob/reward/verifier-keys.json';
 
 /** Web view origins of the Capacitor app (iOS, Android). */
 export const APP_ORIGINS = ['capacitor://localhost', 'https://localhost'];
@@ -53,6 +62,23 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
   return value;
 }
 
+/** The client_email and private_key of a service account key file (JSON). */
+function serviceAccount(env: NodeJS.ProcessEnv): Config['playServiceAccount'] {
+  const raw = env['PLAY_SERVICE_ACCOUNT_JSON'];
+  if (raw === undefined || raw === '') return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error('PLAY_SERVICE_ACCOUNT_JSON must be a service account key file (JSON)');
+  }
+  const { client_email: clientEmail, private_key: privateKey } = parsed as Record<string, unknown>;
+  if (typeof clientEmail !== 'string' || typeof privateKey !== 'string') {
+    throw new Error('PLAY_SERVICE_ACCOUNT_JSON has no client_email or private_key');
+  }
+  return { clientEmail, privateKey };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     port: int(env, 'PORT', 3000),
@@ -67,5 +93,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     idempotencyTtlHours: int(env, 'IDEMPOTENCY_TTL_HOURS', 48),
     checkpointMs: int(env, 'CHECKPOINT_MS', 60_000),
     corsOrigins: list(env, 'CORS_ORIGINS', APP_ORIGINS),
+    playPackageName: env['PLAY_PACKAGE_NAME'] || null,
+    playServiceAccount: serviceAccount(env),
+    adKeysUrl: env['ADMOB_KEYS_URL'] || ADMOB_KEYS_URL,
   };
 }

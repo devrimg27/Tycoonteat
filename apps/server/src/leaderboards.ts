@@ -19,6 +19,8 @@ export interface RichEntry {
   you: boolean;
   netWorth: bigint;
   netWorthUsdCents: bigint;
+  /** A paid boost is running (the crown on the list). */
+  boosted: boolean;
 }
 
 export interface RichList {
@@ -36,7 +38,7 @@ export const RICH_LIST_SIZE = 50;
  * The rich list now. Players are ranked by the net worth of their last stored state; a rival is
  * worth its base wealth plus its trading cash and shares at today's prices. Ties: rivals first.
  */
-export async function richList(db: Db, viewerId: string | null): Promise<RichList> {
+export async function richList(db: Db, viewerId: string | null, nowMs: number): Promise<RichList> {
   const usdTry = (await readPrices(db)).usd_try;
   const lot = MARKET.assets.usd_try.lotSize;
   const kurusPerUsd = usdTry / lot;
@@ -49,12 +51,18 @@ export async function richList(db: Db, viewerId: string | null): Promise<RichLis
       name: r.name,
       kind: 'rival' as const,
       you: false,
+      boosted: false,
       netWorth: (r.baseWealthUsdCents * usdTry) / (lot * 100n) + extra,
       netWorthUsdCents,
     };
   });
   const players = await db
-    .select({ accountId: games.accountId, name: games.companyName, netWorth: games.netWorth })
+    .select({
+      accountId: games.accountId,
+      name: games.companyName,
+      netWorth: games.netWorth,
+      boostedUntil: games.boostedUntilRealMs,
+    })
     .from(games)
     .where(eq(games.slot, MAIN))
     .orderBy(desc(games.netWorth), games.accountId)
@@ -63,6 +71,7 @@ export async function richList(db: Db, viewerId: string | null): Promise<RichLis
     name: p.name,
     kind: 'player' as const,
     you: p.accountId === viewerId,
+    boosted: p.boostedUntil !== null && p.boostedUntil > nowMs,
     netWorth: p.netWorth,
     netWorthUsdCents: toUsd(p.netWorth),
   }));
@@ -98,6 +107,7 @@ export async function richList(db: Db, viewerId: string | null): Promise<RichLis
         name: mine.companyName,
         kind: 'player',
         you: true,
+        boosted: mine.boostedUntilRealMs !== null && mine.boostedUntilRealMs > nowMs,
         netWorth: mine.netWorth,
         netWorthUsdCents: toUsd(mine.netWorth),
       };
@@ -136,7 +146,7 @@ export async function joinChallenge(
       savedAtRealMs: nowMs,
       importClosed: true,
       endsAtRealMs,
-      ...summary(state),
+      ...summary(state, nowMs),
     })
     .onConflictDoNothing();
   return syncGame(db, accountId, nowMs, checkpointMs, week);
@@ -222,13 +232,18 @@ export async function challengeBoard(
 /** Fills the rich-list columns of games stored before they existed. */
 export async function backfillSummaries(db: Db): Promise<number> {
   const rows = await db
-    .select({ accountId: games.accountId, slot: games.slot, state: games.state })
+    .select({
+      accountId: games.accountId,
+      slot: games.slot,
+      state: games.state,
+      savedAtRealMs: games.savedAtRealMs,
+    })
     .from(games)
     .where(eq(games.companyName, ''));
   for (const row of rows) {
     await db
       .update(games)
-      .set(summary(loadGame(row.state)))
+      .set(summary(loadGame(row.state), row.savedAtRealMs))
       .where(and(eq(games.accountId, row.accountId), eq(games.slot, row.slot)));
   }
   return rows.length;

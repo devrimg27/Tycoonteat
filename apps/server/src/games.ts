@@ -18,7 +18,7 @@ import {
   type GameState,
   type Intent,
 } from '@tycoon/game-core';
-import { MILESTONE_KINDS, type MarketPrices, type StockPrices } from '@tycoon/economy';
+import { BOOST_KINDS, MILESTONE_KINDS, type MarketPrices, type StockPrices } from '@tycoon/economy';
 import type { Db } from './db/client';
 import { accounts, games, idempotencyKeys } from './db/schema';
 import { readPrices } from './market';
@@ -43,12 +43,33 @@ export function priced(state: GameState, prices: SharedPrices): GameState {
   return setStocks(setMarket(state, prices.market), prices.stocks);
 }
 
-/** Columns that mirror a stored state for the rich list and leaderboards. */
-export function summary(state: GameState) {
+/** Stands for "until further notice" in boostedUntilRealMs: a boost bought for good. */
+export const FOREVER_MS = Number.MAX_SAFE_INTEGER;
+
+/**
+ * Real time the last paid boost of `state` runs out when the state is stored at `realNowMs`
+ * (game time runs with real time), or null if none is running.
+ */
+export function boostedUntil(state: GameState, realNowMs: number): number | null {
+  let until: number | null = null;
+  for (const kind of BOOST_KINDS) {
+    const boost = state.premium.boosts[kind];
+    if (boost === null) continue;
+    if (boost.untilMs === null) return FOREVER_MS;
+    if (boost.untilMs > state.nowMs) {
+      until = Math.max(until ?? 0, realNowMs + boost.untilMs - state.nowMs);
+    }
+  }
+  return until;
+}
+
+/** Columns that mirror a stored state (stored at real time `realNowMs`) for the rich list. */
+export function summary(state: GameState, realNowMs: number) {
   return {
     companyName: state.company.name,
     netWorth: netWorth(state).total,
     netWorthUsdCents: netWorthUsdCents(state),
+    boostedUntilRealMs: boostedUntil(state, realNowMs),
   };
 }
 
@@ -103,7 +124,7 @@ export async function createGame(
     state: saveGame(state),
     version: 0,
     savedAtRealMs: nowMs,
-    ...summary(state),
+    ...summary(state, nowMs),
   });
 }
 
@@ -159,7 +180,7 @@ export async function syncGame(
         state: saveGame(state),
         savedAtRealMs: nowMs,
         updatedAt: new Date(nowMs),
-        ...summary(state),
+        ...summary(state, nowMs),
       })
       .where(
         and(
@@ -203,7 +224,7 @@ export async function store(
       version,
       savedAtRealMs: nowMs,
       updatedAt: new Date(nowMs),
-      ...summary(state),
+      ...summary(state, nowMs),
       ...extra,
     })
     .where(gameOf(accountId, slot));
