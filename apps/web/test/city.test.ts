@@ -13,8 +13,18 @@ import {
   SLAB_H,
   TILE_H,
   TILE_W,
+  HOUSE_H,
+  NEIGHBOUR_VARIANTS,
+  ROOF_H,
   cellAt,
+  cellNoise,
   cityLayout,
+  districtOthers,
+  fillerAt,
+  neighbourHeight,
+  placeOthers,
+  plotNeighbourAt,
+  rivalFloors,
   defaultDistrict,
   depth,
   districtLots,
@@ -35,6 +45,7 @@ import {
   toWorld,
   zoomAt,
   type CityLot,
+  type Neighbour,
 } from '../src/city/scene';
 import { EMPTY_MIX, defaultDesign } from '../src/game/projects';
 
@@ -174,32 +185,143 @@ describe('district lots and layout', () => {
     expect(defaultDistrict(fresh)).toBe(Object.keys(fresh.districts)[0]);
   });
 
-  it('builds at least a 3×3 block grid with roads, lots from the centre out and trees on grass', () => {
+  it('builds at least a 4×4 block grid with roads, lots from the centre out and a city around', () => {
     const empty = cityLayout(0);
-    expect(empty.cols).toBe(10);
-    expect(empty.rows).toBe(10);
+    expect(empty.cols).toBe(13);
+    expect(empty.rows).toBe(13);
     expect(empty.cells).toEqual([]);
-    expect(empty.ground).toHaveLength(100);
-    const one = cityLayout(1);
-    // The first lot sits in the middle block.
+    expect(empty.plotCells).toEqual([]);
+    expect(empty.ground).toHaveLength(169);
+    const one = cityLayout(1, 3);
+    // The first lot sits in a middle block, the other plots of the district right after it.
     expect(one.cells[0]).toEqual({ gx: 4, gy: 4 });
+    expect(one.plotCells).toEqual([
+      { gx: 5, gy: 4 },
+      { gx: 4, gy: 5 },
+      { gx: 5, gy: 5 },
+    ]);
     const kinds = new Map(one.ground.map((t) => [`${t.gx},${t.gy}`, t]));
     expect(kinds.get('0,0')!.kind).toBe('cross');
     expect(kinds.get('1,0')!.kind).toBe('x');
     expect(kinds.get('0,1')!.kind).toBe('y');
     expect(kinds.get('4,4')!.kind).toBe('lot');
+    expect(kinds.get('5,5')!.kind).toBe('yard');
     for (const t of one.ground) {
       if (t.tree) expect(t.kind).toBe('grass');
       if (t.kind === 'grass') expect(t.tree).toBe(hasTree(t.gx, t.gy));
     }
-    expect(one.ground.some((t) => t.tree)).toBe(true);
-    const many = cityLayout(200);
+    // The city fills every other cell: parks, car parks and its own buildings on yards.
+    const fillerCells = new Set(one.filler.map((f) => `${f.gx},${f.gy}`));
+    for (const t of one.ground) {
+      const cell = `${t.gx},${t.gy}`;
+      if (t.kind === 'yard') {
+        expect(fillerCells.has(cell) || one.plotCells.some((c) => `${c.gx},${c.gy}` === cell)).toBe(
+          true,
+        );
+      }
+    }
+    for (const kind of ['grass', 'parking', 'yard'] as const) {
+      expect(one.ground.some((t) => t.kind === kind)).toBe(true);
+    }
+    expect(new Set(one.filler.map((f) => f.kind))).toEqual(new Set(['house', 'shop', 'apartment']));
+    for (const f of one.filler) {
+      expect(f.plotId).toBeNull();
+      expect(f.variant).toBeGreaterThanOrEqual(0);
+      expect(f.variant).toBeLessThan(NEIGHBOUR_VARIANTS);
+      expect(f.floors).toBeGreaterThan(0);
+    }
+    // The same cell is always filled the same way.
+    expect(cityLayout(1, 3).filler).toEqual(one.filler);
+    const many = cityLayout(200, 24);
     expect(many.cols).toBe(8 * 3 + 1);
     expect(many.rows).toBe(7 * 3 + 1);
-    expect(new Set(many.cells.map((c) => `${c.gx},${c.gy}`)).size).toBe(200);
+    expect(new Set([...many.cells, ...many.plotCells].map((c) => `${c.gx},${c.gy}`)).size).toBe(
+      224,
+    );
     for (const c of many.cells) {
       expect(c.gx % 3).not.toBe(0);
       expect(c.gy % 3).not.toBe(0);
+    }
+  });
+
+  it('places the district plots that are not the player’s: rivals first, then plots for sale', () => {
+    const { s, site } = company();
+    const district = site.districtId;
+    const plots = Object.values(s.plots).filter(
+      (p) => p.districtId === district && p.owner === 'market',
+    );
+    const [r1, r2, r3] = plots;
+    const rivals = {
+      ...s,
+      plots: {
+        ...s.plots,
+        [r1!.id]: { ...r1!, owner: 'rival' as const, rival: { rivalId: 'npc-lodos', atMs: 0 } },
+        [r2!.id]: { ...r2!, owner: 'rival' as const, rival: { rivalId: 'npc-sedir', atMs: 0 } },
+        [r3!.id]: { ...r3!, owner: 'rival' as const, rival: { rivalId: 'npc-lodos', atMs: 0 } },
+      },
+    };
+    const others = districtOthers(rivals, district);
+    expect(others.slice(0, 3).map((o) => o.kind)).toEqual(['rival', 'rival', 'rival']);
+    // One colour per rival holding.
+    expect(others.slice(0, 3).map((o) => o.variant)).toEqual([0, 1, 0]);
+    expect(others[0]!.rivalId).toBe('npc-lodos');
+    expect(others[0]!.floors).toBe(rivalFloors(r1!));
+    expect(others.slice(3).every((o) => o.kind === 'forSale' && o.floors === 0)).toBe(true);
+    expect(others).toHaveLength(plots.length);
+    // A rival plot without a buyer record still draws.
+    const unknown = {
+      ...rivals,
+      plots: { ...rivals.plots, [r1!.id]: { ...rivals.plots[r1!.id]!, rival: null } },
+    };
+    expect(districtOthers(unknown, district)[0]!.rivalId).toBeNull();
+    const layout = cityLayout(2, others.length);
+    const placed = placeOthers(others, layout);
+    expect(placed.map((n) => ({ gx: n.gx, gy: n.gy }))).toEqual(layout.plotCells);
+    expect(rivalFloors({ id: 'p1', spec: { ...r1!.spec, floorLimit: 30 } })).toBe(6);
+    expect(rivalFloors({ id: 'p7', spec: { ...r1!.spec, floorLimit: 4 } })).toBe(4);
+    expect(rivalFloors({ id: 'p7', spec: { ...r1!.spec, floorLimit: 1 } })).toBe(3);
+  });
+
+  it('gives every neighbour a height and hits only plots', () => {
+    const at = (kind: Neighbour['kind'], floors: number, plotId: string | null): Neighbour => ({
+      gx: 2,
+      gy: 2,
+      kind,
+      floors,
+      variant: 0,
+      plotId,
+      rivalId: null,
+    });
+    expect(neighbourHeight(at('forSale', 0, 'p1'))).toBe(0);
+    expect(neighbourHeight(at('house', 2, null))).toBe(HOUSE_H);
+    expect(neighbourHeight(at('shop', 2, null))).toBe(2 * FLOOR_H);
+    expect(neighbourHeight(at('apartment', 5, null))).toBe(5 * FLOOR_H + ROOF_H);
+    expect(neighbourHeight(at('rival', 5, 'p2'))).toBe(5 * FLOOR_H + ROOF_H);
+    const c = isoPoint(2, 2);
+    const tower = at('rival', 8, 'p2');
+    const city = at('apartment', 8, null);
+    expect(plotNeighbourAt([city, tower], c.x, c.y - 100)).toBe(tower);
+    expect(plotNeighbourAt([city], c.x, c.y)).toBeNull();
+    // The front plot wins over one behind it.
+    const front = { ...at('forSale', 0, 'p3'), gx: 3, gy: 3 };
+    const p = isoPoint(3, 3);
+    expect(plotNeighbourAt([tower, front], p.x, p.y)).toBe(front);
+    expect(plotNeighbourAt([front, tower], p.x, p.y)).toBe(front);
+    expect(plotNeighbourAt([tower], c.x + 500, c.y)).toBeNull();
+  });
+
+  it('spreads cell noise over [0, 1) and fills edges lower', () => {
+    const values = Array.from({ length: 400 }, (_, i) => cellNoise(i % 20, Math.floor(i / 20), 2));
+    expect(Math.min(...values)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...values)).toBeLessThan(1);
+    expect(Math.max(...values) - Math.min(...values)).toBeGreaterThan(0.9);
+    for (let gy = 0; gy < 13; gy++) {
+      for (let gx = 0; gx < 13; gx++) {
+        const f = fillerAt(gx, gy, 13, 13);
+        if (typeof f === 'string' || f.kind !== 'apartment') continue;
+        const edge = Math.min(gx, gy, 12 - gx, 12 - gy) <= 1;
+        expect(f.floors).toBeLessThanOrEqual(edge ? 5 : 9);
+      }
     }
   });
 });
@@ -284,6 +406,7 @@ describe('projection, camera and hit-testing', () => {
       quality: null,
       progressBp: 0,
       phase: null,
+      earning: false,
     });
     const back = lot(1, 1, 'finished', 10);
     const front = lot(2, 2, 'empty', 0);

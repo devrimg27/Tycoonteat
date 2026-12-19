@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { tr } from '../i18n/tr';
+import { CityLabels } from './CityLabels';
 import { CityEngine } from './engine';
 import {
   lotAt,
@@ -13,6 +14,9 @@ import {
   type Neighbour,
   type View,
 } from './scene';
+
+/** Below this zoom only the labels of active sites stay, so a large company stays readable. */
+const FAR_SCALE = 0.55;
 
 export interface CityViewProps {
   lots: readonly CityLot[];
@@ -53,8 +57,14 @@ export default function CityView({
         const { lots: shownLots, neighbours: others, onSelect: select } = latest.current;
         select(lotAt(shownLots, x, y)?.plotId ?? plotNeighbourAt(others, x, y)?.plotId ?? null);
       },
-      // Written straight to the element: a React render per pointer move would cost frames.
-      onView: (v: View) => el.setAttribute('data-view', `${v.scale} ${v.x} ${v.y}`),
+      // Written straight to the elements: a React render per pointer move would cost frames.
+      onView: (v: View) => {
+        el.setAttribute('data-view', `${v.scale} ${v.x} ${v.y}`);
+        el.style.setProperty('--vs', String(v.scale));
+        el.style.setProperty('--vx', String(v.x));
+        el.style.setProperty('--vy', String(v.y));
+        el.querySelector('.city-labels')?.setAttribute('data-far', String(v.scale < FAR_SCALE));
+      },
     }).then(
       (e) => {
         if (cancelled) {
@@ -107,6 +117,7 @@ export default function CityView({
     >
       {status === 'loading' && <p className="city-status">{tr.city.loading}</p>}
       {status === 'failed' && <p className="city-status">{tr.city.failed}</p>}
+      {status === 'ready' && <CityLabels lots={lots} selected={selected} onSelect={onSelect} />}
       {status === 'ready' && (
         <div className="city-zoom">
           <button

@@ -28,6 +28,8 @@ export const tr = {
     rich: 'Zenginler',
   },
   top: {
+    reputation: (pct: string) => `Müteahhit · İtibar ${pct}`,
+    reputationLabel: 'İtibar',
     cash: 'Nakit',
     netWorth: 'Servet',
     rank: 'Sıra',

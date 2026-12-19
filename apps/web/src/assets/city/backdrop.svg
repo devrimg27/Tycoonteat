@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 420" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9855a"/>
+      <stop offset="0.6" stop-color="#ffc98e"/>
+      <stop offset="1" stop-color="#ffe8c4"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3f8f8a"/>
+      <stop offset="1" stop-color="#2c6a6a"/>
+    </linearGradient>
+    <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe8c4" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ffe8c4" stop-opacity="0.85"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="420" fill="url(#sky)"/>
+  <!-- Soft clouds -->
+  <g fill="#ffffff" opacity="0.75">
+    <ellipse cx="220" cy="70" rx="90" ry="18"/><ellipse cx="280" cy="60" rx="60" ry="20"/>
+    <ellipse cx="900" cy="50" rx="110" ry="16"/><ellipse cx="960" cy="42" rx="60" ry="18"/>
+    <ellipse cx="1380" cy="90" rx="80" ry="14"/>
+  </g>
+  <!-- Far shore: hills with a hazy skyline -->
+  <path d="M0 250 C180 205 330 230 470 215 C620 198 760 232 900 220 C1060 205 1230 190 1400 214 C1500 228 1560 222 1600 226 V300 H0Z" fill="#8fb39a"/>
+  <g fill="#c99a86">
+    <rect x="120" y="214" width="14" height="30"/><rect x="140" y="204" width="10" height="40"/><rect x="156" y="220" width="18" height="24"/>
+    <rect x="520" y="196" width="12" height="36"/><rect x="536" y="186" width="9" height="46"/><rect x="549" y="204" width="16" height="28"/>
+    <rect x="1080" y="178" width="12" height="40"/><rect x="1096" y="166" width="10" height="52"/><rect x="1110" y="188" width="18" height="30"/><rect x="1134" y="196" width="12" height="22"/>
+    <rect x="1440" y="196" width="12" height="30"/><rect x="1456" y="188" width="9" height="38"/>
+  </g>
+  <!-- The Bosphorus -->
+  <path d="M0 262 C300 250 600 268 900 258 C1200 248 1400 262 1600 256 V330 H0Z" fill="url(#sea)"/>
+  <g stroke="#ffffff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round">
+    <path d="M140 282 h40"/><path d="M420 290 h60"/><path d="M760 278 h36"/><path d="M1180 288 h52"/><path d="M1460 276 h30"/>
+  </g>
+  <!-- A suspension bridge across the strait -->
+  <g stroke="#e3e9ef" fill="none">
+    <path d="M560 268 H1180" stroke-width="5"/>
+    <path d="M640 268 V200 M1100 268 V200" stroke-width="6"/>
+    <path d="M560 252 Q640 196 640 200 Q870 290 1100 200 Q1100 196 1180 252" stroke-width="2.2"/>
+    <g stroke-width="1" stroke-opacity="0.8">
+      <path d="M700 230 V268 M760 247 V268 M820 256 V268 M880 258 V268 M940 255 V268 M1000 246 V268 M1050 228 V268"/>
+    </g>
+  </g>
+  <!-- A ferry -->
+  <g transform="translate(330 284)"><path d="M0 0 h46 l-6 8 h-34z" fill="#f4f4f4"/><rect x="10" y="-8" width="24" height="8" fill="#ffffff"/><rect x="20" y="-14" width="5" height="6" fill="#d9542b"/></g>
+  <!-- Near shore -->
+  <path d="M0 312 C300 300 600 318 900 306 C1200 296 1400 312 1600 304 V420 H0Z" fill="#9cc77f"/>
+  <rect y="300" width="1600" height="120" fill="url(#haze)"/>
+</svg>

@@ -4,8 +4,9 @@ import { gameDay, netWorthUsdCents, unreadMessages } from '@tycoon/game-core';
 import { useBoard } from '../game/boards';
 import { useGame } from '../game/GameContext';
 import { RICH_LIST_MS, loadChallenge, loadRichList, myEntry } from '../screens/RichListScreen';
-import { formatCount } from '../game/format';
+import { formatCount, formatPercentBp } from '../game/format';
 import { tr } from '../i18n/tr';
+import { BossAvatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
 
 function Stat({
@@ -14,17 +15,20 @@ function Stat({
   value,
   testId,
   tone,
+  coin = false,
 }: {
   icon: IconName;
   label: string;
   value: string;
   testId: string;
   tone: string;
+  /** Drawn as the gold coin of the cash. */
+  coin?: boolean;
 }) {
   return (
-    <div className={`stat tone-${tone}`}>
-      <span className="stat-icon">
-        <Icon name={icon} size={16} />
+    <div className={`stat tone-${tone}${coin ? ' stat-cash' : ''}`}>
+      <span className="stat-icon" aria-hidden={coin}>
+        {coin ? '₺' : <Icon name={icon} size={16} />}
       </span>
       <div className="stat-text">
         <dt>{label}</dt>
@@ -80,10 +84,25 @@ export function TopBar({
   return (
     <header className="topbar">
       <div className="brand" title={state.company.name}>
-        <span className="brand-mark" aria-hidden="true">
-          <Icon name="crane" size={18} />
+        <span className="brand-avatar">
+          <BossAvatar />
         </span>
-        <span className="brand-name">{state.company.name}</span>
+        <div className="brand-text">
+          <span className="brand-name">{state.company.name}</span>
+          <span className="brand-sub">
+            {tr.top.reputation(formatPercentBp(state.reputationBp))}
+          </span>
+          <div
+            className="brand-bar"
+            role="progressbar"
+            aria-label={tr.top.reputationLabel}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.floor(state.reputationBp / 100)}
+          >
+            <div style={{ width: `${state.reputationBp / 100}%` }} />
+          </div>
+        </div>
       </div>
       <dl className="stats">
         <Stat
@@ -92,6 +111,7 @@ export function TopBar({
           value={formatTL(state.cash)}
           testId="cash"
           tone="green"
+          coin
         />
         <Stat
           icon="worth"
