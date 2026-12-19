@@ -25,3 +25,4 @@ export * from './stocks';
 export * from './tenders';
 export * from './investments';
 export * from './store';
+export * from './geo';

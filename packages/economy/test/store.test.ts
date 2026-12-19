@@ -7,6 +7,8 @@ import {
   BOOST_KINDS,
   GOLD,
   PRODUCTS,
+  PROVINCE_SIZES,
+  REGIONS,
   adCashReward,
   adDay,
   adWeek,
@@ -26,7 +28,13 @@ const DAY = 60_000;
 
 describe('store catalogue', () => {
   it('lists every boost tier, the gold packs and the starter pack with unique ids', () => {
-    expect(PRODUCTS).toHaveLength(BOOST_KINDS.length * BOOST_DAYS.length + GOLD.packs.length + 1);
+    expect(PRODUCTS).toHaveLength(
+      BOOST_KINDS.length * BOOST_DAYS.length +
+        GOLD.packs.length +
+        1 +
+        PROVINCE_SIZES.length +
+        REGIONS.length,
+    );
     expect(new Set(PRODUCTS.map((p) => p.id)).size).toBe(PRODUCTS.length);
     expect(findProduct('boost_patron_15')).toMatchObject({ boost: 'patron', days: 15 });
     expect(findProduct('boost_builder_perm')).toMatchObject({ days: null, priceKurus: 59_999n });

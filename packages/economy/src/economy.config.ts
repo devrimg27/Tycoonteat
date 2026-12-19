@@ -1152,3 +1152,125 @@ export const ADS = {
   /** Days and weeks change at midnight Turkey time (UTC+3); weeks start on Monday. */
   utcOffsetMs: 3 * 60 * 60 * 1_000,
 } as const;
+
+// ---------------------------------------------------------------------------
+// Geography: provinces and districts (geo.ts)
+// ---------------------------------------------------------------------------
+
+/** The seven geographical regions of Turkey. */
+export const REGIONS = [
+  'marmara',
+  'ege',
+  'akdeniz',
+  'ic-anadolu',
+  'karadeniz',
+  'dogu-anadolu',
+  'guneydogu-anadolu',
+] as const;
+
+/** Province size classes, which set the price of opening a province. */
+export const PROVINCE_SIZES = ['small', 'medium', 'large'] as const;
+
+export const GEO = {
+  /** A province of at least this many people is medium-sized... */
+  mediumFromPopulation: 600_000,
+  /** ...and of at least this many large (İstanbul, Ankara, İzmir, Bursa, Antalya in 2025). */
+  largeFromPopulation: 2_500_000,
+  /**
+   * Price per net m² of a 2+1 in a rural district of a small province (₺42.000): new building
+   * cost at standard quality (₺27.500 per net m²) plus a developer margin and bare land.
+   */
+  baseUnitPricePerM2: 4_200_000n,
+  /** Price factor (bp) by province population, first match from the top: [at least, factor]. */
+  provinceFactorBp: [
+    [10_000_000, 14_000],
+    [5_000_000, 12_500],
+    [2_500_000, 12_000],
+    [1_000_000, 11_000],
+    [500_000, 10_500],
+    [0, 10_000],
+  ] as const,
+  /** Price factor (bp) by district density in people per km², first match from the top. */
+  densityFactorBp: [
+    [10_000, 14_000],
+    [3_000, 12_500],
+    [1_000, 11_500],
+    [200, 10_800],
+    [50, 10_300],
+    [0, 10_000],
+  ] as const,
+  /**
+   * Land price per m² follows the residual line through the five calibrated İstanbul districts:
+   * land ≈ 0.839 × unit price − ₺31.300 (each ₺1 of sale price beyond building cost goes to land).
+   */
+  landSlopeBp: 8_390,
+  landOffsetPerM2: 3_130_000n,
+  /** People per unit absorbed each month: a district of 70.000 people buys 10 units a month. */
+  peoplePerMonthlyUnit: 7_000,
+  /** Monthly demand of a district (all types) stays within these bounds. */
+  minMonthlyDemand: 3,
+  maxMonthlyDemand: 150,
+  /** Share (bp) of luxury demand by price factor (province × density, bp): [at least, share]. */
+  luxuryShareBp: [
+    [18_000, 900],
+    [13_500, 600],
+    [0, 300],
+  ] as const,
+  /** Share of 1+1 demand in dense districts (≥ 3.000 per km²) and elsewhere. */
+  smallUnitShareBp: { dense: 3_000, other: 2_000 },
+  /** Share of 3+1 demand in sparse districts (< 1.000 per km²) and elsewhere. */
+  familyUnitShareBp: { sparse: 2_500, other: 2_000 },
+  /** Density (people per km²) from which a district is dense, and below which it is sparse. */
+  denseFrom: 3_000,
+  sparseBelow: 1_000,
+  /** Plot shapes by density: dense, town (sparse but ≥ 50 per km²) and rural. */
+  plots: {
+    dense: {
+      areaM2: [200, 1_500],
+      emsalChoicesBp: [15_000, 18_000, 20_000, 25_000],
+      floorLimit: [5, 15],
+    },
+    town: {
+      areaM2: [300, 2_000],
+      emsalChoicesBp: [10_000, 12_000, 15_000, 20_000],
+      floorLimit: [3, 8],
+    },
+    rural: {
+      areaM2: [400, 3_000],
+      emsalChoicesBp: [8_000, 10_000, 12_000, 15_000],
+      floorLimit: [2, 5],
+    },
+  },
+  /** Density (people per km²) below which a district is rural. */
+  ruralBelow: 50,
+  /** Distance to rail (m) in provinces with urban rail, dense and other districts... */
+  railDistanceM: { dense: [200, 3_000], other: [500, 6_000] },
+  /** ...and in provinces without any (always beyond the metro bonus radius). */
+  noRailDistanceM: [3_000, 15_000],
+  cornerChanceBp: 2_000,
+  soilWeights: { rock: 1, firm: 4, soft: 3, fill: 2 },
+  /** Market plots per district by population: [at least, plots], first match from the top. */
+  plotsByPopulation: [
+    [400_000, 5],
+    [150_000, 4],
+    [50_000, 3],
+    [0, 2],
+  ] as const,
+} as const;
+
+/**
+ * Opening another province in game: at least the floor, or this many days of the company's
+ * average operating profit, whichever is higher, and the reputation shown. The starting province
+ * is free; a province bought in the store skips both.
+ */
+export const PROVINCE_UNLOCK = {
+  small: { days: 2, floor: 200_000_000n, reputationBp: 5_000 },
+  medium: { days: 4, floor: 400_000_000n, reputationBp: 5_500 },
+  large: { days: 7, floor: 700_000_000n, reputationBp: 6_000 },
+} as const;
+
+/** Store prices (kuruş) of one province by size and of a whole region at once. */
+export const PROVINCE_PRICES = {
+  province: { small: 499n, medium: 999n, large: 1_999n },
+  region: 4_999n,
+} as const;

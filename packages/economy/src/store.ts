@@ -9,8 +9,12 @@ import {
   BOOST_KINDS,
   BP_ONE,
   GOLD,
+  PROVINCE_PRICES,
+  PROVINCE_SIZES,
+  REGIONS,
   type GoldPack,
 } from './economy.config';
+import type { ProvinceSize, Region } from './geo';
 import { assertInt } from './validate';
 
 export type BoostKind = (typeof BOOST_KINDS)[number];
@@ -24,7 +28,9 @@ export interface BoostWindow {
 export type Product =
   | { id: string; type: 'boost'; boost: BoostKind; days: number | null; priceKurus: bigint }
   | { id: string; type: 'gold'; gold: number; priceKurus: bigint }
-  | { id: string; type: 'starter'; gold: number; patronDays: number; priceKurus: bigint };
+  | { id: string; type: 'starter'; gold: number; patronDays: number; priceKurus: bigint }
+  | { id: string; type: 'province'; size: ProvinceSize; priceKurus: bigint }
+  | { id: string; type: 'region'; region: Region; priceKurus: bigint };
 
 export function isBoostKind(value: unknown): value is BoostKind {
   return typeof value === 'string' && (BOOST_KINDS as readonly string[]).includes(value);
@@ -39,7 +45,20 @@ function goldProductId(pack: GoldPack): string {
   return `gold_${pack.gold}`;
 }
 
-/** Every product on sale, boosts first (by kind, then by length), then gold, then the starter. */
+/** Store id of opening one province of a size, e.g. province_small. */
+export function provinceProductId(size: ProvinceSize): string {
+  return `province_${size}`;
+}
+
+/** Store id of opening every province of a region, e.g. region_karadeniz. */
+export function regionProductId(region: Region): string {
+  return `region_${region}`;
+}
+
+/**
+ * Every product on sale: boosts (by kind, then by length), gold, the starter pack, one province
+ * by size, then the region packs.
+ */
 export const PRODUCTS: readonly Product[] = [
   ...BOOST_KINDS.flatMap((boost) =>
     BOOST_DAYS.map((days, tier) => ({
@@ -63,6 +82,18 @@ export const PRODUCTS: readonly Product[] = [
     patronDays: GOLD.starter.patronDays,
     priceKurus: GOLD.starter.priceKurus,
   },
+  ...PROVINCE_SIZES.map((size) => ({
+    id: provinceProductId(size),
+    type: 'province' as const,
+    size,
+    priceKurus: PROVINCE_PRICES.province[size],
+  })),
+  ...REGIONS.map((region) => ({
+    id: regionProductId(region),
+    type: 'region' as const,
+    region,
+    priceKurus: PROVINCE_PRICES.region,
+  })),
 ];
 
 /** The product with store id `id`, or null. */
