@@ -942,7 +942,7 @@ cd apps/web && pnpm app:icons
 
 ## Part 13 — big investments (tiered facilities)
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
