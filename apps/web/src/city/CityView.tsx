@@ -9,6 +9,7 @@ import { CityEngine } from './engine';
 import {
   lotAt,
   plotNeighbourAt,
+  TILE_H,
   type CityLayout,
   type CityLot,
   type Neighbour,
@@ -17,6 +18,8 @@ import {
 
 /** Below this zoom only the labels of active sites stay, so a large company stays readable. */
 const FAR_SCALE = 0.55;
+/** World y of the district's far corner: the backdrop's shore line is pinned there. */
+const HORIZON_Y = -TILE_H / 2;
 
 export interface CityViewProps {
   lots: readonly CityLot[];
@@ -63,6 +66,7 @@ export default function CityView({
         el.style.setProperty('--vs', String(v.scale));
         el.style.setProperty('--vx', String(v.x));
         el.style.setProperty('--vy', String(v.y));
+        el.style.setProperty('--hz', String(v.y + HORIZON_Y * v.scale));
         el.querySelector('.city-labels')?.setAttribute('data-far', String(v.scale < FAR_SCALE));
       },
     }).then(
@@ -115,6 +119,7 @@ export default function CityView({
       data-testid="city-view"
       data-status={status}
     >
+      <div className="city-sky" aria-hidden="true" />
       {status === 'loading' && <p className="city-status">{tr.city.loading}</p>}
       {status === 'failed' && <p className="city-status">{tr.city.failed}</p>}
       {status === 'ready' && <CityLabels lots={lots} selected={selected} onSelect={onSelect} />}

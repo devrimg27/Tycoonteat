@@ -532,13 +532,30 @@ p.notice {
   border: 1px solid var(--glass-border);
 }
 
-/* The city sits under a golden-hour sky over the Bosphorus (see CityView's backdrop). */
+/* The ground fills the stage; the golden-hour sky over the Bosphorus is a band pinned to the
+   district's far corner (--hz, set by CityView), so it pans and zooms with the city. */
 .city-stage {
-  background:
-    url('./assets/city/backdrop.svg') center top / 100% auto no-repeat,
-    linear-gradient(180deg, #f0a35e 0%, #ffd9a0 30%, #9cc77f 31%, #8fbf72 100%);
+  background: linear-gradient(180deg, #9cc77f 0%, #8fbf72 100%);
   border: 1px solid var(--glass-border);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 25%);
+}
+
+.city-view {
+  isolation: isolate;
+}
+
+.city-sky {
+  --k: max(0.45, var(--vs, 1));
+
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: -1;
+  height: max(0px, calc(var(--hz, 0) * 1px + 70px * var(--k)));
+  background: url('./assets/city/backdrop.svg') calc(var(--vx, 0) * 0.6px) 100% /
+    calc(1600px * var(--k)) calc(420px * var(--k)) repeat-x #e9855a;
+  pointer-events: none;
 }
 
 /* Labels over the player's lots: they follow the camera (see CityView) but keep their size. */
