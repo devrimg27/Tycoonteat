@@ -1,0 +1,412 @@
+/* Premium theme: deep navy glass panels, gold accents, chunky green action buttons. Loaded after
+   styles.css; it re-points the theme variables and restyles the shared building blocks. */
+
+:root {
+  --yellow: #ffc83a;
+  --gold: #ffc83a;
+  --gold-2: #f29d0c;
+  --yellow-soft: rgb(255 200 58 / 16%);
+  --blue: #4aa3ff;
+  --blue-soft: rgb(74 163 255 / 16%);
+  --green: #4fd06a;
+  --green-soft: rgb(79 208 106 / 16%);
+  --purple: #b18cff;
+  --purple-soft: rgb(177 140 255 / 16%);
+  --terracotta: #ff6b4a;
+  --terracotta-soft: rgb(255 107 74 / 16%);
+  --navy: #071630;
+  --navy-2: #0e2449;
+  --ink: #eef4ff;
+  --muted: #9db2d1;
+  --line: rgb(140 180 235 / 18%);
+  --bg: #0a1d3b;
+  --surface: #12305a;
+  --glass: linear-gradient(180deg, rgb(30 64 112 / 94%) 0%, rgb(15 36 70 / 96%) 100%);
+  --glass-border: rgb(130 180 245 / 26%);
+  --shadow: inset 0 1px 0 rgb(255 255 255 / 9%), 0 8px 22px rgb(0 0 0 / 38%);
+  --radius: 14px;
+  --top-h: 56px;
+  --nav-w: 74px;
+
+  color-scheme: dark;
+}
+
+body {
+  background: var(--navy);
+}
+
+/* ---------- Shell ---------- */
+
+.app {
+  background:
+    radial-gradient(120% 80% at 70% 0%, #163a6e 0%, transparent 60%),
+    linear-gradient(180deg, #0b2044 0%, #061226 100%);
+}
+
+.content {
+  background-color: transparent;
+  background-image:
+    radial-gradient(90% 60% at 50% 0%, rgb(74 163 255 / 10%), transparent 70%),
+    linear-gradient(rgb(255 255 255 / 2.5%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 2.5%) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    28px 28px,
+    28px 28px;
+  border-top-left-radius: 16px;
+  box-shadow: inset 1px 1px 0 rgb(255 255 255 / 6%);
+}
+
+/* ---------- Top HUD ---------- */
+
+.topbar {
+  gap: 8px;
+  background: linear-gradient(180deg, rgb(20 48 92 / 96%), rgb(8 24 52 / 98%));
+  border-bottom: 1px solid rgb(255 200 58 / 55%);
+  box-shadow:
+    0 1px 0 rgb(255 200 58 / 25%),
+    0 6px 18px rgb(0 0 0 / 40%);
+}
+
+.brand {
+  max-width: 230px;
+  gap: 8px;
+}
+
+.brand-avatar {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  padding: 2px;
+  background: conic-gradient(from 200deg, #fff1b0, var(--gold), var(--gold-2), #fff1b0);
+  box-shadow:
+    0 0 0 2px rgb(7 22 48 / 90%),
+    0 0 14px rgb(255 200 58 / 45%);
+}
+
+.brand-avatar svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.brand-name {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 40%);
+}
+
+.brand-sub {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.brand-bar {
+  position: relative;
+  height: 7px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 40%);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 50%);
+  overflow: hidden;
+}
+
+.brand-bar div {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #ffe48a, var(--gold) 50%, var(--gold-2));
+  box-shadow: 0 0 8px rgb(255 200 58 / 60%);
+}
+
+.stats {
+  gap: 6px;
+}
+
+.stat {
+  padding: 3px 10px 3px 4px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 3%));
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%);
+}
+
+.stat-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 20%);
+}
+
+.tone-green .stat-icon {
+  background: linear-gradient(180deg, #6fdc7f, #2f9e4a);
+}
+
+.tone-gold .stat-icon {
+  background: linear-gradient(180deg, #ffe07a, var(--gold-2));
+  color: #3a2600;
+}
+
+.tone-purple .stat-icon {
+  background: linear-gradient(180deg, #c7a8ff, #7b4fd6);
+}
+
+.tone-blue .stat-icon {
+  background: linear-gradient(180deg, #7cc0ff, #2a74c9);
+}
+
+/* The cash is the hero number: a gold coin and big gold digits. */
+.stat.stat-cash {
+  padding: 2px 12px 2px 2px;
+  border-color: rgb(255 200 58 / 45%);
+  background: linear-gradient(180deg, rgb(255 200 58 / 14%), rgb(255 200 58 / 4%));
+}
+
+.stat.stat-cash .stat-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3b8 0%, var(--gold) 45%, #c47a00 100%);
+  box-shadow:
+    inset 0 -2px 0 rgb(120 70 0 / 45%),
+    0 0 10px rgb(255 200 58 / 50%);
+  color: #6b4200;
+  font-weight: 800;
+  font-size: 17px;
+}
+
+.stat.stat-cash dd {
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffd75e;
+  text-shadow: 0 0 10px rgb(255 200 58 / 35%);
+}
+
+.stat dt {
+  color: var(--muted);
+}
+
+.inbox-button {
+  border-color: var(--glass-border);
+  background: linear-gradient(180deg, rgb(255 255 255 / 10%), rgb(255 255 255 / 3%));
+}
+
+.inbox-button.active {
+  background: linear-gradient(180deg, #ffe07a, var(--gold-2));
+}
+
+.badge {
+  background: linear-gradient(180deg, #ff7a5c, #e0391b);
+  box-shadow: 0 0 0 2px var(--navy);
+}
+
+/* ---------- Navigation rail ---------- */
+
+.nav {
+  gap: 4px;
+  padding: 6px 5px;
+  background: transparent;
+}
+
+.nav-item {
+  gap: 3px;
+  padding: 7px 2px 6px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.nav-item .icon {
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 40%));
+}
+
+.nav-item:hover {
+  background: rgb(255 255 255 / 6%);
+  border-color: var(--line);
+  color: #fff;
+}
+
+.nav-item.active {
+  background: linear-gradient(180deg, #ffe07a 0%, var(--gold) 45%, var(--gold-2) 100%);
+  border-color: #ffe9a3;
+  color: #2b1d00;
+  box-shadow:
+    inset 0 -3px 0 rgb(120 70 0 / 35%),
+    0 0 16px rgb(255 200 58 / 40%);
+}
+
+/* ---------- Cards ---------- */
+
+.card {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+
+.card h2,
+.screen-head h1 {
+  color: #fff;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 35%);
+}
+
+.screen-head h1 {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.screen-head h1::after {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 3px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--gold), transparent);
+}
+
+/* ---------- Buttons ---------- */
+
+.primary,
+.button.primary,
+.deal-actions button.primary {
+  border: none;
+  border-bottom: 3px solid #1f7a2c;
+  background: linear-gradient(180deg, #7ee26a 0%, #47bd4c 50%, #2f9e3c 100%);
+  color: #fff;
+  font-weight: 700;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 35%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 35%),
+    0 4px 10px rgb(0 0 0 / 30%);
+}
+
+.primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 40%),
+    0 6px 14px rgb(47 158 60 / 45%);
+}
+
+.primary:active:not(:disabled) {
+  transform: translateY(1px);
+  border-bottom-width: 1px;
+}
+
+.primary:disabled,
+.deal-actions button:not(.walk):disabled,
+.ghost:disabled {
+  border-color: transparent;
+  background: rgb(255 255 255 / 7%);
+  color: rgb(255 255 255 / 38%);
+  text-shadow: none;
+  box-shadow: none;
+}
+
+.ghost,
+.deal-actions button:not(.primary, .walk) {
+  border: 1px solid var(--glass-border);
+  background: linear-gradient(180deg, rgb(74 163 255 / 18%), rgb(74 163 255 / 6%));
+  color: #e3efff;
+  font-weight: 600;
+}
+
+.ghost:hover:not(:disabled),
+.deal-actions button:not(.primary, .walk):hover:not(:disabled) {
+  background: linear-gradient(180deg, rgb(74 163 255 / 30%), rgb(74 163 255 / 12%));
+  border-color: var(--blue);
+}
+
+.link {
+  color: #8cc6ff;
+}
+
+/* ---------- Chips, tags, meters ---------- */
+
+.chip {
+  border: 1px solid var(--glass-border);
+  background: rgb(7 22 48 / 55%);
+  color: #dbe7fa;
+  font-weight: 500;
+}
+
+.chip.active {
+  background: linear-gradient(180deg, #ffe07a, var(--gold) 50%, var(--gold-2));
+  border-color: #ffe9a3;
+  color: #2b1d00;
+  font-weight: 700;
+  box-shadow: 0 0 10px rgb(255 200 58 / 35%);
+}
+
+.tag-yellow {
+  background: rgb(255 200 58 / 18%);
+  color: #ffd75e;
+}
+
+.tag-blue {
+  background: rgb(74 163 255 / 18%);
+  color: #9ccfff;
+}
+
+.tag-green {
+  background: rgb(79 208 106 / 18%);
+  color: #8ff0a2;
+}
+
+.progress,
+.meter {
+  background: rgb(0 0 0 / 35%);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 45%);
+}
+
+.progress div,
+.meter div {
+  background: linear-gradient(180deg, #ffe48a, var(--gold) 50%, var(--gold-2));
+  box-shadow: 0 0 8px rgb(255 200 58 / 45%);
+}
+
+/* ---------- Forms and tables ---------- */
+
+input,
+select,
+textarea {
+  color: var(--ink);
+  background-color: rgb(4 14 32 / 55%);
+  border-color: var(--glass-border);
+}
+
+input[type='range'] {
+  accent-color: var(--gold);
+  background-color: transparent;
+}
+
+table th {
+  color: var(--muted);
+}
+
+/* ---------- Ticker ---------- */
+
+.ticker {
+  background: linear-gradient(180deg, #0a1f42, #061428);
+  border-top: 1px solid rgb(255 200 58 / 35%);
+  color: #cfe0f7;
+}
+
+.ticker-label {
+  background: linear-gradient(180deg, #ffe07a, var(--gold-2));
+  color: #2b1d00;
+}

@@ -11,6 +11,7 @@ import '@fontsource/rubik/400.css';
 import '@fontsource/rubik/500.css';
 import '@fontsource/rubik/700.css';
 import '../src/styles.css';
+import '../src/premium.css';
 import { marketDepth, MARKET_ASSETS, type StockSymbol } from '@tycoon/economy';
 import { loadGame, saveGame } from '@tycoon/game-core';
 import { App } from '../src/App';

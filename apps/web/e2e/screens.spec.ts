@@ -1,4 +1,4 @@
-/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-11). */
+/** Screenshots of every screen at 1280x720 and 844x390 for the visual check (reports/part-12). */
 import { test } from '@playwright/test';
 import { checkMilestones, newGame, type GameState } from '@tycoon/game-core';
 import { openCity, tapLot } from './city-helpers';
@@ -26,7 +26,7 @@ const READY: Partial<Record<string, string>> = {
   '#/zenginler/yarisma': 'challenge-card',
 };
 
-const OUT = '../../reports/part-11';
+const OUT = process.env['SCREENS_OUT'] ?? '../../reports/part-12';
 
 test.describe('screenshots', () => {
   test.use({ reducedMotion: 'reduce' });

@@ -4,6 +4,7 @@ import '@fontsource/rubik/400.css';
 import '@fontsource/rubik/500.css';
 import '@fontsource/rubik/700.css';
 import './styles.css';
+import './premium.css';
 import { App } from './App';
 import { GameProvider } from './game/GameContext';
 import { httpServer, localTokenStore } from './game/api';
