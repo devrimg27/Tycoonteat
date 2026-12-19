@@ -10,7 +10,7 @@ import type {
   TitleStatus,
   UnitType,
 } from '@tycoon/economy';
-import type { BoostKind } from '@tycoon/economy';
+import type { BoostKind, ProvinceSize, Region } from '@tycoon/economy';
 import type { CashFlow, DecisionKind, Flow, Period, SubcontractorTier } from '@tycoon/game-core';
 import type {
   InvestmentKind,
@@ -62,7 +62,7 @@ export const tr = {
   },
   city: {
     title: 'Şehrim',
-    subtitle: 'İstanbul',
+    subtitle: (province: string) => province,
     plots: 'Arsa',
     activeSites: 'Şantiye',
     buildings: 'Bina',
@@ -135,9 +135,15 @@ export const tr = {
     negotiate: 'Pazarlık et',
     refusing: (days: number) => `Görüşmüyor (${days} gün)`,
     floorForLandTag: (share: string) => `Kat karşılığı ${share}`,
-    mapLabel: 'İstanbul haritası: ilçe seç',
-    forSaleCount: (n: number) => `${n} satılık`,
+    mapLabel: 'Türkiye haritası: il seç',
+    provinceMapLabel: (province: string) => `${province} haritası: ilçe seç`,
     showing: (n: number, district: string) => `${district} · ${n} arsa`,
+    moreTitle: (shown: number, total: number) => `${shown} / ${total} arsa gösteriliyor`,
+    more: 'Daha fazla göster',
+    backToTurkey: 'Türkiye',
+    district: 'İlçe',
+    otherDistricts: 'Diğer ilçeler…',
+    province: 'İl',
     empty: 'Bu ilçede arsa yok.',
     design: 'Proje tasarla',
     openProject: 'Projeye git',
@@ -554,6 +560,7 @@ export const tr = {
       facility_income: 'Tesis gelirleri',
       boost_bonus: 'Patron ve Satış Uzmanı bonusları',
       ad_reward: 'Reklam ödülleri',
+      expansion: 'İl açılışları',
     } satisfies Record<CashFlow, string>,
     expenses: {
       agents: 'Satış danışmanları',
@@ -563,6 +570,7 @@ export const tr = {
       repairs: 'Onarımlar',
       compensation: 'Alıcı tazminatları',
       licences: 'Yatırım lisansları',
+      expansion: 'İl açılışları',
     } satisfies Partial<Record<Flow, string>>,
   },
   investments: {
@@ -751,6 +759,10 @@ export const tr = {
     facilityStarted: (name: string, cost: string) => `${name} inşaatı başladı: ${cost}.`,
     facilityOpened: (name: string, monthly: string) => `${name} açıldı! Aylık geliri: ${monthly}.`,
     purchase: (product: string) => `Satın alma tamamlandı: ${product}. Teşekkürler!`,
+    provinceOpened: (province: string, paid: string | null) =>
+      paid === null
+        ? `${province} artık senin pazarın: ilçeleri ve arsaları açıldı.`
+        : `${province} açıldı (${paid}): ilçeleri ve arsaları artık pazarında.`,
     boostEnded: (boost: string) => `${boost} süresi doldu.`,
     adCash: (amount: string) => `Reklam ödülü hesabına yattı: ${amount}.`,
     adPatron: (days: number) => `8 reklamı tamamladın: ${days} günlük Patron başladı!`,
@@ -982,11 +994,66 @@ export const tr = {
     shareTitle: 'İnşaat imparatorluğum',
     label: 'Kilometre taşı',
   },
+  geo: {
+    regions: {
+      marmara: 'Marmara',
+      ege: 'Ege',
+      akdeniz: 'Akdeniz',
+      'ic-anadolu': 'İç Anadolu',
+      karadeniz: 'Karadeniz',
+      'dogu-anadolu': 'Doğu Anadolu',
+      'guneydogu-anadolu': 'Güneydoğu Anadolu',
+    } satisfies Record<Region, string>,
+    sizes: { small: 'Küçük il', medium: 'Orta il', large: 'Büyük il' } satisfies Record<
+      ProvinceSize,
+      string
+    >,
+    start: 'Başlangıç ilin',
+    open: 'Açık',
+    locked: 'Kapalı',
+    population: 'Nüfus',
+    region: 'Bölge',
+    districts: 'İlçe',
+    villages: 'Köy',
+    rail: 'Raylı sistem',
+    yes: 'Var',
+    no: 'Yok',
+    openProvince: 'İli aç',
+    openWithCash: (price: string) => `Oyun parasıyla aç · ${price}`,
+    needReputation: (pct: string) => `En az ${pct} itibar gerekir`,
+    reputationNote: (pct: string) =>
+      `Oyun parasıyla açmak için ${pct} itibar gerekir; mağazadan alırken itibar şartı yok.`,
+    priceNote:
+      'Fiyat şirketinin son 12 aylık günlük ortalama kârına göre değişir; en düşük fiyatın altına inmez.',
+    buyInStore: (price: string) => `Mağazadan al · ${price}`,
+    openedTitle: (province: string) => `${province} açıldı!`,
+    goToProvince: 'İlçelere git',
+    modelNote:
+      'Nüfus ve alanlar TÜİK 2025 verisidir. Arsa ve konut fiyatları bu verilerden modellenir, gerçek ilan fiyatı değildir.',
+    startTitle: 'Şirketini kur',
+    startIntro:
+      'Hangi ilde başlamak istersin? Başlangıç ilin ücretsiz; diğer illeri sonra oyun parasıyla ya da mağazadan açarsın.',
+    companyName: 'Şirket adı',
+    startProvince: 'Başlangıç ili',
+    startButton: 'Başla',
+    starting: 'Şirket kuruluyor…',
+    bigCityHint: 'Büyük şehirde fiyatlar ve talep yüksek; küçük ilde arsa ucuz, talep az.',
+    storeProvinces: 'Yeni iller',
+    storeProvincesNote:
+      'Bir il paketi seçtiğin bir ili açar. Bölge paketi o bölgedeki bütün kapalı illeri açar.',
+    provincePack: (size: string) => `${size} paketi`,
+    provincePackText: (examples: string) => `Örnek: ${examples}`,
+    chooseProvince: 'Açılacak il',
+    regionPack: (region: string) => `${region} bölgesi`,
+    regionPackText: (closed: number) =>
+      closed === 0 ? 'Bölgenin bütün illeri açık.' : `${closed} kapalı ili birden açar`,
+    allOpen: 'Bu büyüklükte kapalı il kalmadı.',
+  },
   store: {
     title: 'Mağaza',
     gold: 'Altın',
     goldNote: 'Altın şantiye hızlandırmada kullanılır. Kilometre taşlarından da altın kazanırsın.',
-    fair: 'Şans kutusu yok, doğrudan para satışı yok. Satın alınanlar döviz, emtia ve borsa piyasalarında, ihalelerde ve haftalık yarışmada avantaj sağlamaz.',
+    fair: 'Şans kutusu yok, doğrudan para satışı yok. Satın alınanlar döviz, emtia ve borsa piyasalarında ve haftalık yarışmada avantaj sağlamaz.',
     boosts: 'Güçlendirmeler',
     boostNames: {
       patron: 'Patron',
@@ -1046,7 +1113,7 @@ export const tr = {
   },
   errors: {
     TIER_LOCKED: 'Bu yatırımın kademesi henüz açılmadı.',
-    TIER_REQUIREMENTS: 'Kademe şartları henüz sağlanmadı.',
+    TIER_REQUIREMENTS: 'Şartlar henüz sağlanmadı (itibar ya da kademe).',
     INSUFFICIENT_CASH: 'Yeterli nakit yok.',
     OWNER_REFUSES: 'Arsa sahibi şu an seninle konuşmuyor.',
     NO_FLOOR_FOR_LAND_OFFER: 'Önce kat karşılığı teklif iste.',
@@ -1088,6 +1155,9 @@ export const tr = {
     TENDER_CLOSED: 'Bu ihale kapandı.',
     BID_OUT_OF_RANGE: 'Teklif geçerli aralığın dışında.',
     LOW_REPUTATION: 'İhaleye girmek için itibarın yetersiz.',
+    PROVINCE_CLOSED: 'Bu ihale henüz açmadığın bir ilde. Önce ili aç.',
+    UNKNOWN_PROVINCE: 'Böyle bir il yok.',
+    BAD_TARGET: 'Bu paketle bu il açılamaz.',
     ALREADY_BID: 'Bu ihaleye zaten teklif verdin.',
     NOT_JOINED: 'Bu haftanın yarışmasına katılmadın.',
     MAIN_GAME_ONLY: 'Bu işlem yalnızca ana oyunda yapılabilir.',

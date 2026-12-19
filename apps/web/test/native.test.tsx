@@ -54,7 +54,7 @@ function siteState(): GameState {
   let s = newGame({ seed: 12, companyName: 'Site A.Ş.' });
   s = { ...s, cash: s.cash * 20n };
   const plot = Object.values(s.plots).find(
-    (p) => p.districtId === 'kadikoy' && p.owner === 'market',
+    (p) => p.districtId === 'istanbul-kadikoy' && p.owner === 'market',
   )!;
   s = buyPlot(s, plot.id);
   return startProject(s, {

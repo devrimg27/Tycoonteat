@@ -174,7 +174,8 @@ export class ApiError extends Error {
 export interface GameServer {
   /** `store`: the server checks store purchases (Google Play is configured). */
   config(): Promise<{ googleClientId: string | null; store: boolean }>;
-  guest(companyName: string): Promise<Session>;
+  /** A new guest account whose game starts in `provinceId` (the server's default if omitted). */
+  guest(companyName: string, provinceId?: string): Promise<Session>;
   me(token: string): Promise<Account>;
   linkEmail(token: string, email: string, password: string): Promise<Account>;
   loginEmail(email: string, password: string): Promise<Session>;
@@ -218,6 +219,7 @@ export interface GameServer {
     platform: 'android' | 'ios',
     productId: string,
     purchaseToken: string,
+    target?: string,
   ): Promise<Snapshot>;
 }
 
@@ -505,8 +507,8 @@ export function httpServer(
 
   return {
     config: () => json(call('GET', '/config')),
-    guest: (companyName) =>
-      json(call('POST', '/auth/guest', { body: JSON.stringify({ companyName }) })),
+    guest: (companyName, provinceId) =>
+      json(call('POST', '/auth/guest', { body: JSON.stringify({ companyName, provinceId }) })),
     me: (token) => json(call('GET', '/auth/me', { token })),
     linkEmail: (token, email, password) =>
       json(call('POST', '/auth/email/link', { token, body: JSON.stringify({ email, password }) })),
@@ -564,10 +566,10 @@ export function httpServer(
       parseChallengeBoard(await json(call('GET', '/challenge', { token }))),
     joinChallenge: async (token) =>
       (await synced(token, 'challenge', 'POST', '/challenge/join')).snapshot,
-    redeem: async (token, platform, productId, purchaseToken) =>
+    redeem: async (token, platform, productId, purchaseToken, target) =>
       (
         await synced(token, 'main', 'POST', '/store/purchase', {
-          body: JSON.stringify({ platform, productId, purchaseToken }),
+          body: JSON.stringify({ platform, productId, purchaseToken, target }),
         })
       ).snapshot,
   };

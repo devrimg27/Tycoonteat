@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon';
 import { StocksView } from '../components/StocksView';
 import { TendersView } from '../components/TendersView';
 import { useGame } from '../game/GameContext';
+import { gameDistricts, openProvinces } from '../game/geo';
 import { districtColor } from '../game/districts';
 import { formatQuote } from '../game/exchange';
 import { useMarket } from '../game/marketFeed';
@@ -93,8 +94,17 @@ export function MarketScreen() {
 
 function HousingView() {
   const { state } = useGame();
+  const [provinceId, setProvinceId] = useState(state.provinces.start);
   const listings = listingsByDistrict(state);
-  const districts = Object.values(state.districts);
+  // One province at a time, dearest districts first.
+  const districts = gameDistricts(state, provinceId).sort((a, b) =>
+    a.demand['2+1'].pricePerM2 === b.demand['2+1'].pricePerM2
+      ? a.name.localeCompare(b.name, 'tr')
+      : a.demand['2+1'].pricePerM2 > b.demand['2+1'].pricePerM2
+        ? -1
+        : 1,
+  );
+  const provinces = openProvinces(state);
   const maxPrice = districts.reduce(
     (m, d) => (d.demand['2+1'].pricePerM2 > m ? d.demand['2+1'].pricePerM2 : m),
     0n,
@@ -102,6 +112,19 @@ function HousingView() {
   const maxDemand = Math.max(0, ...districts.map((d) => districtMonthlyDemand(state, d.id)));
   return (
     <>
+      <div className="housing-head">
+        <label className="field inline">
+          <span>{tr.plots.province}</span>
+          <select value={provinceId} onChange={(e) => setProvinceId(e.target.value)}>
+            {provinces.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="muted small">{tr.geo.modelNote}</p>
+      </div>
       <div className="card-grid two">
         <article className="card chart-card">
           <h2>{tr.market.priceChart}</h2>

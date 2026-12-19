@@ -16,6 +16,7 @@ import {
 import type { MarketAsset, StockSymbol } from '@tycoon/economy';
 import type { GameErrorCode, GameState, Intent } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
+import { StartScreen } from '../components/StartScreen';
 import {
   ApiError,
   type Account,
@@ -132,6 +133,8 @@ export interface GameProviderProps {
   syncMs?: number;
   /** Waits between action retries; injectable for tests. */
   sleep?: (ms: number) => Promise<void>;
+  /** Ask a brand-new player for a company name and start province before the first game. */
+  askStart?: boolean;
 }
 
 interface Loaded {
@@ -151,9 +154,16 @@ const randomKey = () => crypto.randomUUID();
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** What a new player picks before their first game: the company's name and start province. */
+export interface StartChoice {
+  companyName: string;
+  provinceId: string;
+}
+
 /**
  * Signs in (reusing this device's token, or as a new guest), then imports the local save if the
- * account still allows it.
+ * account still allows it. A brand-new player (no token, no local save) is asked where to start
+ * when `chooseStart` is given.
  */
 export async function boot(
   server: GameServer,
@@ -161,6 +171,7 @@ export async function boot(
   localSave: SaveStorage,
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
   newKey: () => string,
+  chooseStart?: () => Promise<StartChoice>,
 ): Promise<Loaded> {
   let token = tokens.get();
   let snapshot: Snapshot | null = null;
@@ -173,12 +184,16 @@ export async function boot(
       token = null;
     }
   }
+  const local = await localSave.load();
   if (token === null) {
-    token = (await server.guest(tr.defaultCompanyName)).token;
+    const choice = local === null && chooseStart !== undefined ? await chooseStart() : null;
+    token =
+      choice === null
+        ? (await server.guest(tr.defaultCompanyName)).token
+        : (await server.guest(choice.companyName, choice.provinceId)).token;
     tokens.set(token);
   }
   let account = await server.me(token);
-  const local = await localSave.load();
   if (local !== null && account.importAvailable) {
     const key = storage.getItem(IMPORT_KEY) ?? newKey();
     storage.setItem(IMPORT_KEY, key);
@@ -200,8 +215,11 @@ export function GameProvider({
   newKey = randomKey,
   syncMs = SYNC_MS,
   sleep = defaultSleep,
+  askStart = false,
 }: GameProviderProps) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  /** Set while the start screen waits for the new player's choice. */
+  const [picking, setPicking] = useState<((choice: StartChoice) => void) | null>(null);
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState<ErrorCode | null>(null);
   const loadedRef = useRef<Loaded | null>(null);
@@ -220,11 +238,22 @@ export function GameProvider({
    */
   const bootRef = useRef<Promise<Loaded> | null>(null);
   const start = useCallback((): Promise<Loaded> => {
-    bootRef.current ??= boot(server, tokens, localSave, storage, newKey).finally(() => {
-      bootRef.current = null;
-    });
+    const chooseStart = askStart
+      ? () =>
+          new Promise<StartChoice>((resolve) => {
+            setPicking(() => (choice: StartChoice) => {
+              setPicking(null);
+              resolve(choice);
+            });
+          })
+      : undefined;
+    bootRef.current ??= boot(server, tokens, localSave, storage, newKey, chooseStart).finally(
+      () => {
+        bootRef.current = null;
+      },
+    );
     return bootRef.current;
-  }, [server, tokens, localSave, storage, newKey]);
+  }, [server, tokens, localSave, storage, newKey, askStart]);
 
   useEffect(() => {
     let cancelled = false;
@@ -401,7 +430,13 @@ export function GameProvider({
         return 'MAIN_GAME_ONLY';
       }
       const outcome = await send((current) =>
-        server.redeem(current.token, purchase.platform, purchase.productId, purchase.token),
+        server.redeem(
+          current.token,
+          purchase.platform,
+          purchase.productId,
+          purchase.token,
+          purchase.target,
+        ),
       );
       return outcome.ok ? null : codeOf(outcome.error);
     },
@@ -512,6 +547,7 @@ export function GameProvider({
   const dismissError = useCallback(() => setError(null), []);
 
   if (loaded === null) {
+    if (picking !== null && !failed) return <StartScreen onStart={picking} />;
     return failed ? (
       <div className="loading">
         <div className="card offline-card" role="alert">

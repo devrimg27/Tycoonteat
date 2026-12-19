@@ -1236,3 +1236,310 @@ td.bad,
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* ---------- Türkiye map (Part 15) ---------- */
+
+.turkey-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1000 / 423;
+  border-radius: 10px;
+}
+
+.map-sea {
+  fill: #163a44;
+}
+
+.map-province path {
+  fill: #5a4532;
+  stroke: #24180f;
+  stroke-linejoin: round;
+  transition:
+    fill 0.2s,
+    opacity 0.2s;
+}
+
+.map-province.open path {
+  fill: #2f8f80;
+}
+
+.map-province.start path {
+  fill: #c99a2e;
+}
+
+.map-province.clickable {
+  cursor: pointer;
+  outline: none;
+}
+
+.map-province.clickable:hover path,
+.map-province:focus-visible path {
+  fill: #7a5e42;
+}
+
+.map-province.open.clickable:hover path,
+.map-province.open:focus-visible path {
+  fill: #3ab3a0;
+}
+
+.map-province.start.clickable:hover path,
+.map-province.start:focus-visible path {
+  fill: #e0b443;
+}
+
+.map-province.selected path {
+  stroke: var(--gold);
+  stroke-width: 1.6px;
+}
+
+.turkey-map.zoomed .map-province.selected path {
+  stroke-width: 0.5px;
+}
+
+.map-province.dimmed {
+  opacity: 0.45;
+}
+
+.map-province-dot {
+  fill: #fff6ea;
+  stroke: #24180f;
+  stroke-width: 0.8;
+  pointer-events: none;
+}
+
+.map-province-label,
+.map-district-label {
+  fill: #fff6ea;
+  font-weight: 700;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #1a120c;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.map-province-label {
+  font-size: 15px;
+  stroke-width: 3.5px;
+}
+
+.map-district-label {
+  stroke-width: 0.3em;
+}
+
+.map-district-dot {
+  cursor: pointer;
+  outline: none;
+}
+
+.map-district-dot circle {
+  fill: #fff6ea;
+  fill-opacity: 0.85;
+  stroke: #1a120c;
+}
+
+.map-district-dot.busy circle {
+  fill: var(--gold);
+  fill-opacity: 1;
+}
+
+.map-district-dot.selected circle {
+  fill: #ff6b4a;
+  fill-opacity: 1;
+}
+
+.map-district-dot:hover circle,
+.map-district-dot:focus-visible circle {
+  fill: #3ec4b0;
+  fill-opacity: 1;
+}
+
+.map-crane-mark {
+  fill: none;
+  stroke: #1a120c;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.map-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 2px 6px;
+}
+
+.map-head select {
+  flex: 1;
+  min-width: 0;
+}
+
+.district-picker {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.district-picker .chips {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.district-select {
+  flex: 0 0 auto;
+  max-width: 190px;
+}
+
+.province-card .province-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.province-card .province-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.more-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+}
+
+.housing-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.field.inline {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.province-pack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.province-pack.highlight {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 2px rgb(255 200 58 / 45%),
+    var(--shadow);
+}
+
+.region-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.region-pack {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.region-pack p {
+  margin: 2px 0 0;
+}
+
+/* ---------- Start screen ---------- */
+
+.start-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background:
+    radial-gradient(120% 80% at 70% 0%, #4a3220 0%, transparent 60%),
+    linear-gradient(180deg, #241911 0%, #120c08 100%);
+}
+
+.start-card {
+  display: grid;
+  grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+  gap: 14px;
+  width: min(1100px, 100%);
+  align-items: center;
+}
+
+.start-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.start-side h1 {
+  margin: 0;
+  color: var(--gold);
+}
+
+.start-side p {
+  margin: 0;
+}
+
+.start-side .field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+}
+
+.start-facts {
+  margin: 0;
+}
+
+.start-map {
+  min-width: 0;
+}
+
+@media (max-height: 480px) {
+  .start-screen {
+    padding: 6px;
+    place-items: start center;
+  }
+
+  .start-card {
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .start-side {
+    gap: 5px;
+  }
+
+  .start-side h1 {
+    font-size: 20px;
+  }
+
+  .start-side p.muted {
+    font-size: 11px;
+  }
+}

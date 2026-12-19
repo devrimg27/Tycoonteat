@@ -5,6 +5,7 @@
  */
 import { BP_ONE, PHASE_SHARE_BP, phaseAt, type Phase, type Quality } from '@tycoon/economy';
 import { idNumber, type GameState, type Plot, type Project } from '@tycoon/game-core';
+import { featuredDistricts } from '../game/geo';
 import { workProgress } from '../game/projects';
 
 /** Ground tile size in pixels (2:1 isometric diamond). */
@@ -213,19 +214,16 @@ export function districtLots(state: GameState, districtId: string): CityLot[] {
 
 /** District shown first: the one with the most player plots (the first district on a tie). */
 export function defaultDistrict(state: GameState): string {
-  const ids = Object.keys(state.districts);
-  let best = ids[0] as string;
-  let bestCount = -1;
-  for (const id of ids) {
-    const count = Object.values(state.plots).filter(
-      (p) => p.owner === 'player' && p.districtId === id,
-    ).length;
-    if (count > bestCount) {
-      best = id;
-      bestCount = count;
-    }
+  const owned = new Map<string, number>();
+  for (const p of Object.values(state.plots)) {
+    if (p.owner === 'player') owned.set(p.districtId, (owned.get(p.districtId) ?? 0) + 1);
   }
-  return best;
+  let best: string | null = null;
+  for (const [id, count] of owned) {
+    if (best === null || count > (owned.get(best) as number)) best = id;
+  }
+  // A new company looks at the district of its starter plots.
+  return best ?? (featuredDistricts(state)[0] as string);
 }
 
 /** A stable pseudo-random number in [0, 1) for a cell and a salt. */

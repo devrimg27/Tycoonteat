@@ -1,6 +1,7 @@
 /** News ticker items built from the real game state. */
 import { formatTLFull } from '@tycoon/economy';
-import type { GameState } from '@tycoon/game-core';
+import type { District, GameState } from '@tycoon/game-core';
+import { featuredDistricts } from './geo';
 import { tr } from '../i18n/tr';
 import { formatQuote, newsText } from './exchange';
 import type { MarketNews } from './marketFeed';
@@ -19,7 +20,7 @@ export function listingsByDistrict(state: GameState): Record<string, number> {
 
 /**
  * Ticker lines: the latest company news, the latest shared-market news, the dollar and euro
- * rates the server quoted, and each district's housing market.
+ * rates the server quoted, and the housing market of the districts the company works in.
  */
 export function tickerItems(state: GameState, marketNews: readonly MarketNews[] = []): string[] {
   const listings = listingsByDistrict(state);
@@ -27,14 +28,16 @@ export function tickerItems(state: GameState, marketNews: readonly MarketNews[] 
     .slice(-3)
     .reverse()
     .map((m) => messageText(state, m));
-  const districts = Object.values(state.districts).map((d) =>
-    tr.ticker.district(
-      d.name,
-      formatTLFull(d.demand['2+1'].pricePerM2),
-      d.demand['2+1'].monthlyDemand,
-      listings[d.id] ?? 0,
-    ),
-  );
+  const districts = featuredDistricts(state)
+    .map((id) => state.districts[id] as District)
+    .map((d) =>
+      tr.ticker.district(
+        d.name,
+        formatTLFull(d.demand['2+1'].pricePerM2),
+        d.demand['2+1'].monthlyDemand,
+        listings[d.id] ?? 0,
+      ),
+    );
   const rates = (['usd_try', 'eur_try'] as const).map((asset) =>
     tr.ticker.rate(tr.exchange.pairs[asset], formatQuote(asset, state.market[asset])),
   );

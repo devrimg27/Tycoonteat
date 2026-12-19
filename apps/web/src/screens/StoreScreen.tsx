@@ -11,16 +11,30 @@ import {
   GOLD,
   PRODUCTS,
   adCashReward,
+  PROVINCE_SIZES,
+  REGIONS,
   formatTL,
+  provinceProductId,
+  regionProductId,
   type BoostKind,
+  type ProvinceSize,
 } from '@tycoon/economy';
-import { adsLeft, netWorth } from '@tycoon/game-core';
+import { adsLeft, findProvince, netWorth, regionProvinces } from '@tycoon/game-core';
+import { closedProvinces } from '../game/geo';
 import { errorText } from '../components/ErrorNotice';
 import { Icon } from '../components/Icon';
 import { formatMinutesLeft, useNow } from '../game/boards';
 import { useGame, type ErrorCode } from '../game/GameContext';
 import { formatCount } from '../game/format';
-import { boostEffect, boostTiers, productName, runningBoosts } from '../game/store';
+import {
+  boostEffect,
+  boostTiers,
+  forgetTarget,
+  productName,
+  rememberTarget,
+  runningBoosts,
+  withTarget,
+} from '../game/store';
 import { tr } from '../i18n/tr';
 import { useBridge } from '../native/BridgeContext';
 
@@ -89,6 +103,122 @@ function BoostCard({
   );
 }
 
+/** Example provinces of a size, for the pack's description. */
+const EXAMPLES: Record<ProvinceSize, string> = {
+  small: 'Bayburt, Tunceli, Ağrı',
+  medium: 'Samsun, Eskişehir, Trabzon',
+  large: 'Ankara, İzmir, Antalya',
+};
+
+function ProvincePacks({
+  prices,
+  canBuy,
+  busy,
+  preselect,
+  onBuy,
+}: {
+  prices: Record<string, string>;
+  canBuy: boolean;
+  busy: string | null;
+  preselect: string | null;
+  onBuy: (productId: string, target?: string) => void;
+}) {
+  const { state } = useGame();
+  const closed = closedProvinces(state);
+  const initial = (size: ProvinceSize) =>
+    findProvince(preselect)?.size === size && closed.some((p) => p.id === preselect)
+      ? (preselect as string)
+      : (closed.find((p) => p.size === size)?.id ?? '');
+  const [targets, setTargets] = useState<Record<ProvinceSize, string>>(() => ({
+    small: initial('small'),
+    medium: initial('medium'),
+    large: initial('large'),
+  }));
+  return (
+    <>
+      <h2 className="section-title">{tr.geo.storeProvinces}</h2>
+      <p className="muted small">{tr.geo.storeProvincesNote}</p>
+      <div className="card-grid three">
+        {PROVINCE_SIZES.map((size) => {
+          const id = provinceProductId(size);
+          const options = closed.filter((p) => p.size === size);
+          const target = options.some((p) => p.id === targets[size]) ? targets[size] : '';
+          const product = PRODUCTS.find((p) => p.id === id);
+          return (
+            <article
+              key={size}
+              className={`card province-pack${preselect !== null && findProvince(preselect)?.size === size ? ' highlight' : ''}`}
+              data-testid={`pack-${id}`}
+            >
+              <h2>
+                <Icon name="plots" size={18} /> {tr.geo.provincePack(tr.geo.sizes[size])}
+              </h2>
+              <p className="muted small">{tr.geo.provincePackText(EXAMPLES[size])}</p>
+              {options.length === 0 ? (
+                <p className="small">{tr.geo.allOpen}</p>
+              ) : (
+                <label className="field">
+                  <span>{tr.geo.chooseProvince}</span>
+                  <select
+                    value={target}
+                    onChange={(e) => setTargets((t) => ({ ...t, [size]: e.target.value }))}
+                  >
+                    {options.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <button
+                type="button"
+                className="primary"
+                disabled={!canBuy || busy !== null || target === ''}
+                onClick={() => onBuy(id, target)}
+                data-testid={`buy-${id}`}
+              >
+                {prices[id] ?? formatTL(product?.priceKurus ?? 0n)}
+              </button>
+            </article>
+          );
+        })}
+      </div>
+      <div className="region-grid">
+        {REGIONS.map((region) => {
+          const id = regionProductId(region);
+          const left = regionProvinces(region).filter(
+            (p) => !state.provinces.unlocked.includes(p.id),
+          ).length;
+          const product = PRODUCTS.find((p) => p.id === id);
+          return (
+            <div key={region} className="card region-pack" data-testid={`pack-${id}`}>
+              <div>
+                <strong>{tr.geo.regionPack(tr.geo.regions[region])}</strong>
+                <p className="muted small">{tr.geo.regionPackText(left)}</p>
+              </div>
+              <button
+                type="button"
+                disabled={!canBuy || busy !== null || left === 0}
+                onClick={() => onBuy(id)}
+                data-testid={`buy-${id}`}
+              >
+                {prices[id] ?? formatTL(product?.priceKurus ?? 0n)}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** The province a store link asked for (#/magaza/il/<id>), or null. */
+export function storeTarget(hash: string): string | null {
+  const match = /^#\/magaza\/il\/([a-z0-9-]+)$/.exec(hash);
+  return match === null ? null : (match[1] as string);
+}
+
 export function StoreScreen() {
   const { state, account, slot, redeem, refresh } = useGame();
   const store = useBridge().store;
@@ -118,7 +248,11 @@ export function StoreScreen() {
     if (!live) return;
     void store.pending().then(
       async (list) => {
-        for (const p of list) await redeem(p);
+        for (const p of list) {
+          if ((await redeem(withTarget(localStorage, p))) === null) {
+            forgetTarget(localStorage, p.productId);
+          }
+        }
       },
       () => undefined,
     );
@@ -132,14 +266,20 @@ export function StoreScreen() {
   }, []);
 
   const buy = useCallback(
-    async (productId: string) => {
+    async (productId: string, target?: string) => {
       if (!live) return;
       setBusy(productId);
       setNotice({ kind: 'info', text: tr.store.buying });
       try {
+        // Kept until delivered, so an interrupted purchase opens the same province later.
+        if (target !== undefined) rememberTarget(localStorage, productId, target);
         const purchase = await store.buy(productId, account.accountId);
         if (purchase === null) setNotice(null);
-        else show(await redeem(purchase), productId);
+        else {
+          const code = await redeem(target === undefined ? purchase : { ...purchase, target });
+          if (code === null) forgetTarget(localStorage, productId);
+          show(code, productId);
+        }
       } catch {
         setNotice({ kind: 'bad', text: errorText('STORE_FAILED') });
       } finally {
@@ -338,6 +478,13 @@ export function StoreScreen() {
           </div>
         </article>
       </div>
+      <ProvincePacks
+        prices={prices}
+        canBuy={live}
+        busy={busy}
+        preselect={storeTarget(window.location.hash)}
+        onBuy={(id, target) => void buy(id, target)}
+      />
       <p className="muted small fair-note">{tr.store.fair}</p>
     </section>
   );

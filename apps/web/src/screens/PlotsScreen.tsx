@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { formatTL, surveyCost, type SurveyKind } from '@tycoon/economy';
-import { idNumber, type GameState, type Plot } from '@tycoon/game-core';
+import { PROVINCES, idNumber, type GameState, type Plot } from '@tycoon/game-core';
 import { Icon, type IconName } from '../components/Icon';
-import { IstanbulMap } from '../components/IstanbulMap';
+import { DistrictPicker } from '../components/DistrictPicker';
+import { ProvinceCard } from '../components/ProvinceCard';
+import { TurkeyMap } from '../components/TurkeyMap';
 import { NegotiationPanel } from '../components/NegotiationPanel';
 import { OwnerAvatar, moodFor } from '../components/OwnerAvatar';
 import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
+import { featuredDistricts, provinceStatus, type ProvinceStatus } from '../game/geo';
 import { formatArea, formatDistance, formatEmsal, formatPercentBp } from '../game/format';
 import {
   districtMonthlyDemand,
@@ -230,11 +233,31 @@ function DistrictInfo({ state, districtId }: { state: GameState; districtId: str
   );
 }
 
+/** Plots shown at first; more on request, so a big province does not draw hundreds of cards. */
+const PAGE = 24;
+
+const PROVINCE_NAMES: Record<string, string> = Object.fromEntries(
+  PROVINCES.map((p) => [p.id, p.name]),
+);
+
 export function PlotsScreen() {
   const { state, act } = useGame();
+  const [province, setProvince] = useState(() => {
+    const first = featuredDistricts(state)[0];
+    return (
+      (first === undefined ? null : state.districts[first]?.provinceId) ?? state.provinces.start
+    );
+  });
+  /** The map shows one province's districts, or all of Turkey (null). */
+  const [focus, setFocus] = useState<string | null>(province);
   const [district, setDistrict] = useState<string | null>(null);
   const [dealPlot, setDealPlot] = useState<string | null>(null);
-  const districts = mapDistricts(state);
+  const [limit, setLimit] = useState(PAGE);
+  const status: Record<string, ProvinceStatus> = Object.fromEntries(
+    PROVINCES.map((p) => [p.id, provinceStatus(state, p.id)]),
+  );
+  const open = status[province] !== 'locked';
+  const districts = mapDistricts(state).filter((d) => state.districts[d.id]?.provinceId === focus);
   const maxDemand = Math.max(
     0,
     ...Object.keys(state.districts).map((id) => districtMonthlyDemand(state, id)),
@@ -242,33 +265,44 @@ export function PlotsScreen() {
   // Market plots first, then the company's own, then those rivals bought.
   const order = { market: 0, player: 1, rival: 2 } as const;
   const plots = Object.values(state.plots)
-    .filter((p) => district === null || p.districtId === district)
+    .filter((p) =>
+      district === null
+        ? state.districts[p.districtId]?.provinceId === province
+        : p.districtId === district,
+    )
     .sort((a, b) => order[a.owner] - order[b.owner]);
+  const shown = plots.slice(0, limit);
   const deal = dealPlot === null ? undefined : state.plots[dealPlot];
+  const chooseProvince = (id: string) => {
+    setProvince(id);
+    setDistrict(null);
+    setLimit(PAGE);
+    // An open province opens to its districts; a closed one shows how to open it.
+    if (status[id] !== 'locked') setFocus(id);
+  };
+  const chooseDistrict = (id: string | null) => {
+    setDistrict((cur) => (cur === id ? null : id));
+    setLimit(PAGE);
+    const p = id === null ? undefined : state.districts[id]?.provinceId;
+    if (p !== undefined) {
+      setProvince(p);
+      setFocus(p);
+    }
+  };
+  const provinceName = PROVINCE_NAMES[province] ?? '';
   return (
     <section className="screen" aria-labelledby="plots-title">
       <div className="screen-head">
         <h1 id="plots-title">{tr.plots.title}</h1>
-        <div className="chips" role="group">
-          <button
-            type="button"
-            className={`chip${district === null ? ' active' : ''}`}
-            onClick={() => setDistrict(null)}
-          >
-            {tr.plots.all}
-          </button>
-          {Object.values(state.districts).map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              className={`chip${district === d.id ? ' active' : ''}`}
-              onClick={() => setDistrict(d.id)}
-            >
-              <span className="dot" style={{ background: districtColor(d.id) }} />
-              {d.name}
-            </button>
-          ))}
-        </div>
+        {open && (
+          <DistrictPicker
+            value={district}
+            onChange={chooseDistrict}
+            label={tr.plots.district}
+            allowAll
+            provinceId={province}
+          />
+        )}
       </div>
       {deal !== undefined ? (
         <NegotiationPanel plot={deal} onClose={() => setDealPlot(null)} />
@@ -276,35 +310,92 @@ export function PlotsScreen() {
         <div className="plots-layout">
           <div className="plots-side">
             <div className="card map-card">
-              <IstanbulMap
+              <div className="map-head">
+                <button
+                  type="button"
+                  className={`chip${focus === null ? ' active' : ''}`}
+                  onClick={() => setFocus(null)}
+                  data-testid="map-turkey"
+                >
+                  {tr.plots.backToTurkey}
+                </button>
+                <select
+                  aria-label={tr.plots.province}
+                  value={province}
+                  onChange={(e) => chooseProvince(e.target.value)}
+                >
+                  {[...PROVINCES]
+                    .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                        {status[p.id] === 'locked' ? ' 🔒' : ''}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <TurkeyMap
+                status={status}
+                names={PROVINCE_NAMES}
+                label={
+                  focus === null
+                    ? tr.plots.mapLabel
+                    : tr.plots.provinceMapLabel(PROVINCE_NAMES[focus] ?? '')
+                }
+                selectedProvince={province}
+                onSelectProvince={chooseProvince}
+                focus={focus}
                 districts={districts}
-                selected={district}
-                onSelect={(id) => setDistrict((cur) => (cur === id ? null : id))}
-                label={tr.plots.mapLabel}
-                caption={(d) => tr.plots.forSaleCount(d.marketPlots)}
+                selectedDistrict={district}
+                onSelectDistrict={(id) => chooseDistrict(id)}
               />
               <p className="muted small map-note">
-                {tr.plots.showing(
-                  plots.length,
-                  district === null ? tr.plots.all : (state.districts[district]?.name ?? ''),
-                )}
+                {open
+                  ? tr.plots.showing(
+                      plots.length,
+                      district === null ? provinceName : (state.districts[district]?.name ?? ''),
+                    )
+                  : tr.geo.modelNote}
               </p>
             </div>
             {district !== null && <DistrictInfo state={state} districtId={district} />}
+            {district === null && (focus === null || !open) && (
+              <ProvinceCard provinceId={province} onOpenDistricts={() => setFocus(province)} />
+            )}
           </div>
-          <div className="plot-grid">
-            {plots.length === 0 && <p className="empty">{tr.plots.empty}</p>}
-            {plots.map((p) => (
-              <PlotCard
-                key={p.id}
-                state={state}
-                plot={p}
-                maxDemand={maxDemand}
-                onNegotiate={() => setDealPlot(p.id)}
-                onSurvey={(kind) => act({ type: 'commissionSurvey', plotId: p.id, kind })}
-              />
-            ))}
-          </div>
+          {open ? (
+            <div className="plot-list">
+              <div className="plot-grid">
+                {plots.length === 0 && <p className="empty">{tr.plots.empty}</p>}
+                {shown.map((p) => (
+                  <PlotCard
+                    key={p.id}
+                    state={state}
+                    plot={p}
+                    maxDemand={maxDemand}
+                    onNegotiate={() => setDealPlot(p.id)}
+                    onSurvey={(kind) => act({ type: 'commissionSurvey', plotId: p.id, kind })}
+                  />
+                ))}
+              </div>
+              {plots.length > shown.length && (
+                <div className="more-row">
+                  <span className="muted small">
+                    {tr.plots.moreTitle(shown.length, plots.length)}
+                  </span>
+                  <button type="button" onClick={() => setLimit((n) => n + PAGE)}>
+                    {tr.plots.more}
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="plot-list locked-province">
+              <p className="empty">
+                {tr.geo.locked}: {provinceName}
+              </p>
+            </div>
+          )}
         </div>
       )}
     </section>

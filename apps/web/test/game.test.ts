@@ -25,7 +25,7 @@ const DAY = 60_000;
 function played(): GameState {
   let s = newGame({ seed: 4, companyName: 'Test' });
   s = { ...s, cash: 10n ** 14n };
-  const plot = Object.values(s.plots).find((p) => p.districtId === 'atasehir')!;
+  const plot = Object.values(s.plots).find((p) => p.districtId === 'istanbul-atasehir')!;
   s = commissionSurvey(s, plot.id, 'detailed');
   s = buyPlot(s, plot.id);
   s = startProject(s, {
@@ -107,16 +107,19 @@ describe('ticker', () => {
   it('lists latest news, the market rates and every district from real state', () => {
     const s = played();
     const items = tickerItems(s);
-    expect(items).toHaveLength(3 + 2 + 5);
+    // Only the districts the company works in: Ataşehir.
+    expect(items).toHaveLength(3 + 2 + 1);
     expect(items[0]).toBe(messageText(s, s.inbox.at(-1)!));
     expect(items[3]).toBe('USD/TRY ₺42,5000');
     expect(items[4]).toBe('EUR/TRY ₺49,5000');
-    expect(items[5]).toBe('Kadıköy: 2+1 ₺110.000/m² · aylık talep 30 daire · satışta 0 ilan');
+    expect(items[5]).toMatch(
+      /^Ataşehir: 2\+1 ₺[\d.]+\/m² · aylık talep \d+ daire · satışta \d+ ilan$/,
+    );
   });
   it('counts listings per district', () => {
     let s = newGame({ seed: 4, companyName: 'Test' });
     s = { ...s, cash: 10n ** 14n };
-    const plot = Object.values(s.plots).find((p) => p.districtId === 'kadikoy')!;
+    const plot = Object.values(s.plots).find((p) => p.districtId === 'istanbul-kadikoy')!;
     s = startProject(buyPlot(s, plot.id), {
       plotId: plot.id,
       mix: { '1+1': 2, '2+1': 0, '3+1': 0, luxury: 0 },
@@ -127,7 +130,7 @@ describe('ticker', () => {
       saleMode: 'hold',
     });
     const [a] = Object.values(s.projects)[0]!.unitIds;
-    expect(listingsByDistrict(sellUnit(s, a!))).toEqual({ kadikoy: 1 });
+    expect(listingsByDistrict(sellUnit(s, a!))).toEqual({ 'istanbul-kadikoy': 1 });
   });
 });
 
@@ -154,7 +157,7 @@ describe('screen helpers', () => {
   });
   it('summarises districts and projects', () => {
     const s = played();
-    const atasehir = districtSummaries(s).find((d) => d.id === 'atasehir')!;
+    const atasehir = districtSummaries(s).find((d) => d.id === 'istanbul-atasehir')!;
     expect(atasehir).toMatchObject({ plots: 1, activeSites: 0, buildings: 1, units: 4 });
     const project = Object.values(s.projects)[0]!;
     expect(unitCountsByProject(s).get(project.id)).toEqual({
@@ -174,7 +177,7 @@ describe('sales view helpers', () => {
     const { listingDays, referencePrice, setPricing } = await import('@tycoon/game-core');
     let s = newGame({ seed: 4, companyName: 'Test' });
     s = { ...s, cash: 10n ** 14n };
-    const plot = Object.values(s.plots).find((p) => p.districtId === 'kadikoy')!;
+    const plot = Object.values(s.plots).find((p) => p.districtId === 'istanbul-kadikoy')!;
     s = startProject(buyPlot(s, plot.id), {
       plotId: plot.id,
       mix: { '1+1': 2, '2+1': 1, '3+1': 0, luxury: 0 },
@@ -196,7 +199,7 @@ describe('sales view helpers', () => {
       nowMs: s.nowMs,
       msPerGameDay: s.msPerGameDay,
       reputationBp: s.reputationBp,
-      district: s.districts.kadikoy!,
+      district: s.districts['istanbul-kadikoy']!,
       project: s.projects[project.id]!,
       unit,
       listed: 0,

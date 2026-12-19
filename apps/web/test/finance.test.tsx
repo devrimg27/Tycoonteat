@@ -195,7 +195,7 @@ describe('API client for the shared boards', () => {
           {
             id: 4,
             kind: 'school',
-            districtId: 'kadikoy',
+            districtId: 'istanbul-kadikoy',
             m2: 3000,
             durationDays: 60,
             estimate: '100',
@@ -216,7 +216,7 @@ describe('API client for the shared boards', () => {
         week: '2026-W51',
         cash: '5000000000',
         days: 30,
-        districtId: 'kadikoy',
+        districtId: 'istanbul-kadikoy',
         entries: [],
         you: { rank: 1, name: 'A', you: true, score: '7', finished: true },
         yourEndsAtRealMs: 99,
@@ -427,7 +427,7 @@ describe('İhaleler', () => {
             id: 'c1',
             tenderId: '7',
             kind: 'hospital',
-            districtId: 'kadikoy',
+            districtId: 'istanbul-kadikoy',
             m2: 4000,
             bid: 1_100_000_000n,
             cost: 1_000_000_000n,
@@ -441,7 +441,9 @@ describe('İhaleler', () => {
     await screen.findByTestId('cash');
     await go('#/piyasa/ihale');
     await waitFor(() =>
-      expect(screen.getByTestId('contracts').textContent).toContain('Kadıköy hastane inşaatı'),
+      expect(screen.getByTestId('contracts').textContent).toContain(
+        'Kadıköy (İstanbul) hastane inşaatı',
+      ),
     );
     expect(screen.getByTestId('contracts').textContent).toContain('+%10,00');
   });
@@ -506,7 +508,7 @@ describe('Zenginler and the weekly challenge', () => {
       expect(screen.getByTestId('challenge-board').textContent).toContain('Konteyner İnşaat'),
     );
     expect(screen.getByTestId('challenge-card').textContent).toContain('Şu an yarışmadasın');
-    expect(plot.districtId).toBe('kadikoy');
+    expect(plot.districtId).toBe('istanbul-kadikoy');
     fireEvent.click(within(banner).getByRole('button', { name: 'Ana oyuna dön' }));
     await waitFor(() => expect(screen.queryByTestId('challenge-banner')).toBeNull());
     expect(screen.getByTestId('cash').textContent).toBe('₺10\u00a0Mn');

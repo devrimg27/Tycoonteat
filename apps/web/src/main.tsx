@@ -28,6 +28,7 @@ createRoot(rootElement).render(
         server={httpServer(apiBase())}
         tokens={localTokenStore()}
         localSave={indexedDbStorage()}
+        askStart
       >
         <MarketProvider connect={connectLive}>
           <App />

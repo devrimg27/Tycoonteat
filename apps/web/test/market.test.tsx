@@ -300,7 +300,8 @@ describe('live market feed', () => {
   it('puts the two newest market news and both rates in the ticker', () => {
     const s = newGame({ seed: 4, companyName: 'Test' });
     const items = tickerItems(s, [news({ id: 3 }), news({ id: 2, asset: 'gold' }), news()]);
-    expect(items).toHaveLength(1 + 2 + 2 + 5);
+    // A new company: only the district of its starter plots.
+    expect(items).toHaveLength(1 + 2 + 2 + 1);
     expect(items[1]).toBe('Bir oyuncu 2 milyar dolarlık euro aldı, kur %3 yükseldi.');
     expect(items[2]).toContain('altın aldı, fiyat %3 yükseldi');
     expect(items[3]).toBe('USD/TRY ₺42,5000');

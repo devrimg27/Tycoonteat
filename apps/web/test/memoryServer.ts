@@ -31,7 +31,8 @@ import {
 } from '@tycoon/economy';
 import {
   CHALLENGE,
-  DISTRICTS,
+  POPULATION_WEIGHT,
+  districtAtPopulation,
   GameError,
   activeBoosts,
   applyIntent,
@@ -120,11 +121,11 @@ export function memoryServer(
   const stockPrices = listingPrices();
   const positions = new Map<string, Map<StockSymbol, bigint>>();
   const payouts = new Map<StockSymbol, number>();
-  const spec = generateTender(createRng(seed), DISTRICTS.length, 10_000);
+  const spec = generateTender(createRng(seed), POPULATION_WEIGHT, 10_000);
   const tender: MemoryTender = {
     id: 1,
     spec,
-    districtId: (DISTRICTS[spec.districtIndex] as (typeof DISTRICTS)[number]).id,
+    districtId: districtAtPopulation(spec.districtIndex).id,
     opensAtMs: nowMs,
     closesAtMs: nowMs + TENDERS.biddingMs,
     bids: new Map(),
@@ -201,7 +202,7 @@ export function memoryServer(
       failures = n;
     },
     config: async () => ({ googleClientId: null, store: store !== undefined }),
-    redeem: async (token, _platform, productId, purchaseToken) => {
+    redeem: async (token, _platform, productId, purchaseToken, target) => {
       enter('redeem');
       const [id, g] = gameOf(token);
       if (store === undefined) throw new ApiError(503, 'STORE_DISABLED');
@@ -211,7 +212,7 @@ export function memoryServer(
       if (owner === id) return snapshot(g);
       const now = passTime(g.state, clock.now - g.savedAt);
       try {
-        g.state = grantProduct(now, productId);
+        g.state = grantProduct(now, productId, target);
       } catch (e) {
         if (e instanceof GameError) throw new ApiError(409, e.code);
         throw e;
@@ -220,11 +221,13 @@ export function memoryServer(
       redeemed.set(purchaseToken, id);
       return snapshot(g);
     },
-    guest: async (companyName) => {
+    guest: async (companyName, provinceId) => {
       enter('guest');
       const id = `a${++next}`;
       games.set(id, {
-        state: prepare(newGame({ seed, companyName })),
+        state: prepare(
+          newGame({ seed, companyName, ...(provinceId === undefined ? {} : { provinceId }) }),
+        ),
         version: 0,
         savedAt: clock.now,
         importOpen: true,

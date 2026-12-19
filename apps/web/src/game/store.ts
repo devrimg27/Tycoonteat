@@ -21,6 +21,10 @@ export function productName(id: string): string {
     return `${tr.store.boostNames[product.boost]} · ${tr.store.tier(product.days)}`;
   }
   if (product.type === 'gold') return tr.store.pack(product.gold);
+  if (product.type === 'province') {
+    return tr.geo.provincePack(tr.geo.sizes[product.size]);
+  }
+  if (product.type === 'region') return tr.geo.regionPack(tr.geo.regions[product.region]);
   return tr.store.starter;
 }
 
@@ -73,3 +77,30 @@ export function runningBoosts(state: GameState): RunningBoost[] {
 
 /** Real minutes the ad Patron lasts (one game day is one real minute). */
 export const AD_PATRON_MINUTES = ADS.patronDays;
+
+type TargetStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+const targetKey = (productId: string) => `tycoon.storeTarget.${productId}`;
+
+/**
+ * Remembers the province a province pack is bought for, so a purchase the store still holds after
+ * the app closed mid-purchase is sent again with the same province.
+ */
+export function rememberTarget(storage: TargetStorage, productId: string, target: string): void {
+  storage.setItem(targetKey(productId), target);
+}
+
+/** The purchase with its remembered province, if it has none of its own. */
+export function withTarget<T extends { productId: string; target?: string }>(
+  storage: TargetStorage,
+  purchase: T,
+): T {
+  if (purchase.target !== undefined) return purchase;
+  const target = storage.getItem(targetKey(purchase.productId));
+  return target === null ? purchase : { ...purchase, target };
+}
+
+/** Forgets the remembered province once the purchase is delivered. */
+export function forgetTarget(storage: TargetStorage, productId: string): void {
+  storage.removeItem(targetKey(productId));
+}

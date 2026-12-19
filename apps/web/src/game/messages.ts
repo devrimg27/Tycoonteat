@@ -3,6 +3,7 @@ import { ADS, RIVALS, formatTL, isBoostKind, type SiteEventKind } from '@tycoon/
 import {
   DECISION_KINDS,
   digestCounts,
+  findProvince,
   idNumber,
   type GameState,
   type InboxMessage,
@@ -160,5 +161,10 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return message.detail === 'patron'
         ? tr.messages.adPatron(ADS.patronDays)
         : tr.messages.adCash(formatTL(message.amount ?? 0n));
+    case 'province_opened':
+      return tr.messages.provinceOpened(
+        findProvince(ref)?.name ?? ref,
+        message.amount === null ? null : formatTL(message.amount),
+      );
   }
 }

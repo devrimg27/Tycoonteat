@@ -22,7 +22,8 @@ import {
   type ManagerCandidate,
 } from '@tycoon/game-core';
 import { useGame } from '../game/GameContext';
-import { districtColor } from '../game/districts';
+import { featuredDistricts } from '../game/geo';
+import { DistrictPicker } from './DistrictPicker';
 import { dayNumber } from '../game/projects';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
@@ -308,31 +309,19 @@ function PolicyForm({ districtId }: { districtId: string }) {
 
 function Policies() {
   const { state } = useGame();
-  const districts = Object.values(state.districts);
-  const [districtId, setDistrictId] = useState(districts[0]?.id ?? '');
+  const [districtId, setDistrictId] = useState(() => featuredDistricts(state)[0] ?? '');
   return (
     <article className="card">
       <h2>{tr.policy.title}</h2>
       <p className="muted small">{tr.policy.hint}</p>
-      <div
-        className="chips city-tabs policy-districts"
-        role="radiogroup"
-        aria-label={tr.policy.title}
-      >
-        {districts.map((d) => (
-          <button
-            key={d.id}
-            type="button"
-            role="radio"
-            aria-checked={d.id === districtId}
-            className={`chip${d.id === districtId ? ' active' : ''}`}
-            onClick={() => setDistrictId(d.id)}
-          >
-            <span className="dot" style={{ background: districtColor(d.id) }} />
-            {d.name}
-          </button>
-        ))}
-      </div>
+      <DistrictPicker
+        className="policy-districts"
+        value={districtId}
+        label={tr.policy.title}
+        onChange={(id) => {
+          if (id !== null) setDistrictId(id);
+        }}
+      />
       {/* Keyed by district and stored policy so the draft resets when either changes. */}
       <PolicyForm
         key={`${districtId}|${JSON.stringify(policyOf(state, districtId), (_k, v: unknown) => (typeof v === 'bigint' ? v.toString() : v))}`}

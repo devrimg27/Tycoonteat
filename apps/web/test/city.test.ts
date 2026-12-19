@@ -53,7 +53,7 @@ import { EMPTY_MIX, defaultDesign } from '../src/game/projects';
 /** A company owning two plots in one district: one empty, one with a project whose events are cleared. */
 function company(): { s: GameState; site: Plot; empty: Plot } {
   let s = { ...newGame({ seed: 5, companyName: 'Şehir A.Ş.' }), cash: 10n ** 14n };
-  const district = Object.keys(s.districts)[1]!;
+  const district = 'istanbul-uskudar';
   const [a, b] = Object.values(s.plots).filter((p) => p.districtId === district);
   s = buyPlot(s, a!.id);
   s = buyPlot(s, b!.id);
@@ -183,7 +183,8 @@ describe('district lots and layout', () => {
     const { s, site } = company();
     expect(defaultDistrict(s)).toBe(site.districtId);
     const fresh = newGame({ seed: 1, companyName: 'Boş' });
-    expect(defaultDistrict(fresh)).toBe(Object.keys(fresh.districts)[0]);
+    // A new company looks at its starter plots' district (the most market plots).
+    expect(defaultDistrict(fresh)).toBe('istanbul-esenyurt');
   });
 
   it('builds at least a 4×4 block grid with roads, lots from the centre out and a city around', () => {

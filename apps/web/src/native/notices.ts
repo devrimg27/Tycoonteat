@@ -3,7 +3,7 @@
  * player's choice is kept on the device; notices are scheduled when the app goes to the background
  * and cancelled when it comes back (the screen shows the news itself then).
  */
-import { DISTRICTS, constructionAlerts, type GameState } from '@tycoon/game-core';
+import { constructionAlerts, findDistrict, type GameState } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
 import type { Notifier, ScheduledNotice } from './bridge';
 
@@ -31,7 +31,7 @@ export function constructionNotices(state: GameState, realNowMs: number): Schedu
       id: FIRST_ID + i,
       title: tr.notify.doneTitle,
       body: tr.messages.constructionDone(
-        DISTRICTS.find((d) => d.id === alert.districtId)?.name ?? alert.districtId,
+        findDistrict(alert.districtId)?.name ?? alert.districtId,
         alert.units,
       ),
       atMs: realNowMs + alert.inMs,

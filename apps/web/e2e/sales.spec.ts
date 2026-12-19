@@ -50,7 +50,8 @@ test('new game → buy plot → design → build → sell all → profit matches
   await expect(page.getByTestId('cash')).toHaveText(formatTL(START_CASH));
   const plot = Object.values(world.plots).find(
     (p) =>
-      p.districtId === STARTER_PLOTS.districtId && p.spec.areaM2 <= STARTER_PLOTS.plotAreaM2[1],
+      p.districtId === STARTER_PLOTS.istanbulDistrictId &&
+      p.spec.areaM2 <= STARTER_PLOTS.plotAreaM2[1],
   )!;
   await page.getByTestId(`plot-${plot.id}`).getByRole('button', { name: 'Pazarlık et' }).click();
   await page.getByRole('button', { name: 'İstenen fiyata al' }).click();

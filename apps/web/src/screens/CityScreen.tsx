@@ -1,5 +1,5 @@
 import { Suspense, lazy, memo, useMemo, useState } from 'react';
-import { gameDay, type GameState } from '@tycoon/game-core';
+import { findProvince, gameDay, type GameState } from '@tycoon/game-core';
 import office from '../assets/placeholder/container-office.svg';
 import { lotInfo, lotLabel, lotSignature, neighbourInfo, type LotInfo } from '../city/info';
 import {
@@ -16,6 +16,8 @@ import { STATUS_TEXT } from '../components/ProjectDetail';
 import { messageText } from '../game/messages';
 import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
+import { featuredDistricts } from '../game/geo';
+import { DistrictPicker } from '../components/DistrictPicker';
 import { formatCount, formatPercentBp } from '../game/format';
 import { tr } from '../i18n/tr';
 
@@ -196,6 +198,8 @@ export function CityScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state.districts, state.plots, state.projects, state.buildings, state.units],
   );
+  // District cards for the districts the company works in (and the one on screen).
+  const shown = new Set(featuredDistricts(state, districtId));
   const steps = useMemo(
     () => firstSteps(state),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -208,31 +212,21 @@ export function CityScreen() {
       <div className="screen-head">
         <h1 id="city-title">{tr.city.title}</h1>
         <p className="muted">
-          {tr.city.subtitle} · {tr.top.day} {formatCount(gameDay(state) + 1)}
+          {tr.city.subtitle(findProvince(state.districts[districtId]?.provinceId)?.name ?? '')} ·{' '}
+          {tr.top.day} {formatCount(gameDay(state) + 1)}
         </p>
       </div>
       <div className="city-top">
         <div className="card city-card">
-          <div className="chips city-tabs" role="radiogroup" aria-label={tr.city.districts}>
-            {summaries.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                role="radio"
-                aria-checked={d.id === districtId}
-                className={d.id === districtId ? 'chip active' : 'chip'}
-                style={{ '--accent': districtColor(d.id) } as React.CSSProperties}
-                onClick={() => {
-                  setDistrictId(d.id);
-                  setSelected(null);
-                }}
-              >
-                <span className="dot" />
-                {d.name}
-                {d.plots > 0 && <span className="chip-count">{formatCount(d.plots)}</span>}
-              </button>
-            ))}
-          </div>
+          <DistrictPicker
+            value={districtId}
+            label={tr.city.districts}
+            onChange={(id) => {
+              if (id === null) return;
+              setDistrictId(id);
+              setSelected(null);
+            }}
+          />
           <div className="city-stage">
             <Suspense fallback={<p className="city-status">{tr.city.loading}</p>}>
               <CityView
@@ -290,29 +284,31 @@ export function CityScreen() {
         </div>
       </div>
       <div className="card-grid districts">
-        {summaries.map((d) => (
-          <article
-            key={d.id}
-            className="card district-card"
-            style={{ '--accent': districtColor(d.id) } as React.CSSProperties}
-          >
-            <h2>
-              <span className="dot" />
-              {d.name}
-            </h2>
-            <dl className="icon-stats">
-              {DISTRICT_STATS.map((s) => (
-                <div key={s.key}>
-                  <dt>
-                    <Icon name={s.icon} size={13} />
-                    {s.label}
-                  </dt>
-                  <dd>{formatCount(d[s.key] as number)}</dd>
-                </div>
-              ))}
-            </dl>
-          </article>
-        ))}
+        {summaries
+          .filter((d) => shown.has(d.id))
+          .map((d) => (
+            <article
+              key={d.id}
+              className="card district-card"
+              style={{ '--accent': districtColor(d.id) } as React.CSSProperties}
+            >
+              <h2>
+                <span className="dot" />
+                {d.name}
+              </h2>
+              <dl className="icon-stats">
+                {DISTRICT_STATS.map((s) => (
+                  <div key={s.key}>
+                    <dt>
+                      <Icon name={s.icon} size={13} />
+                      {s.label}
+                    </dt>
+                    <dd>{formatCount(d[s.key] as number)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </article>
+          ))}
       </div>
       <article className="card recent-card">
         <h2>{tr.city.recent}</h2>

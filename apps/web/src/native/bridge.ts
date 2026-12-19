@@ -32,6 +32,8 @@ export interface StorePurchase {
   platform: 'android' | 'ios';
   productId: string;
   token: string;
+  /** For a province pack: the province it opens (chosen in the game, not known to the store). */
+  target?: string;
 }
 
 /** The platform store and rewarded ads (only inside the mobile app). */

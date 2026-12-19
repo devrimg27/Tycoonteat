@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NEGOTIATION, OWNER_TRAITS, applyBp } from '@tycoon/economy';
 import { buyPlot, makeOffer, newGame, startProject, type GameState } from '@tycoon/game-core';
-import { DISTRICT_SHAPES } from '../src/assets/placeholder/istanbul-map';
 import { shareBps } from '../src/components/Donut';
 import { errorText } from '../src/components/ErrorNotice';
 import { moodFor, nameHash } from '../src/components/OwnerAvatar';
@@ -31,7 +30,7 @@ function rich(): GameState {
 describe('plots view helpers', () => {
   it('counts owned and market plots and active sites per district', () => {
     let s = rich();
-    const plot = Object.values(s.plots).find((p) => p.districtId === 'kadikoy')!;
+    const plot = Object.values(s.plots).find((p) => p.districtId === 'istanbul-kadikoy')!;
     s = buyPlot(s, plot.id);
     s = startProject(s, {
       plotId: plot.id,
@@ -42,8 +41,13 @@ describe('plots view helpers', () => {
       targetBuyer: 'family',
       saleMode: 'hold',
     });
-    const kadikoy = mapDistricts(s).find((d) => d.id === 'kadikoy')!;
-    expect(kadikoy).toMatchObject({ ownedPlots: 1, marketPlots: 5, activeSites: 1 });
+    const kadikoy = mapDistricts(s).find((d) => d.id === 'istanbul-kadikoy')!;
+    const listed = Object.values(rich().plots).filter((p) => p.districtId === 'istanbul-kadikoy');
+    expect(kadikoy).toMatchObject({
+      ownedPlots: 1,
+      marketPlots: listed.length - 1,
+      activeSites: 1,
+    });
     expect(mapDistricts(s).reduce((n, d) => n + d.ownedPlots + d.marketPlots, 0)).toBe(
       Object.keys(s.plots).length,
     );
@@ -51,9 +55,9 @@ describe('plots view helpers', () => {
 
   it('sums district demand over unit types', () => {
     const s = rich();
-    const d = s.districts['esenyurt']!;
+    const d = s.districts['istanbul-esenyurt']!;
     const sum = Object.values(d.demand).reduce((n, x) => n + x.monthlyDemand, 0);
-    expect(districtMonthlyDemand(s, 'esenyurt')).toBe(sum);
+    expect(districtMonthlyDemand(s, 'istanbul-esenyurt')).toBe(sum);
     expect(districtMonthlyDemand(s, 'nowhere')).toBe(0);
   });
 
@@ -112,7 +116,7 @@ describe('dialogue and portraits', () => {
 describe('company and rich list helpers', () => {
   it('counts owned plots and the rival just above the player', () => {
     const s = rich();
-    const plot = Object.values(s.plots).find((p) => p.districtId === 'esenyurt')!;
+    const plot = Object.values(s.plots).find((p) => p.districtId === 'istanbul-esenyurt')!;
     const counts = assetCounts(buyPlot(s, plot.id));
     expect(counts.map((c) => c.value)).toEqual([1, 0, 0, 0, 0, 0]);
     const entry = (rank: number, name: string, cents: bigint, you: boolean): RichEntry => ({
@@ -148,7 +152,7 @@ describe('screen helpers', () => {
   it('ticks the first steps from the real state', () => {
     const s = rich();
     expect(firstSteps(s).map((x) => x.done)).toEqual([false, false, false, false]);
-    const plot = Object.values(s.plots).find((p) => p.districtId === 'esenyurt')!;
+    const plot = Object.values(s.plots).find((p) => p.districtId === 'istanbul-esenyurt')!;
     expect(firstSteps(buyPlot(s, plot.id))[0]!.done).toBe(true);
   });
   it('formats charts, initials, colours and error texts', () => {
@@ -156,8 +160,9 @@ describe('screen helpers', () => {
     expect(barPercent(1n, 0n)).toBe(0);
     expect(initials('Boğaz Yapı A.Ş.')).toBe('BY');
     expect(initials('İstinye & Ortakları')).toBe('İO');
-    expect(districtColor('kadikoy')).toBe(DISTRICT_SHAPES['kadikoy']!.color);
-    expect(districtColor('nowhere')).toBe('#566170');
+    expect(districtColor('istanbul-kadikoy')).toMatch(/^#[0-9a-f]{6}$/);
+    expect(districtColor('istanbul-kadikoy')).toBe(districtColor('istanbul-kadikoy'));
+    expect(new Set(['a', 'b', 'c', 'd', 'e', 'f'].map(districtColor)).size).toBeGreaterThan(1);
     expect(
       shareBps([
         { label: 'a', value: 3n, color: '' },

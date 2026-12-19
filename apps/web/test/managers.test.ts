@@ -22,7 +22,7 @@ function hired(state: GameState): { s: GameState; manager: Manager } {
     level: 1,
     monthlySalary: managerSalary('general_manager', 1, 'saver'),
   };
-  const s = hireManager({ ...state, candidates: [candidate] }, 'c500', 'kadikoy');
+  const s = hireManager({ ...state, candidates: [candidate] }, 'c500', 'istanbul-kadikoy');
   return { s, manager: s.managers['c500']! };
 }
 
@@ -58,7 +58,7 @@ describe('management view helpers', () => {
     let next = recordDecision(s, {
       atMs: 0,
       managerId: 'c500',
-      districtId: 'kadikoy',
+      districtId: 'istanbul-kadikoy',
       kind: 'start_project',
       refId: 'pr1',
       amount: tl(2_000_000),
@@ -68,7 +68,7 @@ describe('management view helpers', () => {
     next = recordDecision(next, {
       atMs: 10,
       managerId: 'c500',
-      districtId: 'kadikoy',
+      districtId: 'istanbul-kadikoy',
       kind: 'disclose',
       refId: 'u1',
       amount: 0n,

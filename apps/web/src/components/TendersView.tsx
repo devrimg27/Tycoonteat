@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { formatTL, formatTLFull, marginBp } from '@tycoon/economy';
-import { DISTRICTS, idNumber } from '@tycoon/game-core';
+import { findDistrict, findProvince, idNumber } from '@tycoon/game-core';
 import { ApiError, type GameServer, type TenderView } from '../game/api';
 import { formatCountdown, useBoard, useNow } from '../game/boards';
 import { useGame } from '../game/GameContext';
@@ -15,8 +15,11 @@ import { tr } from '../i18n/tr';
 import { errorText } from './ErrorNotice';
 import { Icon } from './Icon';
 
+/** "Kadıköy (İstanbul)": tenders come from all over Turkey. */
 export function districtName(id: string): string {
-  return DISTRICTS.find((d) => d.id === id)?.name ?? id;
+  const district = findDistrict(id);
+  if (district === null) return id;
+  return `${district.name} (${findProvince(district.provinceId)?.name ?? ''})`;
 }
 
 function tenderTitle(t: Pick<TenderView, 'kind' | 'districtId'>): string {

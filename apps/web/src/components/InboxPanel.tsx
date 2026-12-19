@@ -32,6 +32,7 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   purchase: 'store',
   boost_ended: 'boost',
   ad_reward: 'cash',
+  province_opened: 'plots',
 };
 
 /** Docked side panel with every notification, newest first. Never covers the screen. */
