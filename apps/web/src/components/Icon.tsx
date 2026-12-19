@@ -4,6 +4,7 @@
  */
 import alert from '../assets/placeholder/icons/alert.svg';
 import area from '../assets/placeholder/icons/area.svg';
+import boost from '../assets/placeholder/icons/boost.svg';
 import building from '../assets/placeholder/icons/building.svg';
 import cash from '../assets/placeholder/icons/cash.svg';
 import city from '../assets/placeholder/icons/city.svg';
@@ -26,6 +27,7 @@ import projects from '../assets/placeholder/icons/projects.svg';
 import rain from '../assets/placeholder/icons/rain.svg';
 import rich from '../assets/placeholder/icons/rich.svg';
 import soil from '../assets/placeholder/icons/soil.svg';
+import store from '../assets/placeholder/icons/store.svg';
 import title from '../assets/placeholder/icons/title.svg';
 import worth from '../assets/placeholder/icons/worth.svg';
 import wrench from '../assets/placeholder/icons/wrench.svg';
@@ -33,6 +35,7 @@ import wrench from '../assets/placeholder/icons/wrench.svg';
 export const ICONS = {
   alert,
   area,
+  boost,
   building,
   cash,
   city,
@@ -55,6 +58,7 @@ export const ICONS = {
   rain,
   rich,
   soil,
+  store,
   title,
   worth,
   wrench,

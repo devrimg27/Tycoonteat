@@ -17,12 +17,14 @@
     "ios:sim": "pnpm app:build && cd ios/App && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -derivedDataPath build build"
   },
   "dependencies": {
+    "@capacitor-community/admob": "7.2.0",
     "@capacitor/android": "^7.6.11",
     "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.6.11",
     "@capacitor/ios": "^7.6.11",
     "@capacitor/local-notifications": "^7.0.7",
     "@capacitor/splash-screen": "^7.0.5",
+    "@capgo/native-purchases": "7.19.3",
     "@fontsource/rubik": "^5.3.1",
     "@tycoon/economy": "workspace:*",
     "@tycoon/game-core": "workspace:*",

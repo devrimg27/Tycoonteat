@@ -29,6 +29,9 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   tier_opened: 'rich',
   facility_started: 'crane',
   facility_opened: 'building',
+  purchase: 'store',
+  boost_ended: 'boost',
+  ad_reward: 'cash',
 };
 
 /** Docked side panel with every notification, newest first. Never covers the screen. */

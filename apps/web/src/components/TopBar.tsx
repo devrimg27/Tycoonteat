@@ -1,11 +1,12 @@
 import { formatTL, formatUSD } from '@tycoon/economy';
 import { useMemo } from 'react';
-import { gameDay, netWorthUsdCents, unreadMessages } from '@tycoon/game-core';
+import { activeBoosts, gameDay, netWorthUsdCents, unreadMessages } from '@tycoon/game-core';
 import { useBoard } from '../game/boards';
 import { useGame } from '../game/GameContext';
 import { RICH_LIST_MS, loadChallenge, loadRichList, myEntry } from '../screens/RichListScreen';
 import { formatCount, formatPercentBp } from '../game/format';
 import { tr } from '../i18n/tr';
+import { SCREEN_META } from '../screens/routes';
 import { BossAvatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
 
@@ -81,6 +82,7 @@ export function TopBar({
     ],
   );
   const rank = useRank(slot);
+  const boosted = activeBoosts(state).length > 0;
   return (
     <header className="topbar">
       <div className="brand" title={state.company.name}>
@@ -129,6 +131,21 @@ export function TopBar({
         />
         <Stat icon="day" label={tr.top.day} value={formatCount(day + 1)} testId="day" tone="blue" />
       </dl>
+      <a
+        href={SCREEN_META.store.hash}
+        className="gold-chip"
+        aria-label={tr.top.openStore(formatCount(state.premium.gold))}
+        data-testid="gold-chip"
+      >
+        <span className="gold-coin" aria-hidden="true" />
+        <span className="gold-count" data-testid="gold">
+          {formatCount(state.premium.gold)}
+        </span>
+        {boosted && <Icon name="boost" size={14} />}
+        <span className="gold-plus" aria-hidden="true">
+          +
+        </span>
+      </a>
       <button
         type="button"
         className={`inbox-button${inboxOpen ? ' active' : ''}`}

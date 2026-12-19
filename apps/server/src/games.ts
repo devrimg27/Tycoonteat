@@ -7,6 +7,7 @@ import { and, eq } from 'drizzle-orm';
 import {
   GameError,
   applyIntent,
+  emptyPremium,
   loadGame,
   netWorth,
   netWorthUsdCents,
@@ -293,7 +294,9 @@ export async function importLocalSave(
   input: { key: string; bodyHash: string; save: string; savedAtRealMs: number },
   nowMs: number,
 ): Promise<ImportResult> {
-  const local = loadGame(input.save);
+  // Saves from before the server had no store: paid gold and boosts never come in through one
+  // (only verified store purchases grant them).
+  const local = { ...loadGame(input.save), premium: emptyPremium() };
   return db.transaction(async (tx) => {
     const row = await lockGame(tx, accountId);
     const seen = await previous(tx, accountId, input.key, input.bodyHash);

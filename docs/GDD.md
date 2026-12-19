@@ -60,3 +60,32 @@ hands-on builder → site chief → general manager → holding boss → market 
 
 - **No paid random rewards** (no loot boxes, no gacha).
 - **Nothing bought with money gives an advantage in shared markets.**
+
+## Revenue model (Mağaza)
+
+The game earns from optional purchases that make a player's own company faster, never stronger
+against other players in a shared market. One game day is one real minute.
+
+- **Boosts, in timed tiers:** 15 min, 30 min, 1 h, 2 h, 4 h (15–240 game days), or for good.
+  - **Patron** (₺14,99 … ₺119,99; ₺999,99 for good): +15 % on rent, facility income and the
+    margin of units sold (over their land and building cost; nothing on a loss-making sale).
+  - **İnşaat Ustası** (about 60 % of the Patron prices): sites work 1.1 × as fast.
+  - **Satış Uzmanı** (same prices): walk-in buyers come 1.1 × as often and pay 1 % more.
+  - Buying a running boost extends it; effects never stack. A boost owned for good cannot be
+    bought again (the store purchase is left unacknowledged and Google refunds it).
+  - Calibrated by `game-core/test/boostBalance.test.ts` on a scripted profitable company: a
+    permanent Patron makes the ten-day gain in about eight days (×1.15 to ×1.35), and all three
+    together stay at or under ×1.5.
+- **Gold (Altın):** bought in packs (80, 450, 1000, 2800) and earned in game (20 for each
+  milestone card). Spent only on pulling a site's finish closer, one gold per game day.
+- **Starter pack** (₺29,99, once): 150 gold and a one-hour Patron.
+- **Rewarded ads, opt-in only:** a cash ad pays 0.3 % of net worth (₺250 000 to ₺50 M), up to
+  8 a day; 8 Patron ads in a week (cash ads do not count) give a one-hour Patron, once a week.
+  Paid by the server on the ad network's signed callback, never on the device's word.
+- **The crown (👑)** marks companies running a boost on the rich list.
+
+**What it does not touch:** shared FX, commodity and stock prices, position limits, tenders and
+the weekly challenge (challenge games have no boosts, gold or ads). A boosted player still gets
+richer faster, and the rich list shows net worth; that indirect edge is the price of a revenue
+model, kept small by the ×1.5 ceiling and marked openly by the crown.
+

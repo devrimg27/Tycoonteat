@@ -122,6 +122,7 @@ describe('company and rich list helpers', () => {
       you,
       netWorth: cents * 40n,
       netWorthUsdCents: cents,
+      boosted: false,
     });
     const a = entry(1, 'A', 400n, false);
     const me = entry(2, 'Ben', 100n, true);

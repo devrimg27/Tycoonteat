@@ -119,6 +119,7 @@ function fakeBridge(notifier: Notifier | null = null) {
     exit: vi.fn(),
     ready: vi.fn(),
     notifier,
+    store: null,
   };
   return {
     bridge,

@@ -64,6 +64,8 @@ export interface RichEntry {
   you: boolean;
   netWorth: bigint;
   netWorthUsdCents: bigint;
+  /** A paid boost is running: the crown on the list. */
+  boosted: boolean;
 }
 
 /** "Türkiye'nin En Zenginleri": players and rival holdings, ranked by the server. */
@@ -170,7 +172,8 @@ export class ApiError extends Error {
 }
 
 export interface GameServer {
-  config(): Promise<{ googleClientId: string | null }>;
+  /** `store`: the server checks store purchases (Google Play is configured). */
+  config(): Promise<{ googleClientId: string | null; store: boolean }>;
   guest(companyName: string): Promise<Session>;
   me(token: string): Promise<Account>;
   linkEmail(token: string, email: string, password: string): Promise<Account>;
@@ -206,6 +209,16 @@ export interface GameServer {
   challenge(token: string | null): Promise<ChallengeBoard>;
   /** Joins this week's challenge (or returns the game already joined). */
   joinChallenge(token: string): Promise<Snapshot>;
+  /**
+   * Sends a store purchase (the store's purchase token) for the server to check and grant to the
+   * main game. Sending the same token again is safe: it is granted once.
+   */
+  redeem(
+    token: string,
+    platform: 'android' | 'ios',
+    productId: string,
+    purchaseToken: string,
+  ): Promise<Snapshot>;
 }
 
 type Raw = Record<string, unknown>;
@@ -222,6 +235,7 @@ function parseRichEntry(raw: unknown): RichEntry {
     you: r['you'] as boolean,
     netWorth: big(r['netWorth']),
     netWorthUsdCents: big(r['netWorthUsdCents']),
+    boosted: r['boosted'] === true,
   };
 }
 
@@ -550,6 +564,12 @@ export function httpServer(
       parseChallengeBoard(await json(call('GET', '/challenge', { token }))),
     joinChallenge: async (token) =>
       (await synced(token, 'challenge', 'POST', '/challenge/join')).snapshot,
+    redeem: async (token, platform, productId, purchaseToken) =>
+      (
+        await synced(token, 'main', 'POST', '/store/purchase', {
+          body: JSON.stringify({ platform, productId, purchaseToken }),
+        })
+      ).snapshot,
   };
 }
 

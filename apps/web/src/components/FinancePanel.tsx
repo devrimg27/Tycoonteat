@@ -94,6 +94,9 @@ function IncomeCard({ period }: { period: Period }) {
         {s.facilityIncome !== 0n && (
           <Line label={tr.finance.facilityIncome} value={s.facilityIncome} />
         )}
+        {s.premiumIncome !== 0n && (
+          <Line label={tr.finance.premiumIncome} value={s.premiumIncome} />
+        )}
         {s.contractRevenue !== 0n && (
           <>
             <Line label={tr.finance.contractRevenue} value={s.contractRevenue} />

@@ -25,6 +25,15 @@ export function initials(name: string): string {
     .join('');
 }
 
+/** The crown of a company running a paid boost. */
+function Crown() {
+  return (
+    <span className="crown" role="img" aria-label={tr.store.crown} title={tr.store.crown}>
+      👑
+    </span>
+  );
+}
+
 function Avatar({ name, player = false }: { name: string; player?: boolean }) {
   const color = player ? '#ffc21a' : AVATAR_COLORS[nameHash(name) % AVATAR_COLORS.length];
   return (
@@ -130,6 +139,7 @@ function RichRow({
         <span className="rich-name">
           <Avatar name={e.name} player={e.you} />
           <span className="rich-name-text">{e.name}</span>
+          {e.boosted && <Crown />}
           {e.you ? (
             <span className="tag tag-yellow">{tr.rich.you}</span>
           ) : e.kind === 'rival' ? (
@@ -183,7 +193,10 @@ function RichListView() {
           {podium.map((e) => (
             <div key={`${e.rank}-${e.name}`} className={`podium-step rank-${e.rank}`}>
               <Avatar name={e.name} player={e.you} />
-              <span className="podium-name">{e.name}</span>
+              <span className="podium-name">
+                {e.name}
+                {e.boosted && <Crown />}
+              </span>
               <span className="podium-worth">{formatUSD(e.netWorthUsdCents)}</span>
               <div className="podium-block">{e.rank}</div>
             </div>

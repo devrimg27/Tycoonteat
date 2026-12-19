@@ -152,6 +152,8 @@ export async function clock(body: {
   addMs?: number;
   offsetMs?: number;
   settleStocks?: boolean;
+  /** Grants store products to the companies with this name (test hook of the e2e server). */
+  grant?: { companyName: string; products: string[] };
 }): Promise<{ offsetMs: number; nowMs: number }> {
   const res = await fetch(CLOCK_URL, { method: 'POST', body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`clock control failed: ${res.status}`);

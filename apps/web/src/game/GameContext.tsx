@@ -27,6 +27,7 @@ import {
   type TokenStore,
 } from './api';
 import type { SaveStorage } from './storage';
+import type { StorePurchase } from '../native/bridge';
 
 /** How often the screen fetches the game from the server while visible (real ms). */
 export const SYNC_MS = 5_000;
@@ -54,7 +55,16 @@ export type ClientErrorCode =
   | 'LOW_REPUTATION'
   | 'ALREADY_BID'
   | 'NOT_JOINED'
-  | 'MAIN_GAME_ONLY';
+  | 'MAIN_GAME_ONLY'
+  | 'PURCHASE_INVALID'
+  | 'PURCHASE_PENDING'
+  | 'PURCHASE_USED'
+  | 'PURCHASE_TAKEN'
+  | 'STORE_DISABLED'
+  | 'PLATFORM_UNSUPPORTED'
+  | 'UNKNOWN_PRODUCT'
+  | 'STORE_FAILED'
+  | 'AD_FAILED';
 
 export type ErrorCode = GameErrorCode | ClientErrorCode | 'generic';
 
@@ -78,6 +88,11 @@ export interface GameApi {
   trade: (asset: MarketAsset, quantity: bigint) => Promise<TradeOutcome>;
   /** Sends a stock order (shares; negative sells). Main game only. */
   stockTrade: (symbol: StockSymbol, quantity: bigint) => Promise<StockTradeOutcome>;
+  /**
+   * Sends a store purchase to the server, which checks it with the store and grants it to the
+   * main game. Resolves to an error code or null (granted, or granted before).
+   */
+  redeem: (purchase: StorePurchase) => Promise<ErrorCode | null>;
   /**
    * Fetches the game from the server now (e.g. when the app comes back to the foreground) and
    * resolves to the game on screen afterwards.
@@ -379,6 +394,20 @@ export function GameProvider({
     [server, send],
   );
 
+  const redeem = useCallback(
+    async (purchase: StorePurchase): Promise<ErrorCode | null> => {
+      if (loadedRef.current?.slot !== 'main') {
+        setError('MAIN_GAME_ONLY');
+        return 'MAIN_GAME_ONLY';
+      }
+      const outcome = await send((current) =>
+        server.redeem(current.token, purchase.platform, purchase.productId, purchase.token),
+      );
+      return outcome.ok ? null : codeOf(outcome.error);
+    },
+    [server, send],
+  );
+
   const switchSlot = useCallback(
     async (slot: Slot): Promise<ErrorCode | null> => {
       const current = loadedRef.current;
@@ -510,6 +539,7 @@ export function GameProvider({
         act,
         trade,
         stockTrade,
+        redeem,
         error,
         dismissError,
         linkEmail,

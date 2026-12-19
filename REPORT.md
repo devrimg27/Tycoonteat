@@ -999,3 +999,115 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web e2e
 cd apps/web && pnpm android:debug
 ```
+
+## Part 14 — revenue model (Mağaza)
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Economy** (`economy.config.ts` `BOOSTS`, `GOLD`, `ADS`; `store.ts`):
+  - Three boosts, each in six tiers: 15, 30, 60, 120 and 240 game days (15 min to 4 h of real time) or for good.
+    - Patron: ₺14,99 … ₺119,99, ₺999,99 for good. Builder and Sales: ₺8,99 … ₺71,99, ₺599,99 for good.
+  - Effects:
+    - Patron: +15 % on rent, facility income and the margin of each sale over its full land and building cost.
+    - Builder: sites run 1.1 × as fast.
+    - Sales: walk-in buyers come 1.1 × as often and pay 1 % more.
+  - Gold packs: 80 / 450 / 1000 / 2800 for ₺19,99 … ₺499,99. The starter pack is ₺29,99 for 150 gold and a 60-game-day Patron.
+  - Ad rewards: a cash ad pays 0.3 % of net worth, between ₺250 000 and ₺50 M, at most 8 a day. 8 Patron ads a week give one 60-game-day Patron.
+  - Day and week boundaries for ads use Turkish time (UTC+3).
+- **Game-core** (schema 9, `premium.ts`):
+  - Gold and boosts are kept in the state.
+  - Buying a running boost extends it; effects never stack. A permanent boost or a second starter pack is refused (`ALREADY_OWNED`).
+  - The Patron and Sales bonuses are settled exactly, so they don't depend on how often income is settled.
+  - The Builder boost changes the build pace.
+  - Other features:
+    - gold speed-up of a site (1 gold per game day);
+    - 20 gold for each milestone card;
+    - ad grants with daily and weekly limits;
+    - inbox messages: purchase, boost ended, ad reward.
+  - `test/boostBalance.test.ts` runs a scripted profitable company for 400 days.
+    - A permanent Patron gives 1.265 × the gain, so the 10-day gain comes in about 7.9 days.
+    - Builder gives 1.00 × there, because the company has no spare capital. Sales gives 1.07 ×.
+    - All three together give 1.335 ×. The test bounds them at 1.5 × or less.
+- **Server**:
+  - `POST /api/store/purchase` checks every Google Play token with the Android Publisher API, using a service-account JWT.
+    - It grants a token once, in one transaction, and to the main game only.
+    - It then consumes the token, or acknowledges it for one-time products.
+    - It answers clearly for invalid, pending, used and taken tokens. A token the game refuses is left unacknowledged, so Google refunds it.
+  - `GET /api/ads/reward` is the AdMob server-side verification callback.
+    - It checks the ECDSA signature against Google's published keys, refetched on an unknown key.
+    - It pays each transaction once and refuses callbacks older than 24 h.
+  - `/api/config` says whether the store is on.
+  - The rich list shows the 👑 for companies with a running boost.
+  - Importing a local save drops any premium data, so a forged save cannot bring in gold or boosts.
+  - Tables `purchases` and `ad_rewards`; migration `0003_part14.sql`.
+- **Web**:
+  - **Mağaza** (`#/magaza`):
+    - gold balance and running boosts;
+    - three boost cards with six tiers each, priced by the store;
+    - rewarded ads (cash and Patron progress);
+    - gold packs and the starter pack;
+    - a fairness note.
+  - The store screen also:
+    - says plainly when the store is off (web, a challenge game, or the server not set up);
+    - re-sends unfinished purchases when it opens.
+  - Other screens:
+    - a gold chip in the top bar (⚡ while boosted);
+    - "Altınla hızlandır" chips on a site (1/3/7/15/30 days);
+    - 👑 on the rich list;
+    - the premium income line in Finans.
+- **Android**:
+  - Google Play Billing (`@capgo/native-purchases`) and AdMob rewarded ads (`@capacitor-community/admob`, with server-side verification carrying the account id).
+  - The AdMob app id and ad unit are Google's samples until real ones are set.
+  - `docs/RELEASE.md` → "Store and ads" lists the Play Console and AdMob setup.
+
+**Tests**
+
+| Suite              | Result                              |
+| ------------------ | ----------------------------------- |
+| packages/economy   | 264 passed                          |
+| packages/game-core | 283 passed                          |
+| apps/server        | 95 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 146 passed                          |
+| Playwright e2e     | 84 passed (42 tests × 2 viewports)  |
+
+- New test files:
+  - `economy/test/store.test.ts`;
+  - `game-core/test/premium.test.ts` and `game-core/test/boostBalance.test.ts`;
+  - `server/test/store.test.ts` (with a fake Play API) and `server/test/ads.test.ts` (with generated EC keys and signed callbacks);
+  - `web/test/store.test.tsx` and `web/test/storefront.test.ts`;
+  - `e2e/store.spec.ts`.
+
+**Coverage:** packages/economy 100 % statements, branches, functions and lines. packages/game-core 100 % statements, functions and lines, and 99.55 % branches.
+
+**Screenshots** (`reports/part-14/`, `1280x720` and `844x390`, checked visually):
+
+- `magaza-*`: the store with a running Patron.
+- `magaza-reklam-altin-*`: ads, gold packs and the starter pack.
+- `altinla-hizlandir-*`: gold speed-up on a site.
+- `zenginler-tac-*`: the 👑 on the rich list.
+
+**Known limits**
+
+- Purchases and ad rewards need setup in Play Console and AdMob before they work (`docs/RELEASE.md`):
+  - in-app products;
+  - a service account (`PLAY_PACKAGE_NAME`, `PLAY_SERVICE_ACCOUNT_JSON`);
+  - the AdMob app id and rewarded unit;
+  - the server-side verification URL.
+- Until then the server answers `STORE_DISABLED`. The debug APK shows Google's test ads, but no verification callback reaches the server, so they pay no reward.
+- iOS (StoreKit) purchases are not supported yet; the server answers `PLATFORM_UNSUPPORTED`.
+- The account id the app sends with a Play purchase is not yet checked on the server. A purchase token is still tied to the first account that redeems it.
+- The web preview has no store.
+- Fairness:
+  - Boosts do not touch shared prices, position limits, tenders or challenges.
+  - A boosted player still climbs the rich list faster, by at most about 1.5 ×. The 👑 marks that player openly.
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+cd apps/web && pnpm android:debug
+```

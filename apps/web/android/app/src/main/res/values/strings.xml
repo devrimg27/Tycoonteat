@@ -4,4 +4,6 @@
     <string name="title_activity_main">En Zenginler</string>
     <string name="package_name">com.tycoonteat.zenginler</string>
     <string name="custom_url_scheme">com.tycoonteat.zenginler</string>
+    <!-- Google's sample AdMob app id (test ads only); replace with the real one for release (docs/RELEASE.md). -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
 </resources>

@@ -3,8 +3,9 @@
  * actions the player can take on them (sell, rent, repair or disclose a defect).
  */
 import { useState } from 'react';
-import { BP_ONE, SPEED_UP, formatTL, type SiteEventKind } from '@tycoon/economy';
+import { BP_ONE, SPEED_UP, formatTL, goldSpeedUpCost, type SiteEventKind } from '@tycoon/economy';
 import {
+  goldSpeedUpMaxDays,
   buyersWaiting,
   canSpeedUp,
   expectedFinishAtMs,
@@ -28,6 +29,7 @@ import {
   workProgress,
 } from '../game/projects';
 import { tr } from '../i18n/tr';
+import { SCREEN_META } from '../screens/routes';
 import { BuildingArt } from './BuildingArt';
 import { Icon, type IconName } from './Icon';
 import { SalesPanel } from './SalesPanel';
@@ -281,6 +283,57 @@ function SpeedUp({ state, project }: { state: GameState; project: Project }) {
   );
 }
 
+/** Day steps offered for a gold speed-up (only those shorter than what is left). */
+export const GOLD_STEPS = [1, 3, 7, 15, 30] as const;
+
+/** Pulls the finish closer for gold: one gold per game day. */
+function GoldSpeedUp({ state, project }: { state: GameState; project: Project }) {
+  const { act } = useGame();
+  const max = goldSpeedUpMaxDays(state, project);
+  const steps: number[] = GOLD_STEPS.filter((d) => d <= max);
+  const [days, setDays] = useState<number>(GOLD_STEPS[0]);
+  const first = steps[0];
+  if (first === undefined) return null;
+  const chosen = steps.includes(days) ? days : first;
+  const cost = goldSpeedUpCost(chosen);
+  const enough = state.premium.gold >= cost;
+  return (
+    <div className="gold-speed-up" data-testid="gold-speed-up">
+      <p className="small">
+        <span className="gold-coin" aria-hidden="true" /> {tr.store.speedUp}
+        <span className="muted"> · {tr.store.speedUpMax(max)}</span>
+      </p>
+      <div className="chips">
+        {steps.map((d) => (
+          <button
+            key={d}
+            type="button"
+            className={`chip${d === chosen ? ' active' : ''}`}
+            aria-pressed={d === chosen}
+            onClick={() => setDays(d)}
+          >
+            {d}
+          </button>
+        ))}
+      </div>
+      {enough ? (
+        <button
+          type="button"
+          className="ghost"
+          onClick={() => act({ type: 'goldSpeedUp', projectId: project.id, days: chosen })}
+          data-testid="gold-speed-up-button"
+        >
+          {tr.store.speedUpText(chosen, cost)}
+        </button>
+      ) : (
+        <a className="button ghost" href={SCREEN_META.store.hash}>
+          {tr.errors.INSUFFICIENT_GOLD} · {tr.store.title}
+        </a>
+      )}
+    </div>
+  );
+}
+
 export function ProjectDetail({ projectId }: { projectId: string }) {
   const { state, act } = useGame();
   const [page, setPage] = useState(0);
@@ -368,6 +421,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
             </ol>
             <Timeline state={state} project={project} />
             <SpeedUp state={state} project={project} />
+            <GoldSpeedUp state={state} project={project} />
           </article>
           <article className="card">
             <h2>{tr.detail.events}</h2>

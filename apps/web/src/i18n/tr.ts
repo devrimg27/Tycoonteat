@@ -10,6 +10,7 @@ import type {
   TitleStatus,
   UnitType,
 } from '@tycoon/economy';
+import type { BoostKind } from '@tycoon/economy';
 import type { CashFlow, DecisionKind, Flow, Period, SubcontractorTier } from '@tycoon/game-core';
 import type {
   InvestmentKind,
@@ -32,6 +33,7 @@ export const tr = {
     market: 'Piyasa',
     company: 'Şirketim',
     rich: 'Zenginler',
+    store: 'Mağaza',
   },
   top: {
     reputation: (pct: string) => `Müteahhit · İtibar ${pct}`,
@@ -42,6 +44,8 @@ export const tr = {
     day: 'Gün',
     inbox: 'Gelen kutusu',
     unread: (n: number) => `${n} okunmamış bildirim`,
+    gold: 'Altın',
+    openStore: (gold: string) => `Mağaza · ${gold} altın`,
   },
   inbox: {
     title: 'Gelen kutusu',
@@ -491,6 +495,7 @@ export const tr = {
     costOfSales: 'Satılan dairelerin maliyeti',
     rent: 'Kira gelirleri',
     facilityIncome: 'Tesis gelirleri',
+    premiumIncome: 'Patron, Satış Uzmanı ve reklam gelirleri',
     contractRevenue: 'İhale hakedişleri',
     contractCost: 'İhale işlerinin maliyeti',
     grossProfit: 'Brüt kâr',
@@ -547,6 +552,8 @@ export const tr = {
       licences: 'Yatırım lisansları',
       facility_build: 'Tesis yatırımları',
       facility_income: 'Tesis gelirleri',
+      boost_bonus: 'Patron ve Satış Uzmanı bonusları',
+      ad_reward: 'Reklam ödülleri',
     } satisfies Record<CashFlow, string>,
     expenses: {
       agents: 'Satış danışmanları',
@@ -743,6 +750,10 @@ export const tr = {
     tierOpened: (tier: number, fee: string) => `Kademe ${tier} yatırım lisansı alındı: ${fee}.`,
     facilityStarted: (name: string, cost: string) => `${name} inşaatı başladı: ${cost}.`,
     facilityOpened: (name: string, monthly: string) => `${name} açıldı! Aylık geliri: ${monthly}.`,
+    purchase: (product: string) => `Satın alma tamamlandı: ${product}. Teşekkürler!`,
+    boostEnded: (boost: string) => `${boost} süresi doldu.`,
+    adCash: (amount: string) => `Reklam ödülü hesabına yattı: ${amount}.`,
+    adPatron: (days: number) => `8 reklamı tamamladın: ${days} günlük Patron başladı!`,
     decisionCount: {
       start_project: (n: number) => `${n} proje başlatıldı`,
       speed_up: (n: number) => `${n} şantiye hızlandırıldı`,
@@ -971,6 +982,68 @@ export const tr = {
     shareTitle: 'İnşaat imparatorluğum',
     label: 'Kilometre taşı',
   },
+  store: {
+    title: 'Mağaza',
+    gold: 'Altın',
+    goldNote: 'Altın şantiye hızlandırmada kullanılır. Kilometre taşlarından da altın kazanırsın.',
+    fair: 'Şans kutusu yok, doğrudan para satışı yok. Satın alınanlar döviz, emtia ve borsa piyasalarında, ihalelerde ve haftalık yarışmada avantaj sağlamaz.',
+    boosts: 'Güçlendirmeler',
+    boostNames: {
+      patron: 'Patron',
+      builder: 'İnşaat Ustası',
+      sales: 'Satış Uzmanı',
+    } satisfies Record<BoostKind, string>,
+    boostEffects: {
+      patron: (pct: string) => `Kira, tesis ve satış kârına +${pct} gelir`,
+      builder: (pct: string) => `Şantiyeler ${pct} daha hızlı ilerler`,
+      sales: (lead: string, price: string) =>
+        `Alıcılar ${lead} daha sık gelir, satışlar +${price} fiyatla kapanır`,
+    },
+    /** A tier by its length in game days (one game day is one real minute); null = for good. */
+    tier: (days: number | null) => {
+      if (days === null) return 'Kalıcı';
+      if (days < 60) return `${days} dk`;
+      return `${days / 60} saat`;
+    },
+    tierDays: (days: number | null) => (days === null ? 'süresiz' : `${days} oyun günü`),
+    extend: 'Süren güçlendirme uzar; etkiler üst üste binmez.',
+    active: 'Aktif',
+    activeFor: (left: string) => `${left} kaldı`,
+    forever: 'Kalıcı',
+    owned: 'Sahipsin',
+    none: 'Şu an aktif güçlendirme yok.',
+    packs: 'Altın paketleri',
+    pack: (gold: number) => `${gold} altın`,
+    starter: 'Başlangıç paketi',
+    starterText: (gold: number, minutes: number) =>
+      `${gold} altın + ${minutes} dakikalık Patron. Yalnızca bir kez.`,
+    starterOwned: 'Başlangıç paketini aldın.',
+    ads: 'Reklam izle, kazan',
+    adsNote: 'Tamamen isteğe bağlı. Ödülü reklam ağı izlediğini doğrulayınca sunucu öder.',
+    cashAd: 'Para ödülü',
+    cashAdText: (amount: string) => `Bir reklam: ${amount} (servetine göre)`,
+    cashAdsLeft: (n: number, max: number) => `Bugün ${n}/${max} hakkın kaldı`,
+    watch: 'Reklam izle',
+    watching: 'Reklam açılıyor…',
+    patronAd: 'Haftalık bedava Patron',
+    patronAdText: (need: number, minutes: number) =>
+      `Bu hafta ${need} Patron reklamı izle, ${minutes} dakikalık Patron kazan. Para reklamları sayılmaz.`,
+    patronAdProgress: (watched: number, need: number) => `${watched}/${need} izlendi`,
+    patronAdDone: 'Bu haftanın bedava Patronu alındı.',
+    patronAdForever: 'Kalıcı Patron’un var; bu reklama gerek yok.',
+    pendingReward: 'Ödül doğrulanıyor; birkaç saniye içinde hesabına geçer.',
+    mobileOnly:
+      'Satın alma ve reklamlar yalnızca mobil uygulamada. Fiyatlar bilgi için gösteriliyor.',
+    storeOff: 'Mağaza bu sunucuda henüz açılmadı; satın alma yapılamaz.',
+    buy: (price: string) => price,
+    buying: 'Mağaza açılıyor…',
+    bought: (product: string) => `${product} hesabına geçti.`,
+    crown: 'Güçlendirme kullanıyor',
+    speedUp: 'Altınla hızlandır',
+    speedUpText: (days: number, gold: number) => `${days} gün öne çek · ${gold} altın`,
+    speedUpMax: (days: number) => `En fazla ${days} gün`,
+    speedUpButton: 'Hızlandır',
+  },
   errors: {
     TIER_LOCKED: 'Bu yatırımın kademesi henüz açılmadı.',
     TIER_REQUIREMENTS: 'Kademe şartları henüz sağlanmadı.',
@@ -1018,6 +1091,18 @@ export const tr = {
     ALREADY_BID: 'Bu ihaleye zaten teklif verdin.',
     NOT_JOINED: 'Bu haftanın yarışmasına katılmadın.',
     MAIN_GAME_ONLY: 'Bu işlem yalnızca ana oyunda yapılabilir.',
+    INSUFFICIENT_GOLD: 'Yeterli altının yok.',
+    AD_LIMIT: 'Bu reklam hakkın doldu; yarın (Patron reklamında haftaya) yenilenir.',
+    ALREADY_OWNED: 'Buna zaten sahipsin; satın alma iade edilecek.',
+    PURCHASE_INVALID: 'Mağaza bu satın almayı doğrulamadı; ücret alınmadıysa tekrar dene.',
+    PURCHASE_PENDING: 'Ödeme henüz tamamlanmadı. Tamamlanınca ürün hesabına geçer.',
+    PURCHASE_USED: 'Bu satın alma daha önce kullanılmış.',
+    PURCHASE_TAKEN: 'Bu satın alma başka bir hesaba ait.',
+    STORE_DISABLED: 'Mağaza şu an kapalı; ücret alınmadı.',
+    PLATFORM_UNSUPPORTED: 'Bu cihazın mağazası henüz desteklenmiyor.',
+    UNKNOWN_PRODUCT: 'Bu ürün bulunamadı.',
+    STORE_FAILED: 'Mağaza açılamadı. Biraz sonra tekrar dene.',
+    AD_FAILED: 'Reklam şu an gösterilemedi. Biraz sonra tekrar dene.',
     generic: 'İşlem yapılamadı.',
   },
   soil: { rock: 'Kaya', firm: 'Sağlam', soft: 'Yumuşak kil', fill: 'Dolgu' } satisfies Record<

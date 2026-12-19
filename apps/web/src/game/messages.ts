@@ -1,5 +1,5 @@
 /** Turkish text of inbox messages, built from structured game-core messages. */
-import { RIVALS, formatTL, type SiteEventKind } from '@tycoon/economy';
+import { ADS, RIVALS, formatTL, isBoostKind, type SiteEventKind } from '@tycoon/economy';
 import {
   DECISION_KINDS,
   digestCounts,
@@ -9,6 +9,7 @@ import {
 } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
 import { formatPercentBp } from './format';
+import { productName } from './store';
 
 function districtName(state: GameState, districtId: string | undefined): string {
   return (districtId === undefined ? undefined : state.districts[districtId]?.name) ?? '';
@@ -149,5 +150,15 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return tr.messages.facilityStarted(facilityName(state, ref), formatTL(message.amount ?? 0n));
     case 'facility_opened':
       return tr.messages.facilityOpened(facilityName(state, ref), formatTL(message.amount ?? 0n));
+    case 'purchase':
+      return tr.messages.purchase(productName(message.detail ?? ''));
+    case 'boost_ended':
+      return tr.messages.boostEnded(
+        isBoostKind(message.detail) ? tr.store.boostNames[message.detail] : '',
+      );
+    case 'ad_reward':
+      return message.detail === 'patron'
+        ? tr.messages.adPatron(ADS.patronDays)
+        : tr.messages.adCash(formatTL(message.amount ?? 0n));
   }
 }

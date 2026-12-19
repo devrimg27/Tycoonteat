@@ -33,7 +33,9 @@ import {
   CHALLENGE,
   DISTRICTS,
   GameError,
+  activeBoosts,
   applyIntent,
+  grantProduct,
   applyShareTrade,
   applyTrade,
   isoWeek,
@@ -107,6 +109,11 @@ export function memoryServer(
   seed = 3,
   nowMs = 1_000,
   prepare: (state: GameState) => GameState = (s) => s,
+  /**
+   * Purchase tokens a test store vouches for, by token: the product it was bought for. Without
+   * it the store is off, as on a server without Google Play (and in the preview build).
+   */
+  store?: Map<string, string>,
 ): MemoryServer {
   const clock = { now: nowMs };
   const prices = equilibriumPrices();
@@ -125,6 +132,7 @@ export function memoryServer(
   const games = new Map<string, Stored>();
   const tokens = new Map<string, string>();
   const calls: string[] = [];
+  const redeemed = new Map<string, string>();
   let failures = 0;
   let next = 0;
 
@@ -192,7 +200,26 @@ export function memoryServer(
     failNext: (n) => {
       failures = n;
     },
-    config: async () => ({ googleClientId: null }),
+    config: async () => ({ googleClientId: null, store: store !== undefined }),
+    redeem: async (token, _platform, productId, purchaseToken) => {
+      enter('redeem');
+      const [id, g] = gameOf(token);
+      if (store === undefined) throw new ApiError(503, 'STORE_DISABLED');
+      if (store.get(purchaseToken) !== productId) throw new ApiError(402, 'PURCHASE_INVALID');
+      const owner = redeemed.get(purchaseToken);
+      if (owner !== undefined && owner !== id) throw new ApiError(409, 'PURCHASE_TAKEN');
+      if (owner === id) return snapshot(g);
+      const now = passTime(g.state, clock.now - g.savedAt);
+      try {
+        g.state = grantProduct(now, productId);
+      } catch (e) {
+        if (e instanceof GameError) throw new ApiError(409, e.code);
+        throw e;
+      }
+      g.savedAt = clock.now;
+      redeemed.set(purchaseToken, id);
+      return snapshot(g);
+    },
     guest: async (companyName) => {
       enter('guest');
       const id = `a${++next}`;
@@ -306,6 +333,7 @@ export function memoryServer(
           name: r.name,
           kind: 'rival' as const,
           you: false,
+          boosted: false,
           netWorth: (r.baseWealthUsdCents * usdTry) / (lot * 100n),
           netWorthUsdCents: r.baseWealthUsdCents,
         })),
@@ -315,6 +343,7 @@ export function memoryServer(
             name: g.state.company.name,
             kind: 'player' as const,
             you: id === viewer,
+            boosted: activeBoosts(snapshot(g).state).length > 0,
             netWorth: worth,
             netWorthUsdCents: kurusToUsdCents(worth * lot, usdTry),
           };

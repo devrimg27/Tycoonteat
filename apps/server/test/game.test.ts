@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
   applyIntent,
+  grantProduct,
   loadGame,
   newGame,
   passTime,
@@ -325,6 +326,17 @@ describe('importing a local save', () => {
     expect(account!.importedLocalSave).toBe(true);
     const me = await h.app.inject({ method: 'GET', url: '/api/auth/me', headers: auth(token) });
     expect(me.json()).toMatchObject({ importAvailable: false });
+  });
+
+  it('never brings in gold or boosts', async () => {
+    const token = await guest(h);
+    const local = localSave();
+    const forged = grantProduct(grantProduct(local.state, 'boost_patron_perm'), 'gold_2800');
+    const res = await importSave(token, saveGame(forged), local.savedAtRealMs);
+    expect(res.statusCode).toBe(200);
+    const { premium } = snapshot(res.body).state;
+    expect(premium.gold).toBe(0);
+    expect(premium.boosts.patron).toBeNull();
   });
 
   it('is closed once the player has acted', async () => {

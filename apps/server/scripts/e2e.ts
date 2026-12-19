@@ -8,10 +8,12 @@
 import { createServer } from 'node:http';
 import { Redis } from 'ioredis';
 import pg from 'pg';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { loadConfig } from '../src/config';
 import { connectDb } from '../src/db/client';
-import { stockCompanies } from '../src/db/schema';
+import { games, stockCompanies } from '../src/db/schema';
+import { MAIN, advanced, lockGame, readShared, store } from '../src/games';
+import { grantProduct } from '@tycoon/game-core';
 import { startServer } from '../src/server';
 import { fairNow } from '../src/stocks';
 
@@ -55,9 +57,29 @@ async function settleStocks(): Promise<void> {
   }
 }
 
+/**
+ * Grants store products to the main games of companies named `companyName`, as the server does
+ * after a verified purchase (the e2e server has no Google Play to verify one).
+ */
+async function grant(companyName: string, products: string[]): Promise<void> {
+  const rows = await db
+    .select({ accountId: games.accountId })
+    .from(games)
+    .where(and(eq(games.slot, MAIN), eq(games.companyName, companyName)));
+  for (const { accountId } of rows) {
+    await db.transaction(async (tx) => {
+      const row = await lockGame(tx, accountId, MAIN);
+      let state = advanced(row, now(), await readShared(tx));
+      for (const id of products) state = grantProduct(state, id);
+      await store(tx, accountId, state, row.version, now());
+    });
+  }
+}
+
 // POST /clock {"addMs": n} moves the clock forward; {"offsetMs": 0} resets it;
 // {"settleStocks": true} puts the stock prices back at fair value (so a test can build a
-// controlling stake without waiting for the price to revert between orders).
+// controlling stake without waiting for the price to revert between orders);
+// {"grant": {"companyName": "...", "products": ["gold_80"]}} grants store products.
 createServer((req, res) => {
   let body = '';
   req.on('data', (chunk: Buffer) => (body += chunk.toString()));
@@ -67,10 +89,12 @@ createServer((req, res) => {
         addMs?: number;
         offsetMs?: number;
         settleStocks?: boolean;
+        grant?: { companyName: string; products: string[] };
       };
       if (typeof input.offsetMs === 'number') offsetMs = input.offsetMs;
       if (typeof input.addMs === 'number') offsetMs += input.addMs;
       if (input.settleStocks === true) await settleStocks();
+      if (input.grant !== undefined) await grant(input.grant.companyName, input.grant.products);
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ offsetMs, nowMs: now() }));
     })();

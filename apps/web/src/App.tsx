@@ -14,6 +14,7 @@ import { MarketScreen } from './screens/MarketScreen';
 import { PlotsScreen } from './screens/PlotsScreen';
 import { ProjectsScreen } from './screens/ProjectsScreen';
 import { RichListScreen } from './screens/RichListScreen';
+import { StoreScreen } from './screens/StoreScreen';
 import { handleBack, useBackLayer } from './native/back';
 import { useBridge } from './native/BridgeContext';
 import { screenFromHash, type ScreenId } from './screens/routes';
@@ -25,6 +26,7 @@ const SCREEN_COMPONENTS: Record<ScreenId, () => React.JSX.Element> = {
   market: MarketScreen,
   company: CompanyScreen,
   rich: RichListScreen,
+  store: StoreScreen,
 };
 
 /** Records render timing once the screen is committed (see e2e/perf.spec.ts). */

@@ -27,6 +27,29 @@ export interface Notifier {
 
 export type Unsubscribe = () => void;
 
+/** A purchase the platform store made: its token goes to the server, which checks and grants it. */
+export interface StorePurchase {
+  platform: 'android' | 'ios';
+  productId: string;
+  token: string;
+}
+
+/** The platform store and rewarded ads (only inside the mobile app). */
+export interface Storefront {
+  platform: 'android' | 'ios';
+  /** Store prices by product id, in the player's currency, as the store shows them. */
+  prices(productIds: readonly string[]): Promise<Record<string, string>>;
+  /** Runs the store's purchase sheet; null when the player cancels it. */
+  buy(productId: string, accountId: string): Promise<StorePurchase | null>;
+  /** Purchases the store still holds undelivered (an app closed mid-purchase), to send again. */
+  pending(): Promise<StorePurchase[]>;
+  /**
+   * Shows a rewarded ad the player asked for. The reward is paid by the server when the ad network
+   * confirms it (signed callback), never on this answer; resolves to whether it was watched.
+   */
+  rewardedAd(kind: 'cash' | 'patron', accountId: string): Promise<boolean>;
+}
+
 export interface NativeBridge {
   /** True inside the mobile app. */
   native: boolean;
@@ -42,6 +65,8 @@ export interface NativeBridge {
   ready(): void;
   /** Local notifications, or null where the platform has none. */
   notifier: Notifier | null;
+  /** The store and rewarded ads, or null (the browser has neither). */
+  store: Storefront | null;
 }
 
 /** The browser: foreground and background from the page's visibility; no back button. */
@@ -61,5 +86,6 @@ export function webBridge(doc: Document = document): NativeBridge {
     exit: () => undefined,
     ready: () => undefined,
     notifier: null,
+    store: null,
   };
 }

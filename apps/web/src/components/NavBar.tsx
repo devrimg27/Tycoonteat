@@ -1,10 +1,10 @@
-import { SCREENS, SCREEN_META, type ScreenId } from '../screens/routes';
+import { NAV_SCREENS, SCREEN_META, type ScreenId } from '../screens/routes';
 import { Icon } from './Icon';
 
 export function NavBar({ current }: { current: ScreenId }) {
   return (
     <nav className="nav" aria-label="Ana menü">
-      {SCREENS.map((id) => {
+      {NAV_SCREENS.map((id) => {
         const meta = SCREEN_META[id];
         return (
           <a

@@ -93,8 +93,51 @@ the person who owns the store accounts, on their own machine or in CI with secre
 - Deploy the game server and build with `VITE_API_URL` pointing at it (HTTPS).
 - Replace the placeholder icons and splash screens (`docs/ART.md`).
 - Turn off `webContentsDebuggingEnabled` in `capacitor.config.ts`.
-- Real-money purchases (for example country unlocks) must go through Google Play Billing and
-  StoreKit, with receipts checked on the server. The game has no payments yet.
+- Purchases and rewarded ads: set up as in "Store and ads" below. Until then the server refuses
+  every purchase (`STORE_DISABLED`) and the app shows Google's sample test ads.
+
+## Store and ads
+
+Purchases go through Google Play Billing (`@capgo/native-purchases`); rewarded ads through AdMob
+(`@capacitor-community/admob`). The app never grants anything itself: it sends the Play purchase
+token to `POST /api/store/purchase`, and the server looks it up with the Google Play Developer
+API, grants it to the main game once per token, then consumes it (repeatable products) or
+acknowledges it (the starter pack and boosts for good). A purchase the game refuses is left
+unacknowledged, and Google refunds it after three days.
+
+### Google Play Console
+
+1. Create the app with the package name `com.tycoonteat.zenginler`.
+2. Monetize → Products → In-app products: create one managed product per id in
+   `packages/economy/src/store.ts` (`PRODUCTS`), with the prices from `economy.config.ts`:
+   `boost_patron_15|30|60|120|240|perm`, the same for `builder` and `sales`, `gold_80`,
+   `gold_450`, `gold_1000`, `gold_2800` and `starter_pack`.
+3. Create a Google Cloud service account, enable the Google Play Android Developer API, and in
+   Play Console → Users and permissions invite the service account with "View financial data"
+   and "Manage orders and subscriptions".
+4. Give the server, as environment variables (never commit them):
+   - `PLAY_PACKAGE_NAME=com.tycoonteat.zenginler`
+   - `PLAY_SERVICE_ACCOUNT_JSON=` the service account's key file (the whole JSON).
+   Without both, the store is off (`GET /api/config` answers `store: false`).
+5. Add licence testers (Play Console → Settings → License testing) to buy without being charged.
+
+### AdMob
+
+1. Create the AdMob app and a rewarded ad unit.
+2. Put the AdMob app id in `apps/web/android/app/src/main/res/values/strings.xml`
+   (`admob_app_id`; Google's sample id is there now) and build with
+   `VITE_ADMOB_REWARDED_ID=<your rewarded unit id>`. Without it the app shows Google's sample
+   unit in test mode.
+3. In the ad unit's settings turn on server-side verification with the callback URL
+   `https://<your server>/api/ads/reward`. The app sends the account id as the user id and the
+   reward kind (`cash` or `patron`) as custom data. The server checks Google's ECDSA signature
+   with the keys at `ADMOB_KEYS_URL` (default Google's published list) and pays each transaction
+   once.
+
+### iOS
+
+App Store purchases are not supported yet: the server answers `PLATFORM_UNSUPPORTED` to them.
+StoreKit receipts need App Store Server API keys, which this project does not have.
 
 ## Checks on a real phone
 
