@@ -939,3 +939,63 @@ cd apps/web && pnpm ios:sim
 # Icons and splash images
 cd apps/web && pnpm app:icons
 ```
+
+## Part 13 — big investments (tiered facilities)
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Economy** (`packages/economy/src/investments.ts`, `economy.config.ts` `INVESTMENTS`): 10 facility kinds in 5 tiers.
+  - Each kind has a base cost, a payback in days and a build time. Tier 1 costs 25–35 M₺, tier 5 costs 8–11 Mr₺; payback falls from 300 to 180 days.
+  - Each tier has a licence fee (0, 20 M₺, 80 M₺, 300 M₺, 1.2 Mr₺) and a minimum reputation (0 %, 50 %, 55 %, 60 %, 65 %).
+  - The cost of the n-th copy is the base × 1.35ⁿ × the construction cost index. Its income is the base income × 1.15ⁿ.
+  - Pure helpers: payback days and annual yield.
+- **Game-core** (schema 8, migration from 7):
+  - `investmentTier` and `facilities` in the state.
+  - `openTier` (needs an open facility of the tier below, the reputation and the fee) and `buildFacility` (needs the tier and the cash).
+  - Intents `openTier` and `buildFacility` go through the server's existing intent path.
+  - A `facility` event in `advance()` opens a facility at its opening time. Its income accrues analytically from that moment and is settled with rent (O(1) per facility).
+  - Ledger flows `licences`, `facility_build` and `facility_income`. The statements show facility income in gross profit, licences as an expense and facilities at cost on the balance sheet. The net worth counts facilities at cost.
+  - Inbox messages: tier opened, facility started, facility opened.
+  - The "sen yokken" card shows facility income and openings.
+- **Web: Şirketim → Yatırımlar** (`#/sirketim/yatirimlar`):
+  - The next-tier licence card with a ✓/✗ checklist.
+  - "Tesislerin": total monthly income, book value, and the list of facilities (being built with days to opening, then open with monthly income).
+  - One card per tier with both kinds: cost, monthly income, payback, annual yield, build time, copies owned, and the "Yatırım yap" button (off when locked or not affordable).
+  - Facilities also appear in Genel (the net worth donut), Finans (income statement, balance sheet, cash flow) and the inbox.
+
+**Tests**
+
+| Suite              | Result                              |
+| ------------------ | ----------------------------------- |
+| packages/economy   | 251 passed                          |
+| packages/game-core | 263 passed                          |
+| apps/server        | 74 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 128 passed                          |
+| Playwright e2e     | 82 passed (41 tests × 2 viewports)  |
+
+- New: `economy/test/investments.test.ts` (10), `game-core/test/investments.test.ts` (21, including saving across split time steps, loan events and migration), `web/test/investments.test.tsx` (6), `e2e/investments.spec.ts`.
+- The e2e test opens tier 2 and starts a private school against the real API, then checks the server's saved state.
+
+**Coverage:** packages/economy 100 % statements, branches, functions and lines. packages/game-core 100 % statements, functions and lines, and 99.72 % branches.
+
+**Screenshots** (`reports/part-13/`, `1280x720` and `844x390`, checked visually):
+
+- `yatirimlar-*`: the top of the tab.
+- `yatirimlar-kademeler-*`: tier 2 open after the licence.
+- `yatirimlar-savunma-*`: tiers 3–5, locked.
+
+**Known limits**
+
+- Facilities are not yet placed on the city map or tied to a district. That comes with the 81-province stage, together with district development (population and luxury demand).
+- Facilities are kept at cost with no depreciation and cannot be sold yet.
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+cd apps/web && pnpm android:debug
+```

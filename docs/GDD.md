@@ -36,6 +36,17 @@ hands-on builder → site chief → general manager → holding boss → market 
 
 - **Named managers** with traits, levels and salary demands take over repetitive work.
 - The player sets **policies**; managers act within policy and their traits.
+- **Big investments** (Şirketim → Yatırımlar) grow the contractor beyond housing, in five tiers:
+  1. Mahalle: city park, nursery.
+  2. Eğitim ve spor: private school, sports complex.
+  3. Sağlık ve ticaret: private hospital, shopping mall.
+  4. Teknoloji: R&D centre, technopark.
+  5. Savunma: military logistics base, defence plant.
+  - A tier opens with a licence fee, once the company runs an open facility of the tier below and has the tier's reputation (50 % to 65 %).
+  - A facility is paid when it starts. It opens after its build time and earns a fixed monthly income from then on, settled with rent.
+  - Higher tiers cost far more but pay back faster (300 days at tier 1, 180 days at tier 5), so the climb always needs more money.
+  - Each further copy of a kind costs 35 % more and earns 15 % more, so spreading across kinds and tiers beats stacking one.
+  - Costs follow the shared construction cost index.
 
 ## Economy
 
