@@ -1002,7 +1002,7 @@ cd apps/web && pnpm android:debug
 
 ## Part 14 — revenue model (Mağaza)
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
