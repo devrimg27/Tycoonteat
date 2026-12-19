@@ -6,6 +6,9 @@ import '@fontsource/rubik/700.css';
 import './styles.css';
 import './premium.css';
 import { App } from './App';
+import { BridgeProvider } from './native/BridgeContext';
+import { deviceBridge } from './native/device';
+import { indexedDbLastSeen } from './native/lastSeen';
 import { GameProvider } from './game/GameContext';
 import { httpServer, localTokenStore } from './game/api';
 import { apiBase } from './game/endpoint';
@@ -16,16 +19,20 @@ const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('Root element #root not found');
 }
+const bridge = await deviceBridge();
+
 createRoot(rootElement).render(
   <StrictMode>
-    <GameProvider
-      server={httpServer(apiBase())}
-      tokens={localTokenStore()}
-      localSave={indexedDbStorage()}
-    >
-      <MarketProvider connect={connectLive}>
-        <App />
-      </MarketProvider>
-    </GameProvider>
+    <BridgeProvider bridge={bridge} lastSeen={indexedDbLastSeen()}>
+      <GameProvider
+        server={httpServer(apiBase())}
+        tokens={localTokenStore()}
+        localSave={indexedDbStorage()}
+      >
+        <MarketProvider connect={connectLive}>
+          <App />
+        </MarketProvider>
+      </GameProvider>
+    </BridgeProvider>
   </StrictMode>,
 );

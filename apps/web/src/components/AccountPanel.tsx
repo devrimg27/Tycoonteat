@@ -4,6 +4,7 @@ import { useGame, type ErrorCode } from '../game/GameContext';
 import { tr } from '../i18n/tr';
 import { errorText } from './ErrorNotice';
 import { Icon } from './Icon';
+import { NotifyCard } from './NotifyCard';
 
 /** A small email + password form. Shows the server's answer below the button. */
 function CredentialsForm({
@@ -195,6 +196,7 @@ export function AccountPanel() {
           testId="login-form"
         />
       </article>
+      <NotifyCard />
     </div>
   );
 }

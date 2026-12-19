@@ -1,7 +1,23 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
-import { newGame, saveGame } from '@tycoon/game-core';
-import { ApiError, httpServer, localTokenStore, parseSnapshot, TOKEN_KEY } from '../src/game/api';
+import {
+  advance,
+  makePatch,
+  newGame,
+  partsBase,
+  saveGame,
+  stateParts,
+  type GameState,
+} from '@tycoon/game-core';
+import {
+  ApiError,
+  httpServer,
+  KEPT_BASES,
+  localTokenStore,
+  parseSnapshot,
+  SYNC_HEADER,
+  TOKEN_KEY,
+} from '../src/game/api';
 import { boot, GameProvider, IMPORT_KEY, useGame, type GameApi } from '../src/game/GameContext';
 import { memorySave, memoryServer, memoryStorage, memoryTokens } from './memoryServer';
 
@@ -275,5 +291,131 @@ describe('httpServer', () => {
     expect(store.get()).toBe('abc');
     store.clear();
     expect(store.get()).toBeNull();
+  });
+});
+
+describe('httpServer sync by changes', () => {
+  const first = newGame({ seed: 3, companyName: 'D' });
+  const later = advance(first, 3 * first.msPerGameDay);
+  const whole = (id: string, s: GameState, extra = '') =>
+    `{${extra}"version":1,"serverNowMs":5,"sync":{"id":"${id}"},"state":${saveGame(s)}}`;
+  const changes = (id: string, from: string, a: GameState, b: GameState, extra = '') =>
+    `{${extra}"version":2,"serverNowMs":6,"sync":{"id":"${id}","from":"${from}"},"patch":${JSON.stringify(
+      makePatch(partsBase(stateParts(a)), stateParts(b)),
+    )}}`;
+  const headerOf = (init: RequestInit | undefined) =>
+    (init?.headers as Record<string, string>)[SYNC_HEADER] ?? null;
+
+  it('names the held state and applies the changes it gets back', async () => {
+    const sent: (string | null)[] = [];
+    const answers = [whole('a', first), changes('b', 'a', first, later)];
+    const server = httpServer('/x', async (_url, init) => {
+      sent.push(headerOf(init));
+      return new Response(answers.shift()!);
+    });
+    expect(saveGame((await server.getGame('t')).state)).toBe(saveGame(first));
+    const next = await server.getGame('t');
+    expect(sent).toEqual([null, 'a']);
+    expect(next.version).toBe(2);
+    expect(saveGame(next.state)).toBe(saveGame(later));
+  });
+
+  it('keeps sessions and slots apart and forgets a session on logout', async () => {
+    const sent: (string | null)[] = [];
+    const server = httpServer('/x', async (url, init) => {
+      sent.push(headerOf(init));
+      return new Response(String(url).endsWith('logout') ? '{}' : whole(`id${sent.length}`, first));
+    });
+    await server.getGame('t');
+    await server.getGame('u');
+    await server.getGame('t', 'challenge');
+    await server.getGame('t');
+    await server.logout('t');
+    await server.getGame('t');
+    expect(sent).toEqual([null, null, null, 'id1', null, null]);
+  });
+
+  it('fetches the whole game when the changes are against a state it no longer holds', async () => {
+    const sent: (string | null)[] = [];
+    const answers = [whole('a', first), changes('c', 'gone', first, later), whole('d', later)];
+    const server = httpServer('/x', async (_url, init) => {
+      sent.push(headerOf(init));
+      return new Response(answers.shift()!);
+    });
+    await server.getGame('t');
+    const next = await server.act('t', 1, { type: 'markAllRead' }, 'kkkkkkkk');
+    expect(sent).toEqual([null, 'a', null]);
+    expect(saveGame(next.state)).toBe(saveGame(later));
+  });
+
+  it('applies answers to requests in flight together, from the last few states held', async () => {
+    const states = Array.from({ length: KEPT_BASES + 1 }, (_, i) => `s${i}`);
+    const answers = states.map((id) => whole(id, first));
+    answers.push(changes('x', 's1', first, later), changes('y', 's0', first, later));
+    answers.push(whole('z', later));
+    const sent: (string | null)[] = [];
+    const server = httpServer('/x', async (_url, init) => {
+      sent.push(headerOf(init));
+      return new Response(answers.shift()!);
+    });
+    for (const _ of states) await server.getGame('t');
+    expect(saveGame((await server.getGame('t')).state)).toBe(saveGame(later));
+    // s0 was dropped to keep the last KEPT_BASES: the whole game is fetched again.
+    expect(saveGame((await server.getGame('t')).state)).toBe(saveGame(later));
+    expect(sent.at(-1)).toBeNull();
+  });
+
+  it('rebuilds the game of error answers and of orders', async () => {
+    const answers = [
+      whole('a', first),
+      changes('b', 'a', first, later, '"error":"VERSION_CONFLICT",'),
+      changes(
+        'c',
+        'b',
+        later,
+        later,
+        '"fill":{"asset":"usd_try","quantity":"1","total":"2","avgPrice":"2","priceBefore":"2","newPrice":"2","impactBp":0},',
+      ),
+      '{"error":"MARKET_CAP","maxQuantity":"7"}',
+      'not json',
+      '{"version":1,"serverNowMs":1}',
+    ];
+    const statuses = [200, 409, 200, 422, 200, 200];
+    const server = httpServer(
+      '/x',
+      async () => new Response(answers.shift()!, { status: statuses.shift()! }),
+    );
+    await server.getGame('t');
+    const conflict = (await server
+      .act('t', 1, { type: 'markAllRead' }, 'kkkkkkkk')
+      .catch((e: unknown) => e)) as ApiError;
+    expect(conflict.code).toBe('VERSION_CONFLICT');
+    expect(saveGame(conflict.snapshot!.state)).toBe(saveGame(later));
+    const order = await server.trade('t', 2, 'usd_try', 1n, 'kkkkkkkk');
+    expect(order.fill?.total).toBe(2n);
+    const cap = (await server
+      .trade('t', 3, 'usd_try', 9n, 'kkkkkkkk')
+      .catch((e: unknown) => e)) as ApiError;
+    expect([cap.code, cap.maxQuantity, cap.snapshot]).toEqual(['MARKET_CAP', 7n, null]);
+    const garbled = (await server.getGame('t').catch((e: unknown) => e)) as ApiError;
+    expect(garbled.code).toBe('generic');
+    const empty = (await server.getGame('t').catch((e: unknown) => e)) as ApiError;
+    expect(empty.code).toBe('generic');
+  });
+
+  it('routes stock orders, imports and the challenge through the game answers', async () => {
+    const calls: string[] = [];
+    const server = httpServer('/api', async (url, init) => {
+      calls.push(`${init!.method} ${String(url)}`);
+      return new Response(whole('a', first, '"fill":null,'));
+    });
+    expect((await server.stockTrade('t', 1, 'TYCN' as never, 1n, 'kkkkkkkk')).fill).toBeNull();
+    await server.joinChallenge('t');
+    await server.importSave('t', '{}', 1, 'kkkkkkkk');
+    expect(calls).toEqual([
+      'POST /api/stocks/orders',
+      'POST /api/challenge/join',
+      'POST /api/game/import',
+    ]);
   });
 });

@@ -15,6 +15,9 @@ import '../src/premium.css';
 import { marketDepth, MARKET_ASSETS, type StockSymbol } from '@tycoon/economy';
 import { loadGame, saveGame } from '@tycoon/game-core';
 import { App } from '../src/App';
+import { BridgeProvider } from '../src/native/BridgeContext';
+import { deviceBridge } from '../src/native/device';
+import { indexedDbLastSeen } from '../src/native/lastSeen';
 import { GameProvider } from '../src/game/GameContext';
 import type { GameServer } from '../src/game/api';
 import { MarketProvider, type FeedSocket } from '../src/game/marketFeed';
@@ -150,17 +153,21 @@ function feed(): FeedSocket {
   return socket;
 }
 
+const bridge = await deviceBridge();
+
 createRoot(must(document.getElementById('root'), '#root')).render(
   <StrictMode>
-    <GameProvider
-      server={live}
-      tokens={memoryTokens(token)}
-      localSave={memorySave(null)}
-      storage={memoryStorage()}
-    >
-      <MarketProvider connect={feed}>
-        <App />
-      </MarketProvider>
-    </GameProvider>
+    <BridgeProvider bridge={bridge} lastSeen={indexedDbLastSeen()}>
+      <GameProvider
+        server={live}
+        tokens={memoryTokens(token)}
+        localSave={memorySave(null)}
+        storage={memoryStorage()}
+      >
+        <MarketProvider connect={feed}>
+          <App />
+        </MarketProvider>
+      </GameProvider>
+    </BridgeProvider>
   </StrictMode>,
 );

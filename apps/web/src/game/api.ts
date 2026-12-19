@@ -4,11 +4,13 @@
  */
 import type { MarketAsset, StockSymbol, TenderKind } from '@tycoon/economy';
 import {
+  applyPatch,
   decodeBigints,
   encodeIntent,
   restoreGame,
   type GameState,
   type Intent,
+  type StatePatch,
 } from '@tycoon/game-core';
 
 /** The game at `serverNowMs` and its version (bumped by every player action). */
@@ -352,47 +354,140 @@ function slotQuery(slot: Slot): string {
   return slot === 'main' ? '' : `?slot=${slot}`;
 }
 
+/** The header naming the state this device holds; the server then answers with changes only. */
+export const SYNC_HEADER = 'x-sync-base';
+/** States kept per session and slot, so answers to requests in flight together still apply. */
+export const KEPT_BASES = 4;
+
+/** A game answer as sent: the whole state, or changes since a state the device holds. */
+interface SyncedBody {
+  version: number;
+  serverNowMs: number;
+  error?: unknown;
+  maxQuantity?: unknown;
+  fill?: unknown;
+  sync?: { id: string; from?: string };
+  state?: unknown;
+  patch?: StatePatch;
+}
+
 /** The API over fetch, at `base` (the same origin by default: Vite proxies /api in dev). */
 export function httpServer(
   base = '/api',
   fetchFn: typeof fetch = (...a) => fetch(...a),
 ): GameServer {
+  /** Per session and slot: the states this device holds, by the server's base id, oldest first. */
+  const held = new Map<string, Map<string, GameState>>();
+  const heldKey = (token: string, slot: Slot) => `${token}\n${slot}`;
+
+  function remember(token: string, slot: Slot, id: string, state: GameState): void {
+    const key = heldKey(token, slot);
+    const states = held.get(key) ?? new Map<string, GameState>();
+    states.set(id, state);
+    while (states.size > KEPT_BASES) states.delete(states.keys().next().value as string);
+    held.set(key, states);
+  }
+
+  function latestBase(token: string, slot: Slot): string | null {
+    const states = held.get(heldKey(token, slot));
+    if (states === undefined || states.size === 0) return null;
+    return [...states.keys()].at(-1) as string;
+  }
+
+  async function send(
+    method: 'GET' | 'POST',
+    path: string,
+    options: { token?: string | null; body?: string; key?: string; syncBase?: string | null },
+  ): Promise<Response> {
+    const headers: Record<string, string> = {};
+    if (options.token) headers['authorization'] = `Bearer ${options.token}`;
+    if (options.body !== undefined) headers['content-type'] = 'application/json';
+    if (options.key !== undefined) headers['idempotency-key'] = options.key;
+    if (options.syncBase) headers[SYNC_HEADER] = options.syncBase;
+    return fetchFn(`${base}${path}`, {
+      method,
+      headers,
+      ...(options.body === undefined ? {} : { body: options.body }),
+    });
+  }
+
+  function failure(status: number, text: string): ApiError {
+    let code = 'generic';
+    try {
+      const parsed = JSON.parse(text) as { error?: unknown };
+      if (typeof parsed.error === 'string') code = parsed.error;
+    } catch {
+      // Not our JSON (a proxy error page): keep the generic code.
+    }
+    return new ApiError(status, code);
+  }
+
   async function call(
     method: 'GET' | 'POST',
     path: string,
     options: { token?: string | null; body?: string; key?: string } = {},
   ): Promise<string> {
-    const headers: Record<string, string> = {};
-    if (options.token) headers['authorization'] = `Bearer ${options.token}`;
-    if (options.body !== undefined) headers['content-type'] = 'application/json';
-    if (options.key !== undefined) headers['idempotency-key'] = options.key;
-    const res = await fetchFn(`${base}${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: options.body }),
-    });
+    const res = await send(method, path, options);
     const text = await res.text();
     if (res.ok) return text;
-    let code = 'generic';
-    let snapshot: Snapshot | null = null;
-    let maxQuantity: bigint | null = null;
-    try {
-      const parsed = JSON.parse(text, decodeBigints) as {
-        error?: unknown;
-        state?: unknown;
-        maxQuantity?: unknown;
-      };
-      if (typeof parsed.error === 'string') code = parsed.error;
-      if (parsed.state !== undefined) snapshot = parseSnapshot(text);
-      if (typeof parsed.maxQuantity === 'string') maxQuantity = BigInt(parsed.maxQuantity);
-    } catch {
-      // Not our JSON (a proxy error page): keep the generic code.
+    throw failure(res.status, text);
+  }
+
+  /** The state of a game answer: whole, or the held state it names with the changes applied. */
+  async function stateOf(token: string, slot: Slot, body: SyncedBody): Promise<GameState | null> {
+    let state: GameState;
+    if (body.state !== undefined) {
+      state = restoreGame(body.state);
+    } else if (body.patch !== undefined && body.sync?.from !== undefined) {
+      const from = held.get(heldKey(token, slot))?.get(body.sync.from);
+      // The changes are against a state no longer held: fetch the whole game once.
+      if (from === undefined) return (await gameOf(token, slot, null)).state;
+      state = applyPatch(from, body.patch);
+    } else {
+      return null;
     }
+    if (body.sync !== undefined) remember(token, slot, body.sync.id, state);
+    return state;
+  }
+
+  /**
+   * A request answered with the game: sends the held base, rebuilds the state and throws an
+   * ApiError (with the game when the answer carries it) for an error status.
+   */
+  async function synced(
+    token: string,
+    slot: Slot,
+    method: 'GET' | 'POST',
+    path: string,
+    options: { body?: string; key?: string; syncBase?: string | null } = {},
+  ): Promise<{ snapshot: Snapshot; body: SyncedBody }> {
+    const syncBase = options.syncBase === undefined ? latestBase(token, slot) : options.syncBase;
+    const res = await send(method, path, { ...options, token, syncBase });
+    const text = await res.text();
+    let body: SyncedBody;
+    try {
+      body = JSON.parse(text, decodeBigints) as SyncedBody;
+    } catch {
+      throw res.ok ? new ApiError(res.status, 'generic') : failure(res.status, text);
+    }
+    const state = await stateOf(token, slot, body);
+    const snapshot =
+      state === null ? null : { version: body.version, serverNowMs: body.serverNowMs, state };
+    if (res.ok) {
+      if (snapshot === null) throw new ApiError(res.status, 'generic');
+      return { snapshot, body };
+    }
+    const code = typeof body.error === 'string' ? body.error : 'generic';
+    const maxQuantity = typeof body.maxQuantity === 'string' ? BigInt(body.maxQuantity) : null;
     throw new ApiError(res.status, code, snapshot, maxQuantity);
   }
 
+  async function gameOf(token: string, slot: Slot, syncBase?: string | null): Promise<Snapshot> {
+    const options = syncBase === undefined ? {} : { syncBase };
+    return (await synced(token, slot, 'GET', `/game${slotQuery(slot)}`, options)).snapshot;
+  }
+
   const json = async <T>(text: Promise<string>): Promise<T> => JSON.parse(await text) as T;
-  const snapshot = async (text: Promise<string>): Promise<Snapshot> => parseSnapshot(await text);
 
   return {
     config: () => json(call('GET', '/config')),
@@ -406,40 +501,40 @@ export function httpServer(
     google: (idToken, companyName, token) =>
       json(call('POST', '/auth/google', { token, body: JSON.stringify({ idToken, companyName }) })),
     logout: async (token) => {
+      held.delete(heldKey(token, 'main'));
+      held.delete(heldKey(token, 'challenge'));
       await call('POST', '/auth/logout', { token });
     },
-    getGame: (token, slot = 'main') => snapshot(call('GET', `/game${slotQuery(slot)}`, { token })),
-    act: (token, version, intent, key, slot = 'main') =>
-      snapshot(
-        call('POST', `/game/actions${slotQuery(slot)}`, {
-          token,
+    getGame: (token, slot = 'main') => gameOf(token, slot),
+    act: async (token, version, intent, key, slot = 'main') =>
+      (
+        await synced(token, slot, 'POST', `/game/actions${slotQuery(slot)}`, {
           key,
           body: `{"version":${version},"intent":${encodeIntent(intent)}}`,
-        }),
-      ),
+        })
+      ).snapshot,
     trade: async (token, version, asset, quantity, key) => {
-      const body = await call('POST', '/market/orders', {
-        token,
+      const { snapshot, body } = await synced(token, 'main', 'POST', '/market/orders', {
         key,
         body: JSON.stringify({ version, asset, quantity: quantity.toString() }),
       });
-      const parsed = JSON.parse(body) as { fill?: unknown };
-      return { ...parseSnapshot(body), fill: parseFill(parsed.fill) };
+      return { ...snapshot, fill: parseFill(body.fill) };
     },
-    importSave: (token, save, savedAtRealMs, key) =>
-      snapshot(
-        call('POST', '/game/import', { token, key, body: JSON.stringify({ save, savedAtRealMs }) }),
-      ),
+    importSave: async (token, save, savedAtRealMs, key) =>
+      (
+        await synced(token, 'main', 'POST', '/game/import', {
+          key,
+          body: JSON.stringify({ save, savedAtRealMs }),
+        })
+      ).snapshot,
     richList: async (token) => parseRichList(await json(call('GET', '/richlist', { token }))),
     stocks: async (token) => parseStockBoard(await json(call('GET', '/stocks', { token }))),
     stockTrade: async (token, version, symbol, quantity, key) => {
-      const body = await call('POST', '/stocks/orders', {
-        token,
+      const { snapshot, body } = await synced(token, 'main', 'POST', '/stocks/orders', {
         key,
         body: JSON.stringify({ version, symbol, quantity: quantity.toString() }),
       });
-      const parsed = JSON.parse(body) as { fill?: unknown };
-      return { ...parseSnapshot(body), fill: parseStockFill(parsed.fill) };
+      return { ...snapshot, fill: parseStockFill(body.fill) };
     },
     setPayout: async (token, symbol, payoutBp) => {
       await call('POST', '/stocks/payout', { token, body: JSON.stringify({ symbol, payoutBp }) });
@@ -453,7 +548,8 @@ export function httpServer(
     },
     challenge: async (token) =>
       parseChallengeBoard(await json(call('GET', '/challenge', { token }))),
-    joinChallenge: (token) => snapshot(call('POST', '/challenge/join', { token })),
+    joinChallenge: async (token) =>
+      (await synced(token, 'challenge', 'POST', '/challenge/join')).snapshot,
   };
 }
 
