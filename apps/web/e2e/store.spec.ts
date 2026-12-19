@@ -18,7 +18,7 @@ function size(name: string): string {
 function siteOwner(name: string): GameState {
   let s = withCash(newGame({ seed: 140, companyName: name }), 9_000_000_000_00n);
   const plot = Object.values(s.plots).find(
-    (p) => p.owner === 'market' && p.districtId === 'esenyurt',
+    (p) => p.owner === 'market' && p.districtId === 'istanbul-esenyurt',
   )!;
   s = buyPlot(s, plot.id);
   s = startProject(s, {

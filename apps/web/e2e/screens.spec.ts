@@ -99,11 +99,12 @@ test.describe('screenshots', () => {
     await page
       .getByRole('group', { name: 'İstanbul haritası: ilçe seç' })
       .getByRole('button', { name: 'Beşiktaş' })
-      .click();
+      // Central İstanbul's markers overlap on a phone; the click goes to Beşiktaş itself.
+      .dispatchEvent('click');
     await page.waitForTimeout(150);
     await page.screenshot({ path: `${OUT}/arsalar-besiktas-${size}.png` });
     const besiktas = Object.values(state.plots).filter(
-      (p) => p.districtId === 'besiktas' && p.owner === 'market',
+      (p) => p.districtId === 'istanbul-besiktas' && p.owner === 'market',
     );
     const market = besiktas.find((p) => p.seller?.negotiator.trait === 'stubborn') ?? besiktas[0]!;
     await page
@@ -278,6 +279,7 @@ test.describe('screenshots', () => {
     const device = await offline.newPage();
     await device.route('**/api/**', (route) => route.abort());
     await device.goto('/');
+    await device.getByRole('button', { name: 'Başla' }).click();
     await device.getByRole('button', { name: 'Tekrar dene' }).waitFor();
     await device.screenshot({ path: `${OUT}/cevrimdisi-${size}.png` });
     await offline.close();
@@ -302,7 +304,7 @@ test.describe('screenshots', () => {
     await page.getByRole('button', { name: 'Kartı kapat' }).click();
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${OUT}/sehrim-yakin-${size}.png` });
-    await page.getByRole('radio', { name: /Üsküdar/ }).click();
+    await page.getByRole('combobox', { name: 'İlçe' }).selectOption({ label: 'Üsküdar' });
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${OUT}/sehrim-bos-ilce-${size}.png` });
 

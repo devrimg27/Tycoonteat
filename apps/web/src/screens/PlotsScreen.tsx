@@ -9,7 +9,7 @@ import { NegotiationPanel } from '../components/NegotiationPanel';
 import { OwnerAvatar, moodFor } from '../components/OwnerAvatar';
 import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
-import { featuredDistricts, provinceStatus, type ProvinceStatus } from '../game/geo';
+import { byTurkishName, featuredDistricts, provinceStatus, type ProvinceStatus } from '../game/geo';
 import { formatArea, formatDistance, formatEmsal, formatPercentBp } from '../game/format';
 import {
   districtMonthlyDemand,
@@ -324,14 +324,12 @@ export function PlotsScreen() {
                   value={province}
                   onChange={(e) => chooseProvince(e.target.value)}
                 >
-                  {[...PROVINCES]
-                    .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                        {status[p.id] === 'locked' ? ' 🔒' : ''}
-                      </option>
-                    ))}
+                  {[...PROVINCES].sort(byTurkishName).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {status[p.id] === 'locked' ? ' 🔒' : ''}
+                    </option>
+                  ))}
                 </select>
               </div>
               <TurkeyMap
@@ -359,7 +357,7 @@ export function PlotsScreen() {
               </p>
             </div>
             {district !== null && <DistrictInfo state={state} districtId={district} />}
-            {district === null && (focus === null || !open) && (
+            {district === null && focus === null && open && (
               <ProvinceCard provinceId={province} onOpenDistricts={() => setFocus(province)} />
             )}
           </div>
@@ -394,6 +392,7 @@ export function PlotsScreen() {
               <p className="empty">
                 {tr.geo.locked}: {provinceName}
               </p>
+              <ProvinceCard provinceId={province} onOpenDistricts={() => setFocus(province)} />
             </div>
           )}
         </div>

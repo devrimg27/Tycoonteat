@@ -16,11 +16,14 @@ export function provinceOutline(provinceId: string): string {
   return OUTLINE_BY_ID.get(provinceId)?.[1] ?? '';
 }
 
+/** Width over height of the map zoomed into one province: taller than Turkey, so it fills more. */
+export const ZOOM_ASPECT = 4 / 3;
+
 /**
- * The part of the map a province fills, padded by `pad` of its size and widened to the map's
- * aspect ratio so it fills the same frame. Unknown ids get the whole map.
+ * The part of the map a province fills, padded by `pad` of its size and widened to `aspect`
+ * (width over height) so it fills the zoomed frame. Unknown ids get the whole map.
  */
-export function provinceBox(provinceId: string, pad = 0.12): Box {
+export function provinceBox(provinceId: string, pad = 0.12, aspect = ZOOM_ASPECT): Box {
   const path = provinceOutline(provinceId);
   const numbers = path.match(/-?\d+(?:\.\d+)?/g);
   if (numbers === null) return { ...TURKEY_VIEWBOX };
@@ -38,7 +41,6 @@ export function provinceBox(provinceId: string, pad = 0.12): Box {
   }
   let width = (maxX - minX) * (1 + 2 * pad);
   let height = (maxY - minY) * (1 + 2 * pad);
-  const aspect = TURKEY_VIEWBOX.width / TURKEY_VIEWBOX.height;
   if (width / height < aspect) width = height * aspect;
   else height = width / aspect;
   const cx = (minX + maxX) / 2;
@@ -70,11 +72,16 @@ export function openProvinces(state: GameState): ProvinceInfo[] {
     .filter((p): p is ProvinceInfo => p !== null);
 }
 
+const TURKISH = new Intl.Collator('tr');
+
+/** Orders things by name in Turkish alphabetical order (one shared collator: fast to call). */
+export function byTurkishName(a: { name: string }, b: { name: string }): number {
+  return TURKISH.compare(a.name, b.name);
+}
+
 /** Provinces the company has not opened, alphabetically (Turkish order). */
 export function closedProvinces(state: GameState): ProvinceInfo[] {
-  return PROVINCES.filter((p) => !state.provinces.unlocked.includes(p.id)).sort((a, b) =>
-    a.name.localeCompare(b.name, 'tr'),
-  );
+  return PROVINCES.filter((p) => !state.provinces.unlocked.includes(p.id)).sort(byTurkishName);
 }
 
 /** Districts of a province that are in the game, in the game's order. */

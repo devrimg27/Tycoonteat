@@ -111,7 +111,14 @@ unacknowledged, and Google refunds it after three days.
 2. Monetize → Products → In-app products: create one managed product per id in
    `packages/economy/src/store.ts` (`PRODUCTS`), with the prices from `economy.config.ts`:
    `boost_patron_15|30|60|120|240|perm`, the same for `builder` and `sales`, `gold_80`,
-   `gold_450`, `gold_1000`, `gold_2800` and `starter_pack`.
+   `gold_450`, `gold_1000`, `gold_2800` and `starter_pack`; and the province packs
+   `province_small`, `province_medium`, `province_large` (₺4,99 / ₺9,99 / ₺19,99) and the region
+   packs `region_marmara`, `region_ege`, `region_akdeniz`, `region_ic-anadolu`,
+   `region_karadeniz`, `region_dogu-anadolu`, `region_guneydogu-anadolu` (₺49,99 each). Province
+   and region packs are consumed after the grant, so they can be bought again for another
+   province. The app sends the chosen province with a province pack (`target` in
+   `POST /api/store/purchase`); the server refuses a province of another size (`BAD_TARGET`), a
+   province already open (`ALREADY_OWNED`), and a region with every province open.
 3. Create a Google Cloud service account, enable the Google Play Android Developer API, and in
    Play Console → Users and permissions invite the service account with "View financial data"
    and "Manage orders and subscriptions".

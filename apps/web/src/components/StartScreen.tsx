@@ -6,11 +6,12 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { DEFAULT_PROVINCE_ID, PROVINCES, findProvince } from '@tycoon/game-core';
 import type { StartChoice } from '../game/GameContext';
 import { formatCount } from '../game/format';
+import { byTurkishName } from '../game/geo';
 import { tr } from '../i18n/tr';
 import { TurkeyMap } from './TurkeyMap';
 
 const NAMES: Record<string, string> = Object.fromEntries(PROVINCES.map((p) => [p.id, p.name]));
-const SORTED = [...PROVINCES].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+const SORTED = [...PROVINCES].sort(byTurkishName);
 
 export function StartScreen({ onStart }: { onStart: (choice: StartChoice) => void }) {
   const [name, setName] = useState(tr.defaultCompanyName);

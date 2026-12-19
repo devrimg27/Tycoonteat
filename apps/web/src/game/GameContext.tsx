@@ -237,15 +237,20 @@ export function GameProvider({
    * two guest accounts and could import the local save into the wrong one.
    */
   const bootRef = useRef<Promise<Loaded> | null>(null);
+  /** The new player's choice, kept so a retry after a network error does not ask again. */
+  const choiceRef = useRef<StartChoice | null>(null);
   const start = useCallback((): Promise<Loaded> => {
     const chooseStart = askStart
       ? () =>
-          new Promise<StartChoice>((resolve) => {
-            setPicking(() => (choice: StartChoice) => {
-              setPicking(null);
-              resolve(choice);
-            });
-          })
+          choiceRef.current !== null
+            ? Promise.resolve(choiceRef.current)
+            : new Promise<StartChoice>((resolve) => {
+                setPicking(() => (choice: StartChoice) => {
+                  choiceRef.current = choice;
+                  setPicking(null);
+                  resolve(choice);
+                });
+              })
       : undefined;
     bootRef.current ??= boot(server, tokens, localSave, storage, newKey, chooseStart).finally(
       () => {

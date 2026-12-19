@@ -75,7 +75,12 @@ test('districts switch; a district without plots says so', async ({ page }) => {
   await expect(page.getByRole('img', { name: 'Kadıköy izometrik görünüm' })).toBeVisible();
   // The accessible list mirrors the canvas.
   await expect(page.getByRole('list', { name: 'Arsaların' }).getByRole('button')).toHaveCount(12);
-  await tabs.getByRole('radio', { name: /Üsküdar/ }).click();
+  // Districts without plots are in the list of every open district.
+  await page.getByRole('combobox', { name: 'İlçe' }).selectOption({ label: 'Üsküdar' });
+  await expect(tabs.getByRole('radio', { name: /Üsküdar/ })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await expect(page.getByText('Bu ilçede henüz arsan yok.')).toBeVisible();
   await expect(page.getByRole('img', { name: 'Üsküdar izometrik görünüm' })).toBeVisible();
   await page.getByRole('link', { name: 'Arsalara git' }).first().click();

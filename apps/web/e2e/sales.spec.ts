@@ -32,6 +32,7 @@ import {
   midGameState,
   openWithSave,
   rewindSave,
+  showDistrict,
 } from './fixtures';
 
 const SEED = 2;
@@ -53,6 +54,7 @@ test('new game → buy plot → design → build → sell all → profit matches
       p.districtId === STARTER_PLOTS.istanbulDistrictId &&
       p.spec.areaM2 <= STARTER_PLOTS.plotAreaM2[1],
   )!;
+  await showDistrict(page, plot.districtId);
   await page.getByTestId(`plot-${plot.id}`).getByRole('button', { name: 'Pazarlık et' }).click();
   await page.getByRole('button', { name: 'İstenen fiyata al' }).click();
   await expect(page.getByTestId('deal-closed')).toBeVisible();

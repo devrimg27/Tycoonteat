@@ -5,7 +5,15 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { STOCKS, TENDERS, formatTL } from '@tycoon/economy';
-import { advance, balanceSheet, newGame, type GameState } from '@tycoon/game-core';
+import {
+  PROVINCES,
+  advance,
+  balanceSheet,
+  grantProvince,
+  hasProvince,
+  newGame,
+  type GameState,
+} from '@tycoon/game-core';
 import { parseTenderBoard, type TenderView } from '../src/game/api';
 import {
   clock,
@@ -13,6 +21,7 @@ import {
   milestonesSeen,
   openWithSave,
   savedState,
+  showDistrict,
   withCash,
 } from './fixtures';
 
@@ -25,6 +34,15 @@ function size(name: string): string {
 
 function richCompany(name: string, seed: number): GameState {
   return milestonesSeen(withCash(newGame({ seed, companyName: name }), 100_000_000_000_000n));
+}
+
+/** Tenders open anywhere in Turkey: this company has every province open, so it can bid on any. */
+function nationalCompany(name: string, seed: number): GameState {
+  let state = richCompany(name, seed);
+  for (const p of PROVINCES) {
+    if (!hasProvince(state, p.id)) state = grantProvince(state, p.size, p.id);
+  }
+  return { ...state, inbox: [] };
 }
 
 async function token(page: Page): Promise<string> {
@@ -103,7 +121,7 @@ test('Borsa: buying past 51 % takes control and sets the dividend payout', async
 
 test('İhaleler: the lowest sealed bid wins the contract', async ({ page }, info) => {
   test.setTimeout(120_000);
-  await openWithSave(page, richCompany('İhale İnşaat A.Ş.', 32), undefined, '#/piyasa/ihale');
+  await openWithSave(page, nationalCompany('İhale İnşaat A.Ş.', 32), undefined, '#/piyasa/ihale');
   // Move to 30 s after the next tender opens, and wait for the market tick to open it.
   const { nowMs } = await clock({});
   const before = await page.request.get('/api/tenders');
@@ -170,8 +188,14 @@ test('Arsalar shows rival holdings after plots and the plots they bought', async
   const state = milestonesSeen(advance(newGame({ seed: 33, companyName: 'Arsa Yapı' }), 60 * DAY));
   const bought = Object.values(state.plots).filter((p) => p.owner === 'rival');
   expect(bought.length).toBeGreaterThan(0);
+  const wanted = Object.values(state.plots).filter((p) => p.owner === 'market' && p.rival !== null);
+  expect(wanted.length).toBeGreaterThan(0);
+  // A district with both, when there is one: the list shows one district at a time.
+  const both = bought.find((b) => wanted.some((w) => w.districtId === b.districtId));
   await openWithSave(page, state, undefined, '#/arsalar');
+  await showDistrict(page, (both ?? bought[0]!).districtId);
   await expect(page.getByTestId('rival-owned').first()).toBeVisible();
+  if (both === undefined) await showDistrict(page, wanted[0]!.districtId);
   await expect(page.getByTestId('rival-interest').first()).toBeVisible();
   await page.getByTestId('rival-interest').first().scrollIntoViewIfNeeded();
   await page.waitForTimeout(150);

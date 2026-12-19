@@ -58,7 +58,7 @@ function plotsIn(state: GameState, districtId: string): Plot[] {
 export function midGameState(): GameState {
   let s = newGame({ seed: 2026, companyName: 'Boğaz Yapı A.Ş.' });
   s = withCash(s, s.cash * 45n);
-  const esenyurt = plotsIn(s, 'esenyurt')[0]!;
+  const esenyurt = plotsIn(s, 'istanbul-esenyurt')[0]!;
   s = commissionSurvey(s, esenyurt.id, 'detailed');
   s = buyPlot(s, esenyurt.id);
   s = startProject(s, {
@@ -75,7 +75,7 @@ export function midGameState(): GameState {
   const clean = first.unitIds.filter((id) => s.units[id]!.defect === null);
   clean.slice(0, 5).forEach((id) => (s = rentUnit(s, id)));
   clean.slice(5, 7).forEach((id) => (s = sellUnit(s, id)));
-  const kadikoy = plotsIn(s, 'kadikoy')[0]!;
+  const kadikoy = plotsIn(s, 'istanbul-kadikoy')[0]!;
   s = buyPlot(s, kadikoy.id);
   s = startProject(s, {
     plotId: kadikoy.id,
@@ -86,7 +86,7 @@ export function midGameState(): GameState {
     targetBuyer: 'investor',
     saleMode: 'presale',
   });
-  const atasehir = plotsIn(s, 'atasehir')[0]!;
+  const atasehir = plotsIn(s, 'istanbul-atasehir')[0]!;
   s = commissionSurvey(s, atasehir.id, 'cheap');
   s = buyPlot(s, atasehir.id);
   s = advance(s, 45 * DAY);
@@ -199,6 +199,28 @@ export async function openWithSave(
 }
 
 /**
+ * A first visit: the start screen asks for a company name and a start province; `provinceId`
+ * (default İstanbul) is chosen and the game starts.
+ */
+export async function startNew(page: Page, provinceId?: string): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('heading', { name: 'Şirketini kur' }).waitFor();
+  if (provinceId !== undefined) {
+    await page.getByLabel('Başlangıç ili').selectOption(provinceId);
+  }
+  await page.getByRole('button', { name: 'Başla' }).click();
+  await page.getByTestId('cash').waitFor();
+}
+
+/**
+ * On Arsalar, shows the plots of one district (the list pages a whole province), so the card of a
+ * plot in that district is on screen.
+ */
+export async function showDistrict(page: Page, districtId: string): Promise<void> {
+  await page.getByRole('combobox', { name: 'İlçe' }).selectOption(districtId);
+}
+
+/**
  * Lets `ms` real milliseconds pass on the server, as if the game had been closed for that long,
  * then reopens the app at `hash`. The server advances the game by the elapsed time.
  */
@@ -234,7 +256,11 @@ export async function closeMilestones(page: Page, last: string): Promise<string[
  * still empty. Plots are copies of a real plot with varied size and zoning, built with the real
  * reducers.
  */
-export function cityState(count: number, daysApart = 1, districtId = 'kadikoy'): GameState {
+export function cityState(
+  count: number,
+  daysApart = 1,
+  districtId = 'istanbul-kadikoy',
+): GameState {
   let s = newGame({ seed: 7, companyName: 'Şehir Holding' });
   s = { ...s, cash: 10n ** 15n };
   const template = Object.values(s.plots).find((p) => p.districtId === districtId)!;
@@ -309,15 +335,15 @@ export function withManager(
 export function managedState(): GameState {
   let s = midGameState();
   s = withCash(s, s.cash + 80_000_000_000n);
-  for (const plot of plotsIn(s, 'esenyurt').slice(0, 2)) s = buyPlot(s, plot.id);
-  for (const plot of plotsIn(s, 'besiktas').slice(0, 2)) s = buyPlot(s, plot.id);
-  s = setPolicy(s, 'esenyurt', {
+  for (const plot of plotsIn(s, 'istanbul-esenyurt').slice(0, 2)) s = buyPlot(s, plot.id);
+  for (const plot of plotsIn(s, 'istanbul-besiktas').slice(0, 2)) s = buyPlot(s, plot.id);
+  s = setPolicy(s, 'istanbul-esenyurt', {
     ...defaultPolicy(),
     subcontractors: ['standard', 'premium'],
     speedUp: true,
   });
-  s = withManager(s, 'site_chief', 'risk_taker', 2, 'esenyurt', 'Selin Aydın');
-  s = withManager(s, 'general_manager', 'salesperson', 3, 'esenyurt', 'Murat Koç');
+  s = withManager(s, 'site_chief', 'risk_taker', 2, 'istanbul-esenyurt', 'Selin Aydın');
+  s = withManager(s, 'general_manager', 'salesperson', 3, 'istanbul-esenyurt', 'Murat Koç');
   s = runManagers(s);
   s = advance(s, 40 * DAY);
   s = searchCandidates(s);

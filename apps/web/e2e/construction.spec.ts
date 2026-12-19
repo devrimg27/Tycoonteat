@@ -26,7 +26,7 @@ test('design → preview → build → presales close → cash matches the simul
   let state = newGame({ seed: 11, companyName: 'Test Yapı' });
   state = milestonesSeen({ ...state, cash: state.cash * 20n });
   const plot = Object.values(state.plots)
-    .filter((p) => p.districtId === 'kadikoy')
+    .filter((p) => p.districtId === 'istanbul-kadikoy')
     .sort((a, b) => b.spec.areaM2 - a.spec.areaM2)[0]!;
   state = buyPlot(state, plot.id);
   const design = defaultDesign(state, state.plots[plot.id]!);

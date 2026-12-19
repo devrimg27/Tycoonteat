@@ -56,6 +56,35 @@ hands-on builder → site chief → general manager → holding boss → market 
 - **Interest** on loans and deposits.
 - Money is integer kuruş (bigint); rates are basis points.
 
+## Geography (Türkiye)
+
+The company works in all of Türkiye: 81 provinces and their 973 districts, with 2025 populations
+(TÜİK, via Turkish Wikipedia) and real province boundaries for the map.
+
+- **Start:** a new player names the company and picks a start province on the map; it is open for
+  free. A device with a save or an account skips the question.
+- **District markets** come from facts, not hand-tuned tables: the price per m² of a 2+1 is
+  ₺42.000 × a province factor (by province population, ×1.00 to ×1.40) × a density factor (people
+  per km², ×1.00 to ×1.40); land follows the line calibrated on İstanbul
+  (land ≈ 0.839 × unit price − ₺31.300). Monthly demand is one unit per 7.000 people (3 to 150),
+  split by density and price level. Plot sizes, emsal, floors and metro distance follow the
+  district's density (dense / town / rural). These are model prices, not real listings.
+- **Provinces by size:** small (< 600.000 people), medium, large (≥ 2.500.000).
+- **Opening another province:**
+  - in game: about 2 / 4 / 7 days of the company's average daily operating profit over the last
+    12 game months, at least ₺2 M / ₺4 M / ₺7 M, and reputation 50 % / 55 % / 60 %;
+  - in the store: a province pack ₺4,99 / ₺9,99 / ₺19,99 for one province of that size (no
+    reputation needed), or a region pack (₺49,99) for every closed province of one of the seven
+    regions.
+  - Opening adds the province's districts and market plots; challenge games stay in their
+    district.
+- **Tenders** open all over Türkiye, more often where more people live; bidding needs the
+  province open.
+- **Map:** Arsalar shows Türkiye (start province gold, open teal, closed brown); a province zooms
+  into its districts. Şehrim, Yönetim and Piyasa → Konut pick districts of open provinces.
+- **Later parts:** location rules for facilities and village protests (Part 16); district
+  development, population growth, luxury demand and player-set rents (Part 17).
+
 ## Fairness
 
 - **No paid random rewards** (no loot boxes, no gacha).

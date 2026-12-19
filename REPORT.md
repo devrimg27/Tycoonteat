@@ -1111,3 +1111,115 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web e2e
 cd apps/web && pnpm android:debug
 ```
+
+## Part 15 — Türkiye: 81 provinces, 973 districts, the map and opening provinces
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Data** (`packages/game-core/scripts/build-geo.mjs`, generated `src/geo/turkey.data.ts` and
+  `apps/web/src/assets/map/turkey.ts`), from pinned public sources:
+  - names, slugs, plate numbers and regions: `memleketim-tr-cities@1.0.0` (MIT);
+  - 2025 district populations (TÜİK ADNKS), areas (HGM), village counts and positions: the table
+    "Türkiye'nin ilçeleri" on Turkish Wikipedia at a pinned revision (CC BY-SA 4.0);
+  - province boundaries: `alpers/Turkey-Maps-GeoJSON` at a pinned commit (Apache-2.0),
+    Mercator-projected and simplified to SVG paths.
+- **Economy** (`geo.ts`, `GEO`, `PROVINCE_UNLOCK`, `PROVINCE_PRICES`):
+  - `districtProfile` builds each district's market from its facts: 2+1 price per m² =
+    ₺42.000 × province factor × density factor; land on the line calibrated from the old
+    İstanbul districts; demand of one unit a month per 7.000 people (3 to 150); plot sizes,
+    emsal, floors and metro distance by density.
+  - Province size classes (small < 600 000 ≤ medium < 2 500 000 ≤ large).
+  - In-game opening price: 2 / 4 / 7 days of average daily operating profit, at least ₺2 M /
+    ₺4 M / ₺7 M, and reputation 50 / 55 / 60 %.
+  - Store products `province_small|medium|large` (₺4,99 / ₺9,99 / ₺19,99) and seven
+    `region_*` packs (₺49,99).
+- **Game-core** (schema 10):
+  - `provinces` in the state (start and opened); a new game starts in the chosen province with
+    its districts and plots; the old five İstanbul districts became `istanbul-*` ids and the
+    save migration renames them.
+  - `provinceQuote`, `unlockProvince` (intent `unlockProvince`), `grantProvince`, `grantRegion`;
+    challenge games stay in their district. Ledger flow `expansion`; inbox `province_opened`.
+  - Population-weighted district picker for tenders (`districtAtPopulation`).
+- **Server**:
+  - Guest and Google sign-up take a `provinceId` (`UNKNOWN_PROVINCE` otherwise).
+  - `POST /api/store/purchase` takes a `target` province for province packs (`BAD_TARGET` for a
+    wrong size, `UNKNOWN_FIELD` on other products); province and region packs are consumed.
+  - Tenders open all over Türkiye, weighted by population; a bid in a closed province is refused
+    (`PROVINCE_CLOSED`). Migration `0004_part15.sql` renames old tender districts.
+- **Web**:
+  - **Start screen** ("Şirketini kur"): company name and start province on the map or a list,
+    with its population, district count and size. A retry after a network error keeps the choice.
+  - **Arsalar**: the map of Türkiye (start province gold, open teal, closed brown) zooms into a
+    province's districts; district markers keep their screen size at any zoom and the busy and
+    selected ones sit on top; a province list, a district picker, 24 plots at a time with
+    "Daha fazla göster". A closed province shows its card: facts, "Oyun parasıyla aç" (with
+    the reputation and price rules) and a link to its store pack.
+  - **Mağaza → Yeni iller**: three province packs with a province choice (preselected from the
+    link) and seven region packs with their closed-province count. The chosen province survives
+    an interrupted purchase.
+  - **Şehrim, Yönetim, Piyasa → Konut**: districts of every open province (shortcuts for the
+    districts the company works in, plus a grouped list); the housing market by province.
+  - Tender cards name the province; the news ticker follows the company's districts.
+
+**Tests**
+
+| Suite              | Result                              |
+| ------------------ | ----------------------------------- |
+| packages/economy   | 284 passed                          |
+| packages/game-core | 302 passed                          |
+| apps/server        | 98 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 158 passed                          |
+| Playwright e2e     | 88 passed, 2 failed (45 tests × 2)  |
+
+- New test files: `economy/test/geo.test.ts`, `game-core/test/provinces.test.ts`,
+  `web/test/geo.test.tsx`, `e2e/geo.spec.ts`; server tests for start provinces, province packs
+  and tenders across Türkiye.
+
+**Coverage:** packages/economy 100 % statements, branches, functions and lines. packages/game-core 100 % statements, functions and lines, and 99.45 % branches.
+
+**Screenshots** (`reports/part-15/`, `1280x720` and `844x390`, checked visually):
+
+- `baslangic-ili-*`: the start screen with Trabzon chosen.
+- `arsalar-istanbul-*`, `arsalar-kadikoy-*`: İstanbul's districts on the map, then Kadıköy.
+- `turkiye-kapali-il-*`: all of Türkiye with closed Bayburt and its card.
+- `arsalar-bayburt-*`: Bayburt opened in game, its districts and plots.
+- `magaza-iller-*`: the province packs (Ankara preselected) and region packs.
+- `piyasa-konut-il-*`: the housing market of Bayburt.
+- `sehrim-ilce-secici-*`: Şehrim with the district picker (shortcut with the plot count and the
+  grouped list).
+- `yonetim-politika-ilce-*`: district policies with the same picker.
+
+**Known limits**
+
+- District prices are a model from population, area and province size, not real listings.
+  Districts of one province with the same density step get the same prices (Bayburt's three
+  districts, for example); a province's central district is not yet priced above the rest.
+- In crowded provinces (central İstanbul) district markers overlap on a phone; the district list
+  next to the map reaches every district.
+- Location rules for facilities and village protests come in Part 16; district development,
+  population growth, luxury demand and player-set rents in Part 17. Countries come later.
+- **The two failing e2e runs are the city frame-rate check** (`e2e/city-perf.spec.ts`, 200
+  buildings, 4 × CPU slowdown, software GPU in this container). In the full suite the camera
+  drag measured 41.9 fps on desktop (floor 45) and 55.8 fps on the phone (floor 58). Run on its
+  own it gives 44.9–51.2 fps on desktop and 56.2–59.6 fps on the phone; the Part 14 build, run
+  the same way in the same session, gave 50.5–52.6 and 58.8–59.8. A CPU profile of the drag
+  shows no hot JavaScript in either build (most time is the browser's own drawing), and the city
+  scene's data is the same; the cause is not found. The floors were left as they were.
+  - Found and fixed on the way: CSS for Şehrim's layout had been deleted with the old İstanbul
+    map (the city canvas went full width, 39–44 fps on desktop); the district list is now sorted
+    once with a shared collator instead of on every render.
+- A game save is about 5.6 × larger than before at the start (174 plots in 39 İstanbul
+  districts, against 32 in 5); syncs still send only changes.
+- Province and region packs need their in-app products in Play Console (`docs/RELEASE.md`).
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+node packages/game-core/scripts/build-geo.mjs   # rebuild the geography data
+cd apps/web && pnpm android:debug
+```

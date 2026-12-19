@@ -705,6 +705,116 @@ td .tag:first-child {
   overflow: hidden;
 }
 
+/* ---------- Şehrim ---------- */
+
+.city-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(220px, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.steps-card h2 {
+  margin-bottom: 4px;
+}
+
+.steps-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.steps-head > div {
+  flex: 1;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.steps li.done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.steps li.done .check {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
+.office {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.district-card,
+.plot-card,
+.project-card {
+  border-top: 4px solid var(--accent, var(--line));
+}
+
+.district-card h2 {
+  display: flex;
+  align-items: center;
+}
+
+.icon-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.icon-stats div {
+  display: flex;
+  flex-direction: column;
+}
+
+.icon-stats dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.icon-stats dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- Arsalar ---------- */
 
 .plots-layout {

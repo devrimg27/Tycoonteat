@@ -7,12 +7,12 @@ import {
   netWorthUsdCents,
   type GameState,
 } from '@tycoon/game-core';
-import { midGameState, openWithSave, savedState, serverRichList } from './fixtures';
+import { midGameState, openWithSave, savedState, serverRichList, startNew } from './fixtures';
 
 test('a first visit starts a new game with ₺10 Mn on day 1 at the bottom of the rich list', async ({
   page,
 }) => {
-  await page.goto('/');
+  await startNew(page);
   await expect(page.getByTestId('cash')).toHaveText('₺10\u00a0Mn');
   await expect(page.getByTestId('day')).toHaveText('1');
   // Below every rival holding (the smallest is worth $390.000); other test players may be richer.
@@ -34,7 +34,7 @@ test('a first visit starts a new game with ₺10 Mn on day 1 at the bottom of th
 });
 
 test('left nav opens every screen', async ({ page }) => {
-  await page.goto('/');
+  await startNew(page);
   const nav = page.getByRole('navigation', { name: 'Ana menü' });
   for (const [label, heading] of [
     ['Arsalar', 'Arsalar'],
@@ -50,7 +50,7 @@ test('left nav opens every screen', async ({ page }) => {
 });
 
 test('the inbox is a docked panel: the screen stays usable while it is open', async ({ page }) => {
-  await page.goto('/');
+  await startNew(page);
   await page.getByRole('button', { name: /Gelen kutusu/ }).click();
   const panel = page.getByRole('complementary', { name: 'Gelen kutusu' });
   await expect(panel).toContainText('Konteyner ofisine hoş geldin');
@@ -65,7 +65,7 @@ test('the inbox is a docked panel: the screen stays usable while it is open', as
 });
 
 test('the game is kept on the server across reloads', async ({ page }) => {
-  await page.goto('/');
+  await startNew(page);
   await page.getByRole('button', { name: /Gelen kutusu/ }).click();
   await page.getByRole('button', { name: 'Tümü okundu' }).click();
   await expect(page.getByTestId('unread')).toHaveCount(0);

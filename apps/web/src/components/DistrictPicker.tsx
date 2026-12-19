@@ -4,7 +4,9 @@
  */
 import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
-import { featuredDistricts, gameDistricts, openProvinces } from '../game/geo';
+import { useMemo } from 'react';
+import { byTurkishName, featuredDistricts, gameDistricts, openProvinces } from '../game/geo';
+import { formatCount } from '../game/format';
 import { tr } from '../i18n/tr';
 
 export interface DistrictPickerProps {
@@ -17,6 +19,8 @@ export interface DistrictPickerProps {
   /** Only districts of this province in the list. */
   provinceId?: string | null;
   className?: string;
+  /** A number on a district's shortcut, e.g. the company's plots there; zero shows none. */
+  counts?: Readonly<Record<string, number>>;
 }
 
 export function DistrictPicker({
@@ -26,12 +30,26 @@ export function DistrictPicker({
   allowAll = false,
   provinceId = null,
   className = '',
+  counts = {},
 }: DistrictPickerProps) {
   const { state } = useGame();
-  const featured = featuredDistricts(state, value).filter(
-    (id) => provinceId === null || state.districts[id]?.provinceId === provinceId,
+  // Only plots, projects and opened provinces change these, not the clock.
+  const featured = useMemo(
+    () =>
+      featuredDistricts(state, value).filter(
+        (id) => provinceId === null || state.districts[id]?.provinceId === provinceId,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.plots, state.projects, state.districts, value, provinceId],
   );
-  const provinces = openProvinces(state).filter((p) => provinceId === null || p.id === provinceId);
+  const groups = useMemo(
+    () =>
+      openProvinces(state)
+        .filter((p) => provinceId === null || p.id === provinceId)
+        .map((p) => ({ province: p, districts: gameDistricts(state, p.id).sort(byTurkishName) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.provinces, state.districts, provinceId],
+  );
   return (
     <div className={`district-picker ${className}`}>
       <div className="chips city-tabs" role="radiogroup" aria-label={label}>
@@ -58,6 +76,9 @@ export function DistrictPicker({
           >
             <span className="dot" style={{ background: districtColor(id) }} />
             {state.districts[id]?.name}
+            {(counts[id] ?? 0) > 0 && (
+              <span className="chip-count">{formatCount(counts[id] ?? 0)}</span>
+            )}
           </button>
         ))}
       </div>
@@ -76,15 +97,13 @@ export function DistrictPicker({
             </option>
           )
         )}
-        {provinces.map((p) => (
-          <optgroup key={p.id} label={p.name}>
-            {gameDistricts(state, p.id)
-              .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
-              .map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
+        {groups.map(({ province, districts }) => (
+          <optgroup key={province.id} label={province.name}>
+            {districts.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
           </optgroup>
         ))}
       </select>

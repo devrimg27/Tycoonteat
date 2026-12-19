@@ -19,6 +19,8 @@ test('link an email, then the same game opens on a new device', async ({ page, b
   const other = await browser.newContext({ baseURL: info.project.use.baseURL! });
   const device = await other.newPage();
   await device.goto('/#/sirketim/hesap');
+  // A first visit asks for a company and a start province before anything else.
+  await device.getByRole('button', { name: 'Başla' }).click();
   await expect(device.getByTestId('cash')).toHaveText('₺10\u00a0Mn');
   const login = device.getByTestId('login-form');
   await login.getByLabel('E-posta').fill(email);

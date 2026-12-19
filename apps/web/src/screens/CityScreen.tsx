@@ -198,6 +198,10 @@ export function CityScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state.districts, state.plots, state.projects, state.buildings, state.units],
   );
+  const plotCounts = useMemo(
+    () => Object.fromEntries(summaries.map((d) => [d.id, d.plots])),
+    [summaries],
+  );
   // District cards for the districts the company works in (and the one on screen).
   const shown = new Set(featuredDistricts(state, districtId));
   const steps = useMemo(
@@ -221,6 +225,7 @@ export function CityScreen() {
           <DistrictPicker
             value={districtId}
             label={tr.city.districts}
+            counts={plotCounts}
             onChange={(id) => {
               if (id === null) return;
               setDistrictId(id);

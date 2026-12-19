@@ -3,7 +3,7 @@
  * closed) and can be tapped; with `focus` the map zooms into one province and shows its districts
  * as markers, with the company's plots and sites on them.
  */
-import type { KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { PROVINCE_OUTLINES, TURKEY_VIEWBOX } from '../assets/map/turkey';
 import { districtPoints, provinceBox, type ProvinceStatus } from '../game/geo';
 
@@ -34,6 +34,27 @@ export interface TurkeyMapProps {
   onSelectDistrict?: (districtId: string) => void;
 }
 
+/** Width in screen pixels assumed until the map has been measured (the Arsalar side column). */
+const DEFAULT_WIDTH = 300;
+
+/** The drawn width of an element in screen pixels, kept up to date as it resizes. */
+function useWidth(ref: React.RefObject<Element | null>): number {
+  const [width, setWidth] = useState(DEFAULT_WIDTH);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el === null || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setWidth(w);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
+
 function onEnter(event: KeyboardEvent, action: () => void) {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
@@ -53,12 +74,24 @@ export function TurkeyMap({
   onSelectDistrict,
 }: TurkeyMapProps) {
   const box = focus === null ? TURKEY_VIEWBOX : provinceBox(focus);
-  // Marker and label sizes follow the zoom so they look the same at any scale.
+  // Strokes follow the zoom so borders look the same at any scale.
   const scale = box.width / TURKEY_VIEWBOX.width;
+  const svg = useRef<SVGSVGElement>(null);
+  /** Map units per screen pixel: markers and labels keep their size on screen at any zoom. */
+  const px = box.width / useWidth(svg);
   const byId = new Map(districts.map((d) => [d.id, d]));
-  const points = focus === null ? [] : districtPoints(focus);
+  // Busy and selected markers last, so they are drawn (and tapped) above their neighbours.
+  const rank = (id: string) => {
+    const d = byId.get(id);
+    if (d === undefined) return 0;
+    if (id === selectedDistrict) return 2;
+    return d.ownedPlots > 0 || d.activeSites > 0 ? 1 : 0;
+  };
+  const points =
+    focus === null ? [] : districtPoints(focus).sort((a, b) => rank(a.id) - rank(b.id));
   return (
     <svg
+      ref={svg}
       className={`turkey-map${focus === null ? '' : ' zoomed'}`}
       viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
       role="group"
@@ -91,7 +124,7 @@ export function TurkeyMap({
           >
             <path d={path} strokeWidth={0.6 * scale} />
             {focus === null && state !== 'locked' && (
-              <circle cx={lx} cy={ly} r={3.2} className="map-province-dot" />
+              <circle cx={lx} cy={ly} r={3 * px} strokeWidth={px} className="map-province-dot" />
             )}
           </g>
         );
@@ -101,7 +134,7 @@ export function TurkeyMap({
         if (d === undefined) return null;
         const selected = selectedDistrict === d.id;
         const busy = d.ownedPlots > 0 || d.activeSites > 0;
-        const r = (busy || selected ? 4.4 : 3.2) * scale;
+        const r = (busy || selected ? 6.5 : 5) * px;
         return (
           <g
             key={d.id}
@@ -114,16 +147,16 @@ export function TurkeyMap({
             onKeyDown={(event) => onEnter(event, () => onSelectDistrict?.(d.id))}
             transform={`translate(${p.x} ${p.y})`}
           >
-            <circle r={r} strokeWidth={0.9 * scale} />
+            <circle r={r} strokeWidth={1.2 * px} />
             {d.activeSites > 0 && (
               <path
                 d={`M${-r * 0.5} ${r * 0.5} V${-r * 0.6} H${r * 0.6}`}
-                strokeWidth={0.8 * scale}
+                strokeWidth={1.2 * px}
                 className="map-crane-mark"
               />
             )}
             {(selected || busy) && (
-              <text y={-r - 2.2 * scale} fontSize={9 * scale} className="map-district-label">
+              <text y={-r - 3 * px} fontSize={13 * px} className="map-district-label">
                 {d.name}
               </text>
             )}
@@ -136,7 +169,9 @@ export function TurkeyMap({
             <text
               key={`label-${id}`}
               x={lx}
-              y={ly - 6}
+              y={ly - 5 * px}
+              fontSize={12 * px}
+              strokeWidth={3 * px}
               className="map-province-label"
               aria-hidden="true"
             >

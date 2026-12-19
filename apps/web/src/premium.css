@@ -1247,6 +1247,10 @@ td.bad,
   border-radius: 10px;
 }
 
+.turkey-map.zoomed {
+  aspect-ratio: 4 / 3;
+}
+
 .map-sea {
   fill: #163a44;
 }
@@ -1304,7 +1308,6 @@ td.bad,
 .map-province-dot {
   fill: #fff6ea;
   stroke: #24180f;
-  stroke-width: 0.8;
   pointer-events: none;
 }
 
@@ -1317,11 +1320,6 @@ td.bad,
   stroke: #1a120c;
   stroke-linejoin: round;
   pointer-events: none;
-}
-
-.map-province-label {
-  font-size: 15px;
-  stroke-width: 3.5px;
 }
 
 .map-district-label {
@@ -1542,4 +1540,13 @@ td.bad,
   .start-side p.muted {
     font-size: 11px;
   }
+}
+
+/* A closed province: its card takes the place of the plot list. */
+.locked-province .empty {
+  padding: 8px;
+}
+
+.locked-province .province-card {
+  max-width: 560px;
 }

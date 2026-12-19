@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { applyBp, formatTL, titleDeedFee } from '@tycoon/economy';
 import { makeOffer, newGame, type GameState, type Plot } from '@tycoon/game-core';
-import { milestonesSeen, openWithSave } from './fixtures';
+import { milestonesSeen, openWithSave, showDistrict } from './fixtures';
 
 /** A fresh company with enough cash for any plot. */
 function freshGame(): GameState {
@@ -24,6 +24,7 @@ function sliderOffer(ask: bigint, bp: number): bigint {
 
 async function openDeal(page: Page, state: GameState, plot: Plot): Promise<void> {
   await openWithSave(page, state, undefined, '#/arsalar');
+  await showDistrict(page, plot.districtId);
   await page.getByTestId(`plot-${plot.id}`).getByRole('button', { name: 'Pazarlık et' }).click();
   await expect(page.getByTestId('owner-line')).toBeVisible();
 }

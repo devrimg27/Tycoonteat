@@ -28,7 +28,7 @@ test('a hired general manager starts a project; policy and digest', async ({ pag
   const idle = Object.values(state.plots).find(
     (p) => p.owner === 'player' && p.projectId === null,
   )!;
-  expect(idle.districtId).toBe('atasehir');
+  expect(idle.districtId).toBe('istanbul-atasehir');
   await openWithSave(page, state, undefined, '#/sirketim/yonetim');
   await expect(page.getByText('Henüz yöneticin yok.', { exact: false })).toBeVisible();
   const candidate = page.getByTestId(/^candidate-/);
@@ -39,7 +39,7 @@ test('a hired general manager starts a project; policy and digest', async ({ pag
 
   const manager = page.getByTestId(/^manager-/);
   await expect(manager).toContainText('Ece Polat');
-  await expect(manager.getByRole('combobox')).toHaveValue('atasehir');
+  await expect(manager.getByRole('combobox')).toHaveValue('istanbul-atasehir');
   // The manager went straight to work on the idle Ataşehir plot.
   const saved = await savedState(page);
   const started = Object.values(saved.projects).filter((p) => p.managerId !== null);
@@ -68,7 +68,7 @@ test('a hired general manager starts a project; policy and digest', async ({ pag
   await modes.getByRole('button', { name: 'Elde tut' }).click();
   await form.getByRole('button', { name: 'Kaydet' }).click();
   await expect
-    .poll(async () => (await savedState(page)).policies['atasehir'])
+    .poll(async () => (await savedState(page)).policies['istanbul-atasehir'])
     .toMatchObject({ subcontractors: ['standard', 'premium'], saleModes: ['presale'] });
   await page.reload();
   await page.getByRole('radio', { name: 'Ataşehir' }).click();

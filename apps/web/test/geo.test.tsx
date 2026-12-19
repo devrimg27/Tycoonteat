@@ -19,6 +19,7 @@ import {
   featuredDistricts,
   gameDistricts,
   openProvinces,
+  ZOOM_ASPECT,
   provinceBox,
   provinceOutline,
   provinceStatus,
@@ -83,11 +84,14 @@ function rich(): GameState {
 describe('map helpers', () => {
   it('frames a province at the map’s aspect ratio, and the whole map for unknown ids', () => {
     const box = provinceBox('istanbul');
-    expect(box.width / box.height).toBeCloseTo(TURKEY_VIEWBOX.width / TURKEY_VIEWBOX.height);
+    expect(box.width / box.height).toBeCloseTo(ZOOM_ASPECT);
     expect(box.width).toBeLessThan(TURKEY_VIEWBOX.width / 4);
     // A tall province widens its box instead.
     const tall = provinceBox('hatay');
-    expect(tall.width / tall.height).toBeCloseTo(TURKEY_VIEWBOX.width / TURKEY_VIEWBOX.height);
+    expect(tall.width / tall.height).toBeCloseTo(ZOOM_ASPECT);
+    // Turkey's own shape when asked.
+    const wide = provinceBox('istanbul', 0.12, TURKEY_VIEWBOX.width / TURKEY_VIEWBOX.height);
+    expect(wide.width / wide.height).toBeCloseTo(TURKEY_VIEWBOX.width / TURKEY_VIEWBOX.height);
     expect(provinceBox('atlantis')).toEqual(TURKEY_VIEWBOX);
     expect(provinceOutline('atlantis')).toBe('');
     // Every district marker of a province lies in its box.
@@ -218,6 +222,31 @@ describe('a new player', () => {
     const game = [...server.games.values()][0]!.state;
     expect(game.company.name).toBe('Bayburt İnşaat');
     expect(game.provinces.start).toBe('bayburt');
+  });
+
+  it('keeps the choice when the server cannot be reached, so a retry does not ask again', async () => {
+    const server = memoryServer();
+    render(
+      <GameProvider
+        server={server}
+        tokens={memoryTokens()}
+        localSave={memorySave(null)}
+        storage={memoryStorage()}
+        askStart
+      >
+        <MarketProvider connect={quietFeed}>
+          <App />
+        </MarketProvider>
+      </GameProvider>,
+    );
+    await screen.findByRole('heading', { name: 'Şirketini kur' });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'izmir' } });
+    server.failNext(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Başla' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tekrar dene' }));
+    await screen.findByTestId('cash');
+    expect(screen.queryByRole('heading', { name: 'Şirketini kur' })).toBeNull();
+    expect([...server.games.values()][0]!.state.provinces.start).toBe('izmir');
   });
 });
 

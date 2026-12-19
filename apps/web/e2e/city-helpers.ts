@@ -74,7 +74,7 @@ export async function tapLot(
   page: Page,
   state: GameState,
   pick: (lot: CityLot) => boolean,
-  districtId = 'kadikoy',
+  districtId = 'istanbul-kadikoy',
 ): Promise<CityLot> {
   const lots = districtLots(state, districtId);
   const picked = lots.filter(pick);
