@@ -12,6 +12,67 @@ import { isoPoint, lotHeight, type CityLot } from './scene';
 
 /** Gap in world pixels between the top of what stands on a lot and its tag. */
 const LIFT = 12;
+/** Screen pixels kept free around a tag. */
+const TAG_GAP = 3;
+
+/** A tag on screen: its anchor (bottom centre), size and how much it matters. */
+export interface TagBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Higher is shown first. */
+  priority: number;
+}
+
+/**
+ * Which tags to show so that none covers another: greedy by priority (then list order), keeping a
+ * tag only if its box is clear of every tag kept so far. Tags hang above their anchor point.
+ */
+export function keepTags(tags: readonly TagBox[]): boolean[] {
+  const order = tags
+    .map((tag, i) => ({ tag, i }))
+    .sort((a, b) => b.tag.priority - a.tag.priority || a.i - b.i);
+  const kept: { l: number; r: number; t: number; b: number }[] = [];
+  const keep = tags.map(() => false);
+  for (const { tag, i } of order) {
+    const box = {
+      l: tag.x - tag.w / 2 - TAG_GAP,
+      r: tag.x + tag.w / 2 + TAG_GAP,
+      t: tag.y - tag.h - TAG_GAP,
+      b: tag.y + TAG_GAP,
+    };
+    if (kept.every((k) => box.r <= k.l || box.l >= k.r || box.b <= k.t || box.t >= k.b)) {
+      kept.push(box);
+      keep[i] = true;
+    }
+  }
+  return keep;
+}
+
+/** Priority of a tag: the selected lot, then sites, then buildings earning rent, then the rest. */
+function tagPriority(el: HTMLElement): number {
+  if (el.classList.contains('selected')) return 3;
+  if (el.classList.contains('site')) return 2;
+  return el.classList.contains('earning') ? 1 : 0;
+}
+
+/**
+ * Hides the tags that would cover others at zoom `scale` (relative places only change with the
+ * zoom, so panning never needs this). Hidden tags keep their size, so they can be measured.
+ */
+export function declutterTags(root: HTMLElement, scale: number): void {
+  const els = [...root.querySelectorAll<HTMLElement>('.city-label')];
+  const tags = els.map((el) => ({
+    x: Number(el.style.getPropertyValue('--wx')) * scale,
+    y: Number(el.style.getPropertyValue('--wy')) * scale,
+    w: el.offsetWidth,
+    h: el.offsetHeight,
+    priority: tagPriority(el),
+  }));
+  const keep = keepTags(tags);
+  els.forEach((el, i) => el.classList.toggle('culled', keep[i] !== true));
+}
 
 export const CityLabels = memo(function CityLabels({
   lots,
@@ -30,7 +91,7 @@ export const CityLabels = memo(function CityLabels({
           return (
             <div
               key={lot.plotId}
-              className={`city-label${site ? ' site' : ''}${lot.plotId === selected ? ' selected' : ''}`}
+              className={`city-label${site ? ' site' : ''}${lot.earning ? ' earning' : ''}${lot.plotId === selected ? ' selected' : ''}`}
               data-testid={`city-label-${lot.plotId}`}
               style={
                 {

@@ -10,7 +10,11 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
-    "e2e": "playwright test --trace off"
+    "e2e": "playwright test --trace off",
+    "app:build": "vite build -c vite.app.config.ts && cap sync",
+    "app:icons": "node scripts/build-icons.ts",
+    "android:debug": "pnpm app:build && cd android && ./gradlew assembleDebug",
+    "ios:sim": "pnpm app:build && cd ios/App && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -derivedDataPath build build"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",

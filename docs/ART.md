@@ -57,6 +57,38 @@ JSON stores it as a fraction of the frame (`"anchor": { "x": …, "y": … }`).
 | `crane-jib`       | 160 × 56 | 44, 8       | Crane jib; the anchor is the slewing point on top of the mast         |
 | `tree`            | 30 × 42  | 15, 38      | Tree (anchor at the trunk's foot); two per park tile                  |
 
+Neighbourhood and life (visual pass before Part 12): the rest of the district around the
+player's lots, rival towers, plots for sale, traffic and small effects.
+
+| Frame           | Size     | Anchor (px) | Drawn                                                             |
+| --------------- | -------- | ----------- | ----------------------------------------------------------------- |
+| `tile-yard`     | 128 × 64 | 64, 32      | Garden ground of a house                                          |
+| `tile-parking`  | 128 × 64 | 64, 32      | Open car park (parked cars are drawn on it)                       |
+| `lot-sale`      | 128 × 64 | 64, 32      | A plot for sale on the market (fenced, with a sign on top)        |
+| `sale-sign`     | 38 × 42  | 19, 40      | "SATILIK" sign on a for-sale plot                                 |
+| `house-body`    | 76 × 74  | 38, 55      | Two-storey house, tinted per variant                              |
+| `house-roof`    | 80 × 52  | 40, 32      | Hip roof on `house-body`                                          |
+| `shop-floor`    | 96 × 72  | 48, 47      | Shop ground floor (shops and apartment blocks)                    |
+| `balcony-floor` | 96 × 72  | 48, 47      | Apartment floor with balconies                                    |
+| `glass-floor`   | 96 × 72  | 48, 47      | Curtain-wall floor of a rival holding's tower                     |
+| `flag`          | 20 × 34  | 2, 32       | Flag on a rival tower's roof, tinted with the rival's colour      |
+| `car-x`         | 30 × 26  | 15, 15      | Car driving along `gx` (tinted; mirrored for the other direction) |
+| `car-y`         | 30 × 26  | 15, 15      | Car driving along `gy`                                            |
+| `bus-x`         | 60 × 50  | 30, 34      | Bus along `gx`                                                    |
+| `bus-y`         | 60 × 50  | 30, 34      | Bus along `gy`                                                    |
+| `bush`          | 22 × 16  | 11, 12      | Bush on grass tiles without a tree                                |
+| `lamp`          | 12 × 40  | 6, 38       | Street lamp                                                       |
+| `puff`          | 28 × 20  | 14, 10      | Dust puff over an active site                                     |
+| `coin`          | 22 × 22  | 11, 11      | Gold coin rising over a building that earns rent                  |
+| `spark`         | 14 × 14  | 7, 7        | Spark when a construction finishes                                |
+
+The sky over the Bosphorus behind the district is one SVG, `apps/web/src/assets/city/backdrop.svg`
+(1600 × 420, shore line at the bottom). The Pixi scene draws it as a tiling sprite, with a flat
+sky fill above it. Its bottom is pinned to the district's far corner, so it zooms with the camera
+and pans with a 0.6 parallax. Below 0.45 zoom it stops shrinking. Keep the `width` and `height`
+attributes on the SVG root: without them the browser loads it at its default size of 300 × 150,
+and the band repeats.
+
 ### How a lot is drawn
 
 | Stage       | Ground      | On top                                                                                 |
@@ -71,6 +103,20 @@ JSON stores it as a fraction of the frame (`"anchor": { "x": …, "y": … }`).
 Floors drawn = the project's gross area over 40 % of the plot, at most the zoning limit and at
 most 14. The jib slews by scaling `crane-jib` horizontally between −1 and 1; it is drawn in a
 layer above the city, so it may pass in front of a tall building standing in front of its crane.
+
+## App icons and splash screens
+
+The Android and iOS icons, adaptive-icon layers, splash screens and the status-bar notification
+icon are drawn by `apps/web/scripts/build-icons.ts` (`pnpm --filter @tycoon/web app:icons`) into
+the native projects at the platforms' own names and sizes:
+
+- Android: `android/app/src/main/res/mipmap-*/ic_launcher*.png` (48 dp; adaptive foreground
+  108 dp with the mark inside the middle 66 dp, background colour `#1A120C`),
+  `drawable-{land,port}-*/splash.png`, `drawable-*/ic_stat_notify.png` (24 dp, white on clear).
+- iOS: `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` (1024 × 1024, no
+  transparency) and `Splash.imageset/splash-2732x2732*.png`.
+
+Real art replaces these files with the same names and sizes.
 
 ## Other placeholder art
 

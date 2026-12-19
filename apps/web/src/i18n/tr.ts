@@ -705,7 +705,7 @@ export const tr = {
     contracts: (n: number) => `${n} ihale işi tamamlandı ve ödendi`,
     problems: (n: number) => `${n} sorun seni bekliyor (şikâyet, kusur, gecikmiş ödeme)`,
     siteEvents: (n: number) => `${n} şantiye olayı yaşandı`,
-    quiet: 'Sakin geçti, önemli bir şey olmadı.',
+    quiet: 'Yeni satış, teslim ya da şantiye olayı yok.',
     close: 'Devam et',
   },
   notify: {

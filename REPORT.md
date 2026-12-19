@@ -850,3 +850,92 @@ pnpm --filter @tycoon/server dev               # API + market, stock and tender 
 pnpm --filter @tycoon/web dev                  # http://localhost:5173/#/zenginler, #/piyasa/borsa, #/piyasa/ihale, #/sirketim/finans
 pnpm --filter @tycoon/web e2e
 ```
+
+## Part 12 — mobile app
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Capacitor wrapper** (`apps/web/capacitor.config.ts`, `apps/web/android`, `apps/web/ios`): app id `com.tycoonteat.zenginler`, name "En Zenginler".
+  - Landscape lock: Android `sensorLandscape`; iOS landscape left and right only, on phone and iPad.
+  - Safe areas: `viewport-fit=cover`, and the app shell pads with `env(safe-area-inset-*)`, so nothing sits under the notch or the gesture bar.
+  - Splash screen in the game colours (espresso + gold). It hides when the first screen is ready.
+  - Placeholder icons and splash images drawn by code (`pnpm app:icons`, `scripts/build-icons.ts`): Android launcher, round and adaptive icons, the notification icon, all splash densities, and the iOS app icon and splash.
+  - Android back button: it first closes a lot card or the inbox, then goes up a level, then to Şehrim, and then leaves the app.
+- **Native bridge** (`src/native/`): `deviceBridge()` picks the Capacitor bridge in the app and the web bridge in a browser. Both entry points use it.
+- **Coming back ("sen yokken")**: when the app comes back to the front, or is opened again after being closed, it fetches the state. Within 2 seconds it shows the card with the game days passed, the cash and net-worth change, and what happened (rent, sales, finished sites, events). The last-seen time is kept in IndexedDB.
+- **Opt-in local notifications** (Şirketim → Hesap → Bildirimler): off by default. Turning it on asks for permission; when allowed, a notice is scheduled for each construction's finish time. The schedule follows every state change, and turning it off cancels all notices. If the permission is denied or later taken away, the card says so and switches itself off. In a browser the card says notices are for the mobile app.
+- **Delta sync on the client**: the client sends `x-sync-base` and applies the server's patch to the state it holds (up to 4 bases per session and slot). If it does not hold that base, it fetches the full state.
+- **Build scripts** (`apps/web/package.json`):
+  - `pnpm app:build`: web build plus `cap sync`;
+  - `pnpm android:debug`: debug APK;
+  - `pnpm ios:sim`: iOS simulator build, which needs a Mac with Xcode.
+- **docs/RELEASE.md** covers:
+  - which server the app talks to;
+  - the build commands;
+  - release signing for Android (upload key, Play App Signing) and iOS (team, archive), with no keys in git;
+  - a pre-store checklist;
+  - the checks to do on a real phone.
+- **Visual pass**, done during this part at the user's request:
+  - warm espresso and gold theme instead of navy;
+  - a golden-hour sky and Bosphorus backdrop drawn in the Pixi scene, which moves with the camera with parallax;
+  - floating site tags that move with the camera, let taps through and hide when they would cover each other;
+  - a far-zoom level of detail that leaves out cars and effects;
+  - fixes to readability, buttons, tables and the phone rail.
+
+**Debug APK:** `apps/web/android/app/build/outputs/apk/debug/app-debug.apk`, built here with `pnpm android:debug`.
+
+- `aapt` shows package `com.tycoonteat.zenginler`, label "En Zenginler", landscape, and the INTERNET and POST_NOTIFICATIONS permissions.
+- No server is deployed yet, so this APK runs the on-device build: the same game rules and the same screens, with the state kept on the phone.
+- Pointing it at a server is one variable, `VITE_API_URL` (see RELEASE.md).
+- The APK is not committed (`*.apk` is ignored). It is attached to a GitHub release instead.
+
+**Tests**
+
+| Suite              | Result                              |
+| ------------------ | ----------------------------------- |
+| packages/economy   | 241 passed                          |
+| packages/game-core | 242 passed                          |
+| apps/server        | 74 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 121 passed                          |
+| Playwright e2e     | 80 passed (40 tests × 2 viewports)  |
+
+- New web unit tests:
+  - `native.test.tsx`: back button, web and device bridges, notices, IndexedDB last-seen, the notification card, and the "sen yokken" card (shown on resume within 2 s, and after a restart);
+  - `sync.test.tsx`: patches applied, sessions and slots kept apart, refetch on an unknown base, error answers;
+  - `city.test.ts`: the tag declutter.
+- New e2e `resume.spec.ts`: hide the page, move the server clock 30 days, show the page, and the card is visible within 2 s with the right day and money.
+
+**Coverage:** packages/economy 100 % statements, branches, functions and lines. packages/game-core 100 % statements, functions and lines, and 99.78 % branches.
+
+**Screenshots** (`reports/part-12/`, every screen in `1280x720` and `844x390`, 102 images, checked visually):
+
+- `sen-yokken-*` is the new card.
+- The new notification card is in `sirketim-hesap-*`.
+- All other screens were retaken in the new theme.
+
+**Emulator screenshots:** these could not be taken. The build container has no hardware virtualisation (no KVM), so the Android emulator cannot run, and there is no Mac for the iOS simulator. The 844x390 phone-landscape screenshots come from the same web code in Chromium. The checks to do on a real phone are listed in docs/RELEASE.md, "Checks on a real phone".
+
+**Known limits**
+
+- No emulator run and no iOS build here, for the reasons above.
+- The debug APK ships the on-device build because no server is deployed. Cloud save, the shared markets and the rich list need a deployed server and `VITE_API_URL`.
+- Notices are local: they are scheduled from the state the phone last saw. A change made on another device reaches this phone's schedule at the next sync.
+- The Arsalar district map is still the old light placeholder. The Turkey map stage replaces it.
+- City panning at 4× CPU slowdown runs at about 49 fps on desktop with the new sky and tags. The floor is 45, and it was about 58 before the visual pass. Phone landscape stays at 59–60 fps.
+- Release signing is documented only. No real keys are used or stored.
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+# Android debug APK (needs JDK 21 and the Android SDK; ANDROID_HOME=/path/to/sdk)
+cd apps/web && pnpm android:debug        # -> android/app/build/outputs/apk/debug/app-debug.apk
+# iOS simulator build (Mac with Xcode only)
+cd apps/web && pnpm ios:sim
+# Icons and splash images
+cd apps/web && pnpm app:icons
+```

@@ -2,7 +2,14 @@
 import { test } from '@playwright/test';
 import { checkMilestones, newGame, type GameState } from '@tycoon/game-core';
 import { openCity, tapLot } from './city-helpers';
-import { cityState, managedState, midGameState, milestonesSeen, openWithSave } from './fixtures';
+import {
+  cityState,
+  clock,
+  managedState,
+  midGameState,
+  milestonesSeen,
+  openWithSave,
+} from './fixtures';
 
 const SCREENS = [
   ['sehrim', '#/sehrim'],
@@ -304,5 +311,25 @@ test.describe('screenshots', () => {
     await page.getByRole('button', { name: 'Tümünü göster' }).click();
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${OUT}/sehrim-200-bina-${size}.png` });
+  });
+
+  test('coming back: the "sen yokken" card', async ({ page }, info) => {
+    const size = info.project.name === 'desktop' ? '1280x720' : '844x390';
+    await openWithSave(page, midGameState());
+    await page.getByTestId('cash').waitFor();
+    const visible = (v: boolean) =>
+      page.evaluate((on) => {
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          get: () => (on ? 'visible' : 'hidden'),
+        });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, v);
+    await visible(false);
+    await clock({ addMs: 30 * 60_000 });
+    await visible(true);
+    await page.getByTestId('away-card').waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}/sen-yokken-${size}.png` });
   });
 });

@@ -7,3 +7,5 @@ test-results/
 .vite/
 backups/
 dist-demo/
+dist-app/
+*.apk

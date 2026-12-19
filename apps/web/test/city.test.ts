@@ -1,3 +1,4 @@
+import { keepTags } from '../src/city/CityLabels';
 import { describe, expect, it } from 'vitest';
 import {
   advance,
@@ -429,5 +430,22 @@ describe('projection, camera and hit-testing', () => {
     // A tower in front hides the lot behind it.
     const tower = lot(2, 2, 'finished', 10);
     expect(lotAt([back, tower], f.x, f.y - 80)).toBe(tower);
+  });
+});
+
+describe('keepTags', () => {
+  const tag = (x: number, y: number, priority = 0) => ({ x, y, w: 40, h: 20, priority });
+
+  it('keeps tags that do not touch and drops the later of two that cover each other', () => {
+    expect(keepTags([tag(0, 0), tag(100, 0), tag(10, 5)])).toEqual([true, true, false]);
+  });
+
+  it('lets the more important tag win whatever the order', () => {
+    expect(keepTags([tag(0, 0), tag(10, 5, 3)])).toEqual([false, true]);
+  });
+
+  it('keeps tags stacked with room between them, and nothing from nothing', () => {
+    expect(keepTags([tag(0, 0), tag(0, 30)])).toEqual([true, true]);
+    expect(keepTags([])).toEqual([]);
   });
 });

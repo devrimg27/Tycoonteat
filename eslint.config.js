@@ -11,6 +11,11 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/playwright-report/**',
       '**/test-results/**',
+      // Capacitor's generated native projects and the app's web build.
+      '**/android/**',
+      '**/ios/**',
+      '**/dist-app/**',
+      '**/dist-demo/**',
     ],
   },
   js.configs.recommended,

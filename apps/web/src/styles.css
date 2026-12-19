@@ -1910,7 +1910,7 @@ td .dot {
   color: var(--terracotta);
 }
 
-.quote {
+.price-quote {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1918,7 +1918,7 @@ td .dot {
   font-variant-numeric: tabular-nums;
 }
 
-.quote strong {
+.price-quote strong {
   font-size: 13px;
 }
 

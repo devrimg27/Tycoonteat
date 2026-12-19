@@ -84,9 +84,9 @@ function Pricing({ state, project }: { state: GameState; project: Project }) {
               </button>
             </div>
             {q.left === 0 ? (
-              <span className="muted small quote">{tr.sales.noneLeft}</span>
+              <span className="muted small price-quote">{tr.sales.noneLeft}</span>
             ) : (
-              <span className="quote">
+              <span className="price-quote">
                 <strong>{formatTL(q.price)}</strong>
                 <span className="muted small">{tr.sales.sellsIn(q.days)}</span>
               </span>

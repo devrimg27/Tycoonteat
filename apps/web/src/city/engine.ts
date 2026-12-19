@@ -3,7 +3,16 @@
  * buildings, cranes) from one sprite atlas, owns the camera (drag to pan, wheel / pinch / buttons
  * to zoom) and reports taps as world points. Nothing here decides game state.
  */
-import { Application, Assets, Container, Sprite, type Spritesheet, type Texture } from 'pixi.js';
+import {
+  Application,
+  Assets,
+  Container,
+  Sprite,
+  Texture,
+  TilingSprite,
+  type Spritesheet,
+} from 'pixi.js';
+import backdropUrl from '../assets/city/backdrop.svg';
 import type { Quality } from '@tycoon/economy';
 import {
   FLOOR_H,
@@ -24,6 +33,21 @@ import {
 
 /** Atlas files (see docs/ART.md); replacing them swaps the art. */
 export const ATLAS_URL = `${import.meta.env.BASE_URL}art/city/atlas.json`;
+
+/**
+ * The sky over the Bosphorus behind the district (assets/city/backdrop.svg, 1600 x 420, shore at
+ * the bottom). Its shore is pinned just below the district's far corner, it drifts at 60 % of the
+ * camera (parallax) and stops shrinking below a zoom of 0.45. Drawn in the same WebGL frame as the
+ * city, so panning costs one textured quad.
+ */
+const BACKDROP_H = 420;
+const BACKDROP_MIN_SCALE = 0.45;
+const BACKDROP_OVERLAP = 70;
+const BACKDROP_PARALLAX = 0.6;
+/** Sky colour above the backdrop art (its top colour). */
+const SKY_TINT = 0xe9855a;
+/** World y of the district's far corner. */
+const HORIZON_Y = -TILE_H / 2;
 
 /** Wall colour multiplier per project quality. */
 const QUALITY_TINT: Record<Quality, number> = {
@@ -47,6 +71,11 @@ const LANE = 0.17;
 /** How often a site puffs dust and an earning building shows a coin (ms). */
 const PUFF_EVERY_MS = 900;
 const COIN_EVERY_MS = 2_600;
+/**
+ * Below this zoom cars and effects are a few pixels wide: they are neither drawn nor moved, which
+ * keeps a large district smooth when the whole of it is on screen.
+ */
+const DETAIL_SCALE = 0.4;
 /** Most effect sprites alive at once. */
 const MAX_EFFECTS = 60;
 /** Pixels the pointer may move before a press becomes a drag instead of a tap. */
@@ -148,12 +177,24 @@ export class CityEngine {
   private frame = 0;
   private craneStep = -1;
   private destroyed = false;
+  /** Cars and effects are drawn and moved (see DETAIL_SCALE). */
+  private detail = true;
   private readonly detach: () => void;
 
-  private constructor(app: Application, sheet: Spritesheet, events: EngineEvents) {
+  private readonly skyFill = new Sprite(Texture.WHITE);
+  private readonly backdrop: TilingSprite;
+
+  private constructor(
+    app: Application,
+    sheet: Spritesheet,
+    backdrop: Texture,
+    events: EngineEvents,
+  ) {
     this.app = app;
     this.sheet = sheet;
     this.events = events;
+    this.skyFill.tint = SKY_TINT;
+    this.backdrop = new TilingSprite({ texture: backdrop, width: 1, height: BACKDROP_H });
     this.select = this.sprite('tile-select');
     this.select.visible = false;
     this.world.addChild(
@@ -165,7 +206,7 @@ export class CityEngine {
       this.effects,
     );
     this.marks.addChild(this.select);
-    app.stage.addChild(this.world);
+    app.stage.addChild(this.skyFill, this.backdrop, this.world);
     this.detach = this.listen(app.canvas);
   }
 
@@ -188,8 +229,11 @@ export class CityEngine {
     app.stage.eventMode = 'none';
     app.stage.interactiveChildren = false;
     try {
-      const sheet = await Assets.load<Spritesheet>(ATLAS_URL);
-      return new CityEngine(app, sheet, events);
+      const [sheet, backdrop] = await Promise.all([
+        Assets.load<Spritesheet>(ATLAS_URL),
+        Assets.load<Texture>({ src: backdropUrl, data: { resolution: 2 } }),
+      ]);
+      return new CityEngine(app, sheet, backdrop, events);
     } catch (error) {
       app.destroy(true);
       throw error;
@@ -625,8 +669,30 @@ export class CityEngine {
     this.view = view;
     this.world.scale.set(view.scale);
     this.world.position.set(view.x, view.y);
+    this.detail = view.scale >= DETAIL_SCALE;
+    this.traffic.visible = this.detail;
+    this.effects.visible = this.detail;
+    this.placeBackdrop(view);
     this.events.onView(view);
     this.requestRender();
+  }
+
+  private placeBackdrop(view: View): void {
+    const width = this.app.renderer.screen.width;
+    const k = Math.max(BACKDROP_MIN_SCALE, view.scale);
+    const height = BACKDROP_H * k;
+    const bottom = view.y + HORIZON_Y * view.scale + BACKDROP_OVERLAP * k;
+    const top = bottom - height;
+    this.backdrop.visible = bottom > 0;
+    this.backdrop.position.set(0, top);
+    this.backdrop.width = width;
+    this.backdrop.height = height;
+    this.backdrop.tileScale.set(k);
+    this.backdrop.tilePosition.set(view.x * BACKDROP_PARALLAX, 0);
+    this.skyFill.visible = top > 0;
+    this.skyFill.position.set(0, 0);
+    this.skyFill.width = width;
+    this.skyFill.height = Math.max(0, top);
   }
 
   /**
@@ -659,7 +725,7 @@ export class CityEngine {
         for (const crane of this.cranes.values()) {
           crane.jib.scale.x = Math.cos(at * CRANE_SPEED + crane.phase);
         }
-        if (this.motion) {
+        if (this.motion && this.detail) {
           this.moveCars(at);
           this.ambient(at);
           this.animateEffects(at);

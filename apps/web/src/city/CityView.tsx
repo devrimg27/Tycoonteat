@@ -4,44 +4,39 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { tr } from '../i18n/tr';
-import { CityLabels } from './CityLabels';
+import { CityLabels, declutterTags } from './CityLabels';
 import { CityEngine } from './engine';
 import {
   lotAt,
   plotNeighbourAt,
-  TILE_H,
   type CityLayout,
   type CityLot,
   type Neighbour,
   type View,
 } from './scene';
 
-/** Below this zoom only the labels of active sites stay, so a large company stays readable. */
+/** Below this zoom only the selected lot keeps its tag, so a large company stays readable. */
 const FAR_SCALE = 0.55;
-/** World y of the district's far corner: the backdrop's shore line is pinned there. */
-const HORIZON_Y = -TILE_H / 2;
 
 /**
- * Moves the sky band and the tag layer with the camera. Only two elements change per frame: the
- * tags sit in one layer that is translated (cheap for the compositor), and their spacing variable
- * (--vs) is only rewritten when the zoom changes, so panning restyles no tag.
+ * Moves the tag layer with the camera: the tags sit in one layer that is translated (cheap for
+ * the compositor), and their spacing variable (--vs) is only rewritten when the zoom changes, so
+ * panning restyles no tag.
  */
 function paintView(el: HTMLElement, v: View): void {
-  const sky = el.querySelector<HTMLElement>('.city-sky');
-  if (sky !== null) {
-    const k = Math.max(0.45, v.scale);
-    sky.style.height = `${Math.max(0, v.y + HORIZON_Y * v.scale + 70 * k)}px`;
-    sky.style.backgroundSize = `${1600 * k}px ${420 * k}px`;
-    sky.style.backgroundPositionX = `${v.x * 0.6}px`;
-  }
   const layer = el.querySelector<HTMLElement>('.city-labels-move');
   if (layer !== null) {
     layer.style.transform = `translate3d(${v.x}px, ${v.y}px, 0)`;
     if (layer.style.getPropertyValue('--vs') !== String(v.scale)) {
       layer.style.setProperty('--vs', String(v.scale));
+      declutterTags(layer, v.scale);
     }
   }
-  el.querySelector('.city-labels')?.setAttribute('data-far', String(v.scale < FAR_SCALE));
+  const labels = el.querySelector('.city-labels');
+  const far = String(v.scale < FAR_SCALE);
+  // Written only on a change: rewriting the attribute restyles every tag.
+  if (labels !== null && labels.getAttribute('data-far') !== far)
+    labels.setAttribute('data-far', far);
 }
 
 export interface CityViewProps {
@@ -133,6 +128,14 @@ export default function CityView({
     }
   }, [status]);
 
+  // New tags (lots changed) or a new selection: decide again which tags fit.
+  useEffect(() => {
+    const layer = host.current?.querySelector<HTMLElement>('.city-labels-move');
+    if (status === 'ready' && layer !== null && layer !== undefined && view.current !== null) {
+      declutterTags(layer, view.current.scale);
+    }
+  }, [status, lots, selected]);
+
   useEffect(() => {
     if (status === 'ready') engine.current?.setSelected(selected);
   }, [status, selected, lots, neighbours]);
@@ -146,7 +149,6 @@ export default function CityView({
       data-testid="city-view"
       data-status={status}
     >
-      <div className="city-sky" aria-hidden="true" />
       {status === 'loading' && <p className="city-status">{tr.city.loading}</p>}
       {status === 'failed' && <p className="city-status">{tr.city.failed}</p>}
       {status === 'ready' && <CityLabels lots={lots} selected={selected} />}
