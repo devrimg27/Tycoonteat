@@ -853,7 +853,7 @@ pnpm --filter @tycoon/web e2e
 
 ## Part 12 — mobile app
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
