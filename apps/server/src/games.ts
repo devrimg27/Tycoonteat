@@ -117,8 +117,16 @@ export async function createGame(
   accountId: string,
   companyName: string,
   nowMs: number,
+  provinceId?: string,
 ): Promise<void> {
-  const state = priced(newGame({ seed: randomInt(0, 2 ** 32), companyName }), await readShared(db));
+  const state = priced(
+    newGame({
+      seed: randomInt(0, 2 ** 32),
+      companyName,
+      ...(provinceId === undefined ? {} : { provinceId }),
+    }),
+    await readShared(db),
+  );
   await db.insert(games).values({
     accountId,
     slot: MAIN,

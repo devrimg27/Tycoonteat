@@ -52,12 +52,17 @@ class FakePlay implements PlayStore {
 const play = new FakePlay();
 const h = useHarness({}, true, { play });
 
-async function buy(token: string, productId: string, platform = 'android') {
+async function buy(token: string, productId: string, platform = 'android', target?: unknown) {
   return h.app.inject({
     method: 'POST',
     url: '/api/store/purchase',
     headers: auth(await sessionToken()),
-    payload: { platform, productId, purchaseToken: token },
+    payload: {
+      platform,
+      productId,
+      purchaseToken: token,
+      ...(target === undefined ? {} : { target }),
+    },
   });
 }
 
@@ -161,6 +166,35 @@ describe('store purchases', () => {
     expect(patron!.untilMs).not.toBeNull();
     expect(oneTime(findProduct('boost_sales_perm')!)).toBe(true);
     expect(oneTime(findProduct('boost_sales_15')!)).toBe(false);
+  });
+
+  it('opens a bought province by size, and a whole region', async () => {
+    // The target must be a province of the size bought; nothing reaches the store otherwise.
+    for (const target of [undefined, 'atlantis', 'ankara']) {
+      expect((await buy('tok-prov-x', 'province_small', 'android', target)).json()).toEqual({
+        error: 'BAD_TARGET',
+      });
+    }
+    expect((await buy('tok-prov-x', 'gold_80', 'android', 'bayburt')).json()).toEqual({
+      error: 'UNKNOWN_FIELD',
+    });
+    play.add('tok-prov-1', 'province_small');
+    const first = await buy('tok-prov-1', 'province_small', 'android', 'bayburt');
+    expect(first.json()).toMatchObject({ granted: 'province_small' });
+    const opened = snapshot(first.body).state;
+    expect(opened.provinces.unlocked).toContain('bayburt');
+    expect(Object.keys(opened.districts).some((id) => id.startsWith('bayburt-'))).toBe(true);
+    // A province is consumed: the same size can be bought again for another province.
+    expect(play.consumed).toContain('tok-prov-1');
+    play.add('tok-prov-2', 'province_small');
+    expect((await buy('tok-prov-2', 'province_small', 'android', 'bayburt')).json()).toEqual({
+      error: 'ALREADY_OWNED',
+    });
+    expect(play.consumed).not.toContain('tok-prov-2');
+    play.add('tok-region', 'region_karadeniz');
+    const region = await buy('tok-region', 'region_karadeniz');
+    expect(snapshot(region.body).state.provinces.unlocked).toContain('trabzon');
+    expect(oneTime(findProduct('region_karadeniz')!)).toBe(false);
   });
 
   it('keeps a grant when the store cannot be told, and tells it on the replay', async () => {

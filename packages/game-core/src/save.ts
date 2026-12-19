@@ -204,23 +204,24 @@ export function migrateV9ToV10(raw: Record<string, unknown>): Record<string, unk
   const rename = (id: unknown): unknown =>
     typeof id === 'string' && LEGACY_DISTRICT_IDS.includes(id) ? `istanbul-${id}` : id;
   const renameAll = (key: string, field: string): Record<string, unknown> => {
-    const items = raw[key] as Record<string, Record<string, unknown>>;
+    // Missing collections stay empty; the shape check after migrating refuses such a save.
+    const items = (raw[key] ?? {}) as Record<string, Record<string, unknown>>;
     return Object.fromEntries(
       Object.entries(items).map(([id, item]) => [id, { ...item, [field]: rename(item[field]) }]),
     );
   };
   const districts: Record<string, Record<string, unknown>> = {};
   for (const [id, d] of Object.entries(
-    raw['districts'] as Record<string, Record<string, unknown>>,
+    (raw['districts'] ?? {}) as Record<string, Record<string, unknown>>,
   )) {
     const renamed = rename(id) as string;
     districts[renamed] = { ...d, id: renamed, provinceId: 'istanbul' };
   }
   const policies: Record<string, unknown> = {};
-  for (const [id, policy] of Object.entries(raw['policies'] as Record<string, unknown>)) {
+  for (const [id, policy] of Object.entries((raw['policies'] ?? {}) as Record<string, unknown>)) {
     policies[rename(id) as string] = policy;
   }
-  const decisions = (raw['decisions'] as Record<string, unknown>[]).map((d) => ({
+  const decisions = ((raw['decisions'] ?? []) as Record<string, unknown>[]).map((d) => ({
     ...d,
     districtId: rename(d['districtId']),
   }));

@@ -112,3 +112,29 @@ export function starterDistrictId(provinceId: string): string {
   for (const d of districts) if (d.population > best.population) best = d;
   return best.id;
 }
+
+/** A district's weight in population draws: its population in whole thousands, at least 1. */
+function populationWeight(district: DistrictSeed): number {
+  return Math.max(1, Math.round(district.population / 1_000));
+}
+
+/** Sum of all district weights: the range [0, POPULATION_WEIGHT) of districtAtPopulation. */
+export const POPULATION_WEIGHT: number = DISTRICTS.reduce((n, d) => n + populationWeight(d), 0);
+
+/**
+ * The district at position `k` of Turkey's population (in thousands), so a uniform draw of `k`
+ * picks a district in proportion to how many people live there (used for state tenders).
+ */
+export function districtAtPopulation(k: number): DistrictSeed {
+  if (!Number.isSafeInteger(k) || k < 0 || k >= POPULATION_WEIGHT) {
+    throw new RangeError(`population index must be in [0, ${POPULATION_WEIGHT}), got ${k}`);
+  }
+  let left = k;
+  let i = 0;
+  // The range check above guarantees the walk ends inside DISTRICTS.
+  while (left >= populationWeight(DISTRICTS[i] as DistrictSeed)) {
+    left -= populationWeight(DISTRICTS[i] as DistrictSeed);
+    i += 1;
+  }
+  return DISTRICTS[i] as DistrictSeed;
+}

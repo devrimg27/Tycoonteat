@@ -18,7 +18,7 @@ const h = useHarness({ checkpointMs: 60_000 });
 const MINUTE = 60_000;
 
 /** A market plot of the district that the company can buy at the asking price right now. */
-function marketPlot(state: GameState, districtId = 'esenyurt'): string {
+function marketPlot(state: GameState, districtId = 'istanbul-esenyurt'): string {
   return Object.values(state.plots).find((p) => {
     if (p.districtId !== districtId || p.owner !== 'market') return false;
     try {

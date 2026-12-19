@@ -53,6 +53,7 @@ export async function redeemPlayPurchase(
   token: string,
   nowMs: number,
   onFinishError: (error: unknown) => void,
+  target?: string,
 ): Promise<PurchaseResult> {
   const hash = tokenHash('android', token);
   const [seen] = await db.select().from(purchases).where(eq(purchases.tokenHash, hash));
@@ -92,7 +93,7 @@ export async function redeemPlayPurchase(
         const row = await lockGame(tx, accountId, MAIN);
         const state = advanced(row, nowMs, await readShared(tx));
         // A refusal throws, which rolls the claim back too: the purchase stays undelivered.
-        const next = grantProduct(state, product.id);
+        const next = grantProduct(state, product.id, target);
         // Not a player action: the version stays, so the player's next action is not refused.
         await store(tx, accountId, next, row.version, nowMs);
         return { version: row.version, serverNowMs: nowMs, state: next };

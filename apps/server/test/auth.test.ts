@@ -43,6 +43,26 @@ describe('guest accounts', () => {
     expect(game.version).toBe(0);
     expect(game.state.company.name).toBe('Test İnşaat');
     expect(game.state.cash).toBe(1_000_000_000n);
+    expect(game.state.provinces).toEqual({ start: 'istanbul', unlocked: ['istanbul'] });
+  });
+
+  it('start in the province the player picks', async () => {
+    const res = await h.app.inject({
+      method: 'POST',
+      url: '/api/auth/guest',
+      payload: { companyName: 'Trabzon Yapı', provinceId: 'trabzon' },
+    });
+    const game = await getGame(h, (res.json() as { token: string }).token);
+    expect(game.state.provinces).toEqual({ start: 'trabzon', unlocked: ['trabzon'] });
+    expect(Object.keys(game.state.districts).every((id) => id.startsWith('trabzon-'))).toBe(true);
+    for (const provinceId of ['atlantis', 5, null]) {
+      const bad = await h.app.inject({
+        method: 'POST',
+        url: '/api/auth/guest',
+        payload: { companyName: 'A', provinceId },
+      });
+      expect(bad.json()).toEqual({ error: 'UNKNOWN_PROVINCE' });
+    }
   });
 
   it('need a company name', async () => {
@@ -150,7 +170,7 @@ describe('Google', () => {
     const first = await h.app.inject({
       method: 'POST',
       url: '/api/auth/google',
-      payload: { idToken, companyName: 'Google İnşaat' },
+      payload: { idToken, companyName: 'Google İnşaat', provinceId: 'izmir' },
     });
     expect(first.statusCode).toBe(200);
     const a = first.json() as { token: string; account: { accountId: string; google: boolean } };
@@ -164,6 +184,7 @@ describe('Google', () => {
       a.account.accountId,
     );
     expect((await getGame(h, a.token)).state.company.name).toBe('Google İnşaat');
+    expect((await getGame(h, a.token)).state.provinces.start).toBe('izmir');
   });
 
   it('links to a guest; refuses a Google id that belongs to someone else', async () => {

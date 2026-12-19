@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { TENDERS, RIVALS } from '@tycoon/economy';
-import { loadGame, saveGame, type GameState } from '@tycoon/game-core';
+import {
+  findDistrict,
+  findProvince,
+  grantProvince,
+  loadGame,
+  saveGame,
+  type GameState,
+} from '@tycoon/game-core';
 import { games, rivals, tenderBids, tenders } from '../src/db/schema';
 import { closeTender, openTender, runTenders, tenderNumber } from '../src/tenders';
 import { auth, getGame, guest, useHarness } from './harness';
@@ -30,6 +37,11 @@ async function bid(token: string, tenderId: number, amount: string | bigint) {
     headers: auth(token),
     payload: { tenderId, amount: String(amount) },
   });
+}
+
+/** Moves a tender to a district (tenders come from all of Turkey). */
+async function placeIn(id: number, districtId: string): Promise<void> {
+  await h.database.db.update(tenders).set({ districtId }).where(eq(tenders.id, id));
 }
 
 async function tender(id: number) {
@@ -67,6 +79,7 @@ describe('tenders', () => {
     const at = (tenderNumber(h.clock.now) + 3) * TENDERS.intervalMs + 5;
     h.clock.now = at;
     const t = (await openTender(db, at))!;
+    await placeIn(t.id, 'istanbul-kadikoy');
     const winner = await guest(h);
     const loser = await guest(h);
     const shy = await guest(h);
@@ -119,6 +132,7 @@ describe('tenders', () => {
     const at = (tenderNumber(h.clock.now) + 2) * TENDERS.intervalMs + 5;
     h.clock.now = at;
     const t = (await openTender(db, at))!;
+    await placeIn(t.id, 'istanbul-kadikoy');
     const broke = await guest(h);
     await patchGame(broke, (s) => ({ ...s, cash: 0n }));
     expect((await bid(broke, t.id, t.floor)).statusCode).toBe(200);
@@ -142,5 +156,25 @@ describe('tenders', () => {
     await db.delete(tenderBids).where(eq(tenderBids.tenderId, lone.id));
     expect((await closeTender(db, lone.id, lone.closesAtMs))!.status).toBe('void');
     expect((await tender(lone.id)).status).toBe('void');
+  });
+
+  it('come from districts all over Turkey and take bids only where the company is', async () => {
+    const db = h.database.db;
+    const base = tenderNumber(h.clock.now) + 10;
+    const opened = [];
+    for (let i = 0; i < 12; i++)
+      opened.push((await openTender(db, (base + i) * TENDERS.intervalMs))!);
+    for (const t of opened) expect(findDistrict(t.districtId)).not.toBeNull();
+    expect(new Set(opened.map((t) => findDistrict(t.districtId)!.provinceId)).size).toBeGreaterThan(
+      1,
+    );
+    const t = opened[0]!;
+    h.clock.now = t.opensAtMs + 1;
+    const bayburt = findProvince('bayburt')!;
+    await placeIn(t.id, bayburt.districtIds[0]!);
+    const player = await guest(h);
+    expect((await bid(player, t.id, t.floor)).json()).toEqual({ error: 'PROVINCE_CLOSED' });
+    await patchGame(player, (s) => grantProvince(s, 'small', 'bayburt'));
+    expect((await bid(player, t.id, t.floor)).json()).toEqual({ ok: true, replayed: false });
   });
 });

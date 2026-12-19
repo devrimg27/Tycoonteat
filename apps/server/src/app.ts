@@ -17,7 +17,7 @@ import {
   isStockSymbol,
   positionLimit,
 } from '@tycoon/economy';
-import { GameError, parseIntent } from '@tycoon/game-core';
+import { GameError, findProvince, parseIntent } from '@tycoon/game-core';
 import type { Config } from './config';
 import type { Db } from './db/client';
 import { accounts } from './db/schema';
@@ -220,11 +220,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     };
   }
 
-  async function newAccount(companyName: string, linked: Partial<typeof accounts.$inferInsert>) {
+  async function newAccount(
+    companyName: string,
+    linked: Partial<typeof accounts.$inferInsert>,
+    provinceId?: string,
+  ) {
     return db.transaction(async (tx) => {
       const [row] = await tx.insert(accounts).values(linked).returning({ id: accounts.id });
       if (row === undefined) throw new Error('account insert returned no row');
-      await createGame(tx, row.id, companyName, now());
+      await createGame(tx, row.id, companyName, now(), provinceId);
       return row.id;
     });
   }
@@ -236,6 +240,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   function companyName(body: unknown): string {
     return text(body, 'companyName', 40).trim() || fail(400, 'BAD_REQUEST');
+  }
+
+  /** The province a new company starts in: optional (İstanbul), else a known province id. */
+  function startProvince(body: unknown): string | undefined {
+    const value = field(body, 'provinceId');
+    if (value === undefined) return undefined;
+    return findProvince(value)?.id ?? fail(400, 'UNKNOWN_PROVINCE');
   }
 
   async function limitLogin(request: FastifyRequest, key: string): Promise<void> {
@@ -256,12 +267,21 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
    * purchase token. Only Google Play is supported; App Store receipts are refused.
    */
   app.post('/api/store/purchase', { preHandler: authenticate }, async (request, reply) => {
-    exactBody(request.body, ['platform', 'productId', 'purchaseToken']);
+    exactBody(request.body, ['platform', 'productId', 'purchaseToken', 'target']);
     const platform = field(request.body, 'platform');
     if (platform === 'ios') fail(501, 'PLATFORM_UNSUPPORTED');
     if (platform !== 'android') fail(400, 'BAD_REQUEST');
     const product = findProduct(field(request.body, 'productId'));
     if (product === null) fail(400, 'UNKNOWN_PRODUCT');
+    // A province is bought by size: the request names which province of that size to open.
+    let target: string | undefined;
+    if (product.type === 'province') {
+      const province = findProvince(field(request.body, 'target'));
+      if (province === null || province.size !== product.size) fail(400, 'BAD_TARGET');
+      target = province.id;
+    } else if (field(request.body, 'target') !== undefined) {
+      fail(400, 'UNKNOWN_FIELD');
+    }
     const token = text(request.body, 'purchaseToken', 4_096);
     if (deps.play === null) fail(503, 'STORE_DISABLED');
     const result = await redeemPlayPurchase(
@@ -272,6 +292,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       token,
       now(),
       (e) => app.log.error(e),
+      target,
     );
     switch (result.kind) {
       case 'granted':
@@ -306,7 +327,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   app.post('/api/auth/guest', async (request) => {
-    const id = await newAccount(companyName(request.body), {});
+    const id = await newAccount(companyName(request.body), {}, startProvince(request.body));
     return session(id);
   });
 
@@ -395,7 +416,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       return { token, account: await account(request.accountId) };
     }
     if (linked !== undefined) return session(linked.id);
-    const id = await newAccount(companyName(request.body), { googleSub: identity.sub });
+    const id = await newAccount(
+      companyName(request.body),
+      { googleSub: identity.sub },
+      startProvince(request.body),
+    );
     return session(id);
   });
 

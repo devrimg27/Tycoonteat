@@ -17,7 +17,12 @@ import {
   validTenderBid,
   type TenderKind,
 } from '@tycoon/economy';
-import { DISTRICTS, GameError, awardContract } from '@tycoon/game-core';
+import {
+  GameError,
+  POPULATION_WEIGHT,
+  awardContract,
+  districtAtPopulation,
+} from '@tycoon/game-core';
 import type { Db } from './db/client';
 import { games, rivals, tenderBids, tenders } from './db/schema';
 import { MAIN, advanced, findGame, lockGame, readShared, store } from './games';
@@ -41,7 +46,8 @@ export async function openTender(db: Db, nowMs: number): Promise<TenderRow | nul
   const id = tenderNumber(nowMs);
   const costIndex = constructionCostIndexBp(await readPrices(db));
   const rng = tenderRng(id);
-  const spec = generateTender(rng, DISTRICTS.length, costIndex);
+  // Tenders come from all of Turkey, more often where more people live.
+  const spec = generateTender(rng, POPULATION_WEIGHT, costIndex);
   const opensAtMs = id * TENDERS.intervalMs;
   return db.transaction(async (tx) => {
     const [row] = await tx
@@ -49,7 +55,7 @@ export async function openTender(db: Db, nowMs: number): Promise<TenderRow | nul
       .values({
         id,
         kind: spec.kind,
-        districtId: (DISTRICTS[spec.districtIndex] as (typeof DISTRICTS)[number]).id,
+        districtId: districtAtPopulation(spec.districtIndex).id,
         m2: spec.m2,
         durationDays: spec.durationDays,
         estimate: spec.estimate,
@@ -160,7 +166,13 @@ export type BidResult =
   | { kind: 'replayed' }
   | {
       kind: 'refused';
-      code: 'NO_TENDER' | 'TENDER_CLOSED' | 'BID_OUT_OF_RANGE' | 'LOW_REPUTATION' | 'ALREADY_BID';
+      code:
+        | 'NO_TENDER'
+        | 'TENDER_CLOSED'
+        | 'BID_OUT_OF_RANGE'
+        | 'LOW_REPUTATION'
+        | 'ALREADY_BID'
+        | 'PROVINCE_CLOSED';
     };
 
 /** A player's sealed bid: one per tender, inside the accepted range, with enough reputation. */
@@ -199,6 +211,10 @@ export async function placeBid(
     const state = advanced(row, nowMs, await readShared(tx));
     if (state.reputationBp < TENDERS.minReputationBp) {
       return { kind: 'refused', code: 'LOW_REPUTATION' };
+    }
+    // A company can only build where it has opened the province.
+    if (state.districts[tender.districtId] === undefined) {
+      return { kind: 'refused', code: 'PROVINCE_CLOSED' };
     }
     await tx.insert(tenderBids).values({
       tenderId: id,

@@ -12,6 +12,7 @@ import {
   DISTRICTS,
   GameError,
   LEGACY_DISTRICT_IDS,
+  POPULATION_WEIGHT,
   PROVINCES,
   SCHEMA_VERSION,
   STARTER_PLOTS,
@@ -19,6 +20,7 @@ import {
   applyIntent,
   buyPlot,
   dailyOperatingProfit,
+  districtAtPopulation,
   findDistrict,
   findProvince,
   grantProduct,
@@ -86,6 +88,21 @@ describe('Turkey geography', () => {
     expect(findDistrict('istanbul-atlantis')).toBeNull();
     expect(findDistrict(null)).toBeNull();
     expect(provinceDistricts('atlantis')).toEqual([]);
+  });
+  it('picks districts in proportion to their population', () => {
+    const weight = (id: string) => Math.max(1, Math.round(findDistrict(id)!.population / 1_000));
+    expect(POPULATION_WEIGHT).toBe(DISTRICTS.reduce((n, d) => n + weight(d.id), 0));
+    expect(districtAtPopulation(0)).toBe(DISTRICTS[0]);
+    expect(districtAtPopulation(weight(DISTRICTS[0]!.id) - 1)).toBe(DISTRICTS[0]);
+    expect(districtAtPopulation(weight(DISTRICTS[0]!.id))).toBe(DISTRICTS[1]);
+    expect(districtAtPopulation(POPULATION_WEIGHT - 1)).toBe(DISTRICTS.at(-1));
+    for (const bad of [-1, POPULATION_WEIGHT, 1.5]) {
+      expect(() => districtAtPopulation(bad)).toThrow(RangeError);
+    }
+    // Istanbul holds about a fifth of the country.
+    const istanbul = provinceDistricts('istanbul').reduce((n, d) => n + weight(d.id), 0);
+    expect(istanbul / POPULATION_WEIGHT).toBeGreaterThan(0.17);
+    expect(istanbul / POPULATION_WEIGHT).toBeLessThan(0.21);
   });
   it('groups provinces by region', () => {
     const all = REGIONS.flatMap((r) => regionProvinces(r).map((p) => p.id));
@@ -329,6 +346,10 @@ describe('schema v10', () => {
     expect(added.length).toBe(findDistrict('istanbul-adalar')!.plots);
     expect(added.every((p) => p.listedAtMs === s.nowMs)).toBe(true);
     expect(loadGame(JSON.stringify(raw))).toEqual(loaded);
+  });
+  it('leaves a broken v9 save for the shape check to refuse', () => {
+    expect(() => loadGame('{"schemaVersion":9}')).toThrow(GameError);
+    expect(() => loadGame('{"schemaVersion":9,"challenge":{}}')).toThrow(GameError);
   });
   it('keeps a challenge game at its single district', () => {
     const challenge = newChallengeGame('2026-W51', 'A', DAY);
