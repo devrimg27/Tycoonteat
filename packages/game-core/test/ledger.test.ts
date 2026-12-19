@@ -104,7 +104,7 @@ describe('ledger', () => {
 
   it('books a plot purchase to the plot', () => {
     const s = richGame();
-    const plot = plotIn(s, 'kadikoy');
+    const plot = plotIn(s, 'istanbul-kadikoy');
     const bought = buyPlot(s, plot.id);
     expect(bought.ledger.plots[plot.id]).toEqual({ land: bought.cash - s.cash });
     expect(bought.cash - s.cash).toBeLessThan(-plot.askingPrice);

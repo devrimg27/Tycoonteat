@@ -39,6 +39,20 @@ export default tseslint.config(
     },
   },
   {
+    // Node build scripts (data generators) run outside the browser and the TS projects.
+    files: ['**/scripts/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        fetch: 'readonly',
+        setTimeout: 'readonly',
+        Buffer: 'readonly',
+        URLSearchParams: 'readonly',
+        console: 'readonly',
+        process: 'readonly',
+      },
+    },
+  },
+  {
     // Tests index into fixtures they just built; `!` there is a deliberate, checked assumption.
     files: ['**/test/**/*.{ts,tsx}', '**/e2e/**/*.ts'],
     rules: { '@typescript-eslint/no-non-null-assertion': 'off' },

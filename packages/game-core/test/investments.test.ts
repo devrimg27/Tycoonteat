@@ -36,6 +36,7 @@ import {
   saveGame,
   takeLoan,
   type GameState,
+  SCHEMA_VERSION,
 } from '../src/index';
 import { DAY, noRivals, richGame } from './helpers';
 
@@ -299,7 +300,7 @@ describe('schema v8', () => {
     delete current['investmentTier'];
     delete current['facilities'];
     const loaded = loadGame(JSON.stringify({ ...current, schemaVersion: 7 }));
-    expect(loaded.schemaVersion).toBe(9);
+    expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
     expect(loaded.investmentTier).toBe(1);
     expect(loaded.facilities).toEqual({});
   });

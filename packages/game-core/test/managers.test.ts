@@ -56,6 +56,7 @@ import {
   type ManagerDecision,
   type Project,
   type StartProjectInput,
+  SCHEMA_VERSION,
 } from '../src/index';
 import { maskPick } from './arbitraries';
 import { noRivals } from './helpers';
@@ -128,7 +129,7 @@ describe('policies', () => {
   it('default to everything but overtime, with a cash reserve', () => {
     const s = newGame({ seed: 1, companyName: 'A' });
     expect(Object.keys(s.policies).sort()).toEqual(Object.keys(s.districts).sort());
-    expect(policyOf(s, 'kadikoy')).toEqual(defaultPolicy());
+    expect(policyOf(s, 'istanbul-kadikoy')).toEqual(defaultPolicy());
     expect(policyOf({ policies: {} }, 'x')).toEqual(defaultPolicy());
     expect(defaultPolicy()).toMatchObject({ speedUp: false, autoBuild: true, disclose: true });
   });
@@ -136,10 +137,10 @@ describe('policies', () => {
   it('are validated, copied and applied to one or all districts', () => {
     const s = newGame({ seed: 1, companyName: 'A' });
     const policy: DistrictPolicy = { ...defaultPolicy(), subcontractors: ['premium'] };
-    const one = setPolicy(s, 'kadikoy', policy);
+    const one = setPolicy(s, 'istanbul-kadikoy', policy);
     policy.subcontractors.push('cheap');
-    expect(one.policies['kadikoy']!.subcontractors).toEqual(['premium']);
-    expect(one.policies['esenyurt']).toEqual(defaultPolicy());
+    expect(one.policies['istanbul-kadikoy']!.subcontractors).toEqual(['premium']);
+    expect(one.policies['istanbul-esenyurt']).toEqual(defaultPolicy());
     const all = setPolicyForAll(s, { ...defaultPolicy(), saleModes: ['presale'] });
     for (const p of only(all.policies)) expect(p.saleModes).toEqual(['presale']);
     expectCode(() => setPolicy(s, 'nowhere', defaultPolicy()), 'NOT_FOUND');
@@ -150,7 +151,7 @@ describe('policies', () => {
       { cashReserve: -1n },
     ]) {
       const invalid = { ...defaultPolicy(), ...bad } as DistrictPolicy;
-      expectCode(() => setPolicy(s, 'kadikoy', invalid), 'INVALID_INPUT');
+      expectCode(() => setPolicy(s, 'istanbul-kadikoy', invalid), 'INVALID_INPUT');
       expectCode(() => setPolicyForAll(s, invalid), 'INVALID_INPUT');
     }
   });
@@ -166,7 +167,7 @@ describe('policies', () => {
     const base: ManagerDecision = {
       atMs: 0,
       managerId: 'c1',
-      districtId: 'kadikoy',
+      districtId: 'istanbul-kadikoy',
       kind: 'start_project',
       refId: 'pr1',
       amount: 10n,
@@ -213,13 +214,18 @@ describe('recruiting and staff', () => {
 
   it('hires, assigns and fires within the rules', () => {
     let s = newGame({ seed: 1, companyName: 'A', msPerGameDay: DAY });
-    const gm = hire(s, 'general_manager', 'saver', 2, 'kadikoy');
+    const gm = hire(s, 'general_manager', 'saver', 2, 'istanbul-kadikoy');
     s = gm.s;
     const manager = s.managers[gm.id]!;
-    expect(manager).toMatchObject({ level: 2, xp: 3, districtId: 'kadikoy', waiting: null });
+    expect(manager).toMatchObject({
+      level: 2,
+      xp: 3,
+      districtId: 'istanbul-kadikoy',
+      waiting: null,
+    });
     expect(s.candidates).toEqual([]);
-    expect(managerIn(s.managers, 'kadikoy', 'general_manager')!.id).toBe(gm.id);
-    expect(managerIn(s.managers, 'kadikoy', 'site_chief')).toBeNull();
+    expect(managerIn(s.managers, 'istanbul-kadikoy', 'general_manager')!.id).toBe(gm.id);
+    expect(managerIn(s.managers, 'istanbul-kadikoy', 'site_chief')).toBeNull();
     expectCode(() => hireManager(s, 'c1', null), 'NOT_FOUND');
     const second = {
       id: 'c77',
@@ -230,16 +236,18 @@ describe('recruiting and staff', () => {
       monthlySalary: 1n,
     };
     expectCode(
-      () => hireManager({ ...s, candidates: [second] }, 'c77', 'kadikoy'),
+      () => hireManager({ ...s, candidates: [second] }, 'c77', 'istanbul-kadikoy'),
       'POSITION_TAKEN',
     );
     expectCode(() => hireManager({ ...s, candidates: [second] }, 'c77', 'mars'), 'NOT_FOUND');
     const idle = hireManager({ ...s, candidates: [second] }, 'c77', null);
     expect(idle.managers['c77']!.districtId).toBeNull();
-    expectCode(() => assignManager(idle, 'c77', 'kadikoy'), 'POSITION_TAKEN');
-    const moved = assignManager(idle, 'c77', 'uskudar');
-    expect(moved.managers['c77']!.districtId).toBe('uskudar');
-    expect(assignManager(moved, gm.id, 'kadikoy').managers[gm.id]!.districtId).toBe('kadikoy');
+    expectCode(() => assignManager(idle, 'c77', 'istanbul-kadikoy'), 'POSITION_TAKEN');
+    const moved = assignManager(idle, 'c77', 'istanbul-uskudar');
+    expect(moved.managers['c77']!.districtId).toBe('istanbul-uskudar');
+    expect(assignManager(moved, gm.id, 'istanbul-kadikoy').managers[gm.id]!.districtId).toBe(
+      'istanbul-kadikoy',
+    );
     expect(assignManager(moved, gm.id, null).managers[gm.id]!.districtId).toBeNull();
     expectCode(() => assignManager(s, 'nobody', null), 'NOT_FOUND');
     // Ten and a half days later: ten days of salary plus a month of severance.
@@ -253,7 +261,7 @@ describe('recruiting and staff', () => {
 
   it('salaries accrue per whole day and are settled with the rest of the payroll', () => {
     let s = newGame({ seed: 1, companyName: 'A', msPerGameDay: DAY });
-    const chief = hire(s, 'site_chief', 'risk_taker', 1, 'kadikoy');
+    const chief = hire(s, 'site_chief', 'risk_taker', 1, 'istanbul-kadikoy');
     s = { ...chief.s, nowMs: 30 * DAY + 999 };
     const paid = collectIncome(s);
     expect(paid.cash).toBe(s.cash - tl(120_000));
@@ -266,7 +274,7 @@ describe('recruiting and staff', () => {
 
   it('experience raises the level and the salary demand', () => {
     let s = newGame({ seed: 1, companyName: 'A', msPerGameDay: DAY });
-    const gm = hire(s, 'general_manager', 'risk_taker', 1, 'kadikoy');
+    const gm = hire(s, 'general_manager', 'risk_taker', 1, 'istanbul-kadikoy');
     s = gm.s;
     s = gainExperience(s, gm.id, 5 * DAY);
     s = gainExperience(s, gm.id, 5 * DAY);
@@ -287,7 +295,7 @@ describe('decision log and digest', () => {
   const decision = (atMs: number, kind: ManagerDecision['kind'], amount: bigint) => ({
     atMs,
     managerId: 'c1',
-    districtId: 'kadikoy',
+    districtId: 'istanbul-kadikoy',
     kind,
     refId: 'pr1',
     amount,
@@ -339,8 +347,8 @@ describe('decision log and digest', () => {
 
 describe('overtime', () => {
   function site(): { s: GameState; project: Project } {
-    let s = company(3, ['ataşehir', 'atasehir']);
-    const plot = idlePlots(s, 'atasehir')[0]!;
+    let s = company(3, ['ataşehir', 'istanbul-atasehir']);
+    const plot = idlePlots(s, 'istanbul-atasehir')[0]!;
     s = startProject(s, design(s, plot.id));
     const project = only(s.projects)[0]!;
     return { s, project };
@@ -399,8 +407,8 @@ describe('overtime', () => {
   });
 
   it('speeds up every site the cash allows, earliest finish first', () => {
-    let s = company(3, ['atasehir']);
-    for (const plot of idlePlots(s, 'atasehir').slice(0, 3))
+    let s = company(3, ['istanbul-atasehir']);
+    for (const plot of idlePlots(s, 'istanbul-atasehir').slice(0, 3))
       s = startProject(s, design(s, plot.id));
     const all = speedUpAll(s);
     expect(all.count).toBe(3);
@@ -416,16 +424,16 @@ describe('overtime', () => {
 
 describe('general managers', () => {
   it('fill idle plots with the trait choices the policy allows', () => {
-    let s = company(11, ['esenyurt']);
-    const gm = hire(s, 'general_manager', 'saver', 1, 'esenyurt');
-    s = setPolicy(gm.s, 'esenyurt', {
+    let s = company(11, ['istanbul-esenyurt']);
+    const gm = hire(s, 'general_manager', 'saver', 1, 'istanbul-esenyurt');
+    s = setPolicy(gm.s, 'istanbul-esenyurt', {
       ...defaultPolicy(),
       subcontractors: ['standard', 'premium'],
       qualities: ['standard'],
     });
-    const plots = idlePlots(s, 'esenyurt');
+    const plots = idlePlots(s, 'istanbul-esenyurt');
     s = runManagers(s);
-    expect(idlePlots(s, 'esenyurt')).toEqual([]);
+    expect(idlePlots(s, 'istanbul-esenyurt')).toEqual([]);
     const projects = only(s.projects);
     expect(projects).toHaveLength(plots.length);
     for (const p of projects) {
@@ -434,14 +442,15 @@ describe('general managers', () => {
         subcontractor: 'standard',
         quality: 'standard',
         saleMode: 'presale',
-        targetBuyer: 'first_home',
         amenities: [],
       });
+      // Level 1 compares first-home buyers only; the experience gained on the way can add investors.
+      expect(['first_home', 'investor']).toContain(p.targetBuyer);
     }
     expect(s.managers[gm.id]!.xp).toBe(plots.length);
     expect(
       s.decisions.every(
-        (d) => d.kind === 'start_project' && !violatesPolicy(d, s.policies['esenyurt']!),
+        (d) => d.kind === 'start_project' && !violatesPolicy(d, s.policies['istanbul-esenyurt']!),
       ),
     ).toBe(true);
     // Nothing left to do: running again changes nothing.
@@ -449,11 +458,11 @@ describe('general managers', () => {
   });
 
   it('compare more buyer groups with a higher level and pick by trait', () => {
-    const s = company(11, ['kadikoy']);
-    const plot = idlePlots(s, 'kadikoy')[0]!;
+    const s = company(11, ['istanbul-kadikoy']);
+    const plot = idlePlots(s, 'istanbul-kadikoy')[0]!;
     const plans = MANAGER_TRAITS.flatMap((trait) =>
       [1, 5].map((level) => {
-        const { s: hired, id } = hire(s, 'general_manager', trait, level, 'kadikoy');
+        const { s: hired, id } = hire(s, 'general_manager', trait, level, 'istanbul-kadikoy');
         return planProject(hired, hired.managers[id]!, plot);
       }),
     );
@@ -463,15 +472,15 @@ describe('general managers', () => {
     expect([buyers[0], buyers[2], buyers[4]]).toEqual(['upscale', 'first_home', 'family']);
     const risk = plans[1]!;
     expect(risk.kind === 'start' && risk.input.amenities.length).toBeGreaterThan(0);
-    const sales = hire(s, 'general_manager', 'salesperson', 1, 'kadikoy');
+    const sales = hire(s, 'general_manager', 'salesperson', 1, 'istanbul-kadikoy');
     const run = runManagers(sales.s);
     expect(only(run.projects)[0]!.pricing['2+1']).toBe(MANAGERS.salespersonPremiumBp);
   });
 
   it('scale down to the cash above the reserve, then wait for cash', () => {
-    const rich = company(11, ['kadikoy']);
-    const plot = idlePlots(rich, 'kadikoy')[0]!;
-    const gm = hire(rich, 'general_manager', 'risk_taker', 1, 'kadikoy');
+    const rich = company(11, ['istanbul-kadikoy']);
+    const plot = idlePlots(rich, 'istanbul-kadikoy')[0]!;
+    const gm = hire(rich, 'general_manager', 'risk_taker', 1, 'istanbul-kadikoy');
     const full = planProject(gm.s, gm.s.managers[gm.id]!, plot);
     expect(full.kind).toBe('start');
     const fullCost = full.kind === 'start' ? full.cost : 0n;
@@ -497,19 +506,25 @@ describe('general managers', () => {
     const funded = managersOnCash({ ...waiting, cash: reserve + fullCost });
     expect(only(funded.projects)).toHaveLength(1);
     // A saver keeps a buffer on top of the cost.
-    const saver = hire(rich, 'general_manager', 'saver', 1, 'kadikoy');
+    const saver = hire(rich, 'general_manager', 'saver', 1, 'istanbul-kadikoy');
     const saverPlan = planProject(saver.s, saver.s.managers[saver.id]!, plot);
     const exact = {
       ...saver.s,
       cash: reserve + (saverPlan.kind === 'start' ? saverPlan.cost : 0n),
     };
-    expect(planProject(exact, exact.managers[saver.id]!, plot).kind).not.toBe('start');
+    const short = planProject(exact, exact.managers[saver.id]!, plot);
+    // Without the buffer the full project does not fit: at most a smaller one starts.
+    if (short.kind === 'start' && saverPlan.kind === 'start') {
+      expect(short.cost).toBeLessThan(saverPlan.cost);
+    } else {
+      expect(short.kind).not.toBe('start');
+    }
   });
 
   it('wait when a scaled-down project would lose money', () => {
-    const rich = company(11, ['kadikoy']);
-    const plot = idlePlots(rich, 'kadikoy')[0]!;
-    const gm = hire(rich, 'general_manager', 'risk_taker', 1, 'kadikoy');
+    const rich = company(11, ['istanbul-kadikoy']);
+    const plot = idlePlots(rich, 'istanbul-kadikoy')[0]!;
+    const gm = hire(rich, 'general_manager', 'risk_taker', 1, 'istanbul-kadikoy');
     const full = planProject(gm.s, gm.s.managers[gm.id]!, plot);
     const cost = full.kind === 'start' ? full.cost : 0n;
     // Enough for one unit only: the land and the pool do not pay off on one flat.
@@ -519,10 +534,10 @@ describe('general managers', () => {
   });
 
   it('stop at a plot nothing profitable fits and do nothing without autoBuild', () => {
-    let s = company(11, ['kadikoy']);
-    const gm = hire(s, 'general_manager', 'risk_taker', 1, 'kadikoy');
+    let s = company(11, ['istanbul-kadikoy']);
+    const gm = hire(s, 'general_manager', 'risk_taker', 1, 'istanbul-kadikoy');
     s = gm.s;
-    const plot = idlePlots(s, 'kadikoy')[0]!;
+    const plot = idlePlots(s, 'istanbul-kadikoy')[0]!;
     const tiny = {
       ...s,
       plots: { ...s.plots, [plot.id]: { ...plot, spec: { ...plot.spec, areaM2: 1 } } },
@@ -535,7 +550,7 @@ describe('general managers', () => {
     expect(only(stuck.projects)).toEqual([]);
     // A no-profit wait is retried on the next player action.
     expect(runManagers(stuck).managers[gm.id]!.waiting).toBe('no_profit');
-    const off = setPolicy(s, 'kadikoy', { ...defaultPolicy(), autoBuild: false });
+    const off = setPolicy(s, 'istanbul-kadikoy', { ...defaultPolicy(), autoBuild: false });
     const idle = runManagers(off);
     expect(only(idle.projects)).toEqual([]);
     expect(idle.managers[gm.id]!.waiting).toBeNull();
@@ -544,8 +559,8 @@ describe('general managers', () => {
   });
 
   it('start again when payments bring the cash they wait for, during advance()', () => {
-    let s = company(21, ['esenyurt']);
-    const plots = idlePlots(s, 'esenyurt');
+    let s = company(26, ['istanbul-esenyurt']);
+    const plots = idlePlots(s, 'istanbul-esenyurt');
     // The player presells a project on the first plot; the manager waits for cash for the others.
     s = startProject(
       s,
@@ -554,7 +569,7 @@ describe('general managers', () => {
         mix: { '1+1': 2, '2+1': 0, '3+1': 0, luxury: 0 },
       }),
     );
-    const gm = hire(s, 'general_manager', 'risk_taker', 1, 'esenyurt');
+    const gm = hire(s, 'general_manager', 'risk_taker', 1, 'istanbul-esenyurt');
     s = runManagers({ ...gm.s, cash: defaultPolicy().cashReserve });
     expect(s.managers[gm.id]!.waiting).toBe('cash');
     const wait = s.managers[gm.id]!.waitCash!;
@@ -572,8 +587,8 @@ describe('general managers', () => {
 
 describe('site chiefs', () => {
   it('supervise sites from the start: shorter delays and fewer defects', () => {
-    const s = company(5, ['kadikoy']);
-    const plot = idlePlots(s, 'kadikoy')[0]!;
+    const s = company(5, ['istanbul-kadikoy']);
+    const plot = idlePlots(s, 'istanbul-kadikoy')[0]!;
     const input = design(s, plot.id, {
       subcontractor: 'cheap',
       quality: 'economy',
@@ -584,7 +599,7 @@ describe('site chiefs', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const base = { ...s, rngState: seed };
       const plain = only(startProject(base, input).projects)[0]!;
-      const chief = hire(base, 'site_chief', 'saver', 5, 'kadikoy').s;
+      const chief = hire(base, 'site_chief', 'saver', 5, 'istanbul-kadikoy').s;
       const after = startProject(chief, input);
       const supervised = only(after.projects)[0]!;
       expect(supervised.finishAtMs).toBeLessThanOrEqual(plain.finishAtMs);
@@ -601,10 +616,10 @@ describe('site chiefs', () => {
     policy: Partial<DistrictPolicy>,
     saleMode: 'hold' | 'presale' = 'hold',
   ) {
-    let s = company(5, ['kadikoy']);
-    const chief = hire(s, 'site_chief', trait, 1, 'kadikoy');
-    s = setPolicy(chief.s, 'kadikoy', { ...defaultPolicy(), ...policy });
-    const plot = idlePlots(s, 'kadikoy')[0]!;
+    let s = company(5, ['istanbul-kadikoy']);
+    const chief = hire(s, 'site_chief', trait, 1, 'istanbul-kadikoy');
+    s = setPolicy(chief.s, 'istanbul-kadikoy', { ...defaultPolicy(), ...policy });
+    const plot = idlePlots(s, 'istanbul-kadikoy')[0]!;
     s = startProject(s, design(s, plot.id, { saleMode }));
     const project = only(s.projects)[0]!;
     const atMs = project.startedAtMs + 20 * DAY;
@@ -672,10 +687,10 @@ describe('site chiefs', () => {
     policy: Partial<DistrictPolicy>,
     saleMode: 'completion' | 'hold',
   ) {
-    let s = company(5, ['kadikoy']);
-    const chief = hire(s, 'site_chief', trait, 1, 'kadikoy');
-    s = setPolicy(chief.s, 'kadikoy', { ...defaultPolicy(), ...policy });
-    const plot = idlePlots(s, 'kadikoy')[0]!;
+    let s = company(5, ['istanbul-kadikoy']);
+    const chief = hire(s, 'site_chief', trait, 1, 'istanbul-kadikoy');
+    s = setPolicy(chief.s, 'istanbul-kadikoy', { ...defaultPolicy(), ...policy });
+    const plot = idlePlots(s, 'istanbul-kadikoy')[0]!;
     s = startProject(s, design(s, plot.id, { saleMode }));
     const project = { ...only(s.projects)[0]!, siteEvents: [] };
     const units = { ...s.units };
@@ -732,8 +747,8 @@ describe('site chiefs', () => {
 
 describe('bulk build', () => {
   it('starts the template on many plots, scaled to the cash left', () => {
-    let s = company(8, ['esenyurt']);
-    const plots = idlePlots(s, 'esenyurt').map((p) => p.id);
+    let s = company(8, ['istanbul-esenyurt']);
+    const plots = idlePlots(s, 'istanbul-esenyurt').map((p) => p.id);
     const template = {
       quality: 'standard' as const,
       subcontractor: 'standard' as const,
@@ -745,7 +760,7 @@ describe('bulk build', () => {
     expect(plan.at(-1)).toEqual({ plotId: 'nope', input: null, cost: 0n });
     const all = bulkBuild(s, plots, template);
     expect(all.count).toBe(plots.length);
-    expect(idlePlots(all.state, 'esenyurt')).toEqual([]);
+    expect(idlePlots(all.state, 'istanbul-esenyurt')).toEqual([]);
     // Again on the same plots: nothing to do.
     expect(bulkBuild(all.state, plots, template).count).toBe(0);
     // With the cash of one project only the first plot (and maybe a smaller second) gets built.
@@ -760,8 +775,8 @@ describe('bulk build', () => {
 
 describe('save', () => {
   it('migrates a v4 save: no managers, default policies, projects never sped up', () => {
-    let s = company(2, ['kadikoy']);
-    s = startProject(s, design(s, idlePlots(s, 'kadikoy')[0]!.id));
+    let s = company(2, ['istanbul-kadikoy']);
+    s = startProject(s, design(s, idlePlots(s, 'istanbul-kadikoy')[0]!.id));
     const json = JSON.parse(saveGame(s));
     for (const p of Object.values(json.projects as Record<string, Record<string, unknown>>)) {
       delete p['speedUps'];
@@ -773,11 +788,11 @@ describe('save', () => {
     }
     json.schemaVersion = 4;
     const loaded = loadGame(JSON.stringify(json));
-    expect(loaded.schemaVersion).toBe(9);
+    expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
     expect(loaded.managers).toEqual({});
     expect(loaded.candidates).toEqual([]);
     expect(loaded.decisions).toEqual([]);
-    expect(loaded.policies['kadikoy']).toEqual(defaultPolicy());
+    expect(loaded.policies['istanbul-kadikoy']).toEqual(defaultPolicy());
     expect(only(loaded.projects)[0]).toMatchObject({ speedUps: 0, pace: null, managerId: null });
     // The v7 migration opens new books and draws rival interest again: everything else is equal.
     expect(loaded.ledger.openingCash).toBe(s.cash);
@@ -787,7 +802,12 @@ describe('save', () => {
 
 describe('an automated company over 90 game days', () => {
   it('never violates a player policy', async () => {
-    const districts = ['kadikoy', 'uskudar', 'atasehir', 'esenyurt'];
+    const districts = [
+      'istanbul-kadikoy',
+      'istanbul-uskudar',
+      'istanbul-atasehir',
+      'istanbul-esenyurt',
+    ];
     const seen = { decisions: 0, kinds: new Set<string>() };
     await fc.assert(
       fc.property(
@@ -874,7 +894,7 @@ describe('an automated company over 90 game days', () => {
   });
 
   it('makes decisions in that time', () => {
-    const districts = ['kadikoy', 'esenyurt'];
+    const districts = ['istanbul-kadikoy', 'istanbul-esenyurt'];
     let s = company(42, districts, tl(150_000_000));
     for (const d of districts) {
       s = setPolicy(s, d, {

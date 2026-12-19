@@ -37,8 +37,15 @@ export interface Company {
   name: string;
 }
 
+export interface Provinces {
+  start: Id;
+  /** Opened provinces in the order they were opened, the start first. */
+  unlocked: Id[];
+}
+
 export interface District {
   id: Id;
+  provinceId: Id;
   name: string;
   landBasePricePerM2: bigint;
   demand: DistrictDemand;
@@ -288,6 +295,7 @@ export type InboxKind =
   | 'facility_opened'
   | 'purchase'
   | 'boost_ended'
+  | 'province_opened'
   | 'ad_reward';
 
 export interface InboxMessage {
@@ -406,6 +414,9 @@ export interface GameState {
   company: Company;
   cash: bigint;
   reputationBp: number;
+  /** The province the company started in and every province it has opened. */
+  provinces: Provinces;
+  /** Districts of the opened provinces. */
   districts: Record<Id, District>;
   plots: Record<Id, Plot>;
   projects: Record<Id, Project>;

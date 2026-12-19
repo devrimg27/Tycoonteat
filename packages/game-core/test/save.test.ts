@@ -68,14 +68,16 @@ describe('saveGame / loadGame', () => {
 });
 
 describe('migration hook', () => {
-  it('is at schema version 9 and returns a current save unchanged', async () => {
-    expect(SCHEMA_VERSION).toBe(9);
-    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
-    const raw = { schemaVersion: 9, a: 1 };
+  it('is at schema version 10 and returns a current save unchanged', async () => {
+    expect(SCHEMA_VERSION).toBe(10);
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
+    const raw = { schemaVersion: 10, a: 1 };
     expect(migrate(raw)).toBe(raw);
   });
   it('migrates a version 1 save: clean titles, no land share, deterministic sellers', async () => {
-    const current = JSON.parse(saveGame(buyPlot(richGame(), plotIn(richGame(), 'kadikoy').id)));
+    const current = JSON.parse(
+      saveGame(buyPlot(richGame(), plotIn(richGame(), 'istanbul-kadikoy').id)),
+    );
     const v1Plots: Record<string, Record<string, unknown>> = {};
     for (const [id, plot] of Object.entries(current.plots as Record<string, object>)) {
       const rest: Record<string, unknown> = { ...plot };
@@ -87,7 +89,7 @@ describe('migration hook', () => {
     const v1 = JSON.stringify({ ...current, schemaVersion: 1, plots: v1Plots });
     const a = loadGame(v1);
     const b = loadGame(v1);
-    expect(a.schemaVersion).toBe(9);
+    expect(a.schemaVersion).toBe(10);
     expect(saveGame(a)).toBe(saveGame(b));
     for (const plot of Object.values(a.plots)) {
       expect(plot.titleStatus).toBe('clean');
@@ -118,8 +120,8 @@ describe('migration hook', () => {
   });
   it('loadGame applies the injected migrations', async () => {
     const current = JSON.parse(saveGame(richGame()));
-    const v1Like = { ...current, schemaVersion: 8 };
-    const migrations: Record<number, Migration> = { 8: (r) => ({ ...r, injected: true }) };
+    const v1Like = { ...current, schemaVersion: 9 };
+    const migrations: Record<number, Migration> = { 9: (r) => ({ ...r, injected: true }) };
     const loaded = loadGame(JSON.stringify(v1Like), migrations) as unknown as Record<
       string,
       unknown
@@ -131,7 +133,7 @@ describe('migration hook', () => {
     expect(() => migrate({})).toThrow(GameError);
     expect(() => migrate({ schemaVersion: 0 })).toThrow(/schemaVersion/);
     expect(() => migrate({ schemaVersion: 1.5 })).toThrow(/schemaVersion/);
-    expect(() => migrate({ schemaVersion: 10 })).toThrow(/newer/);
+    expect(() => migrate({ schemaVersion: 11 })).toThrow(/newer/);
     expect(() => migrate({ schemaVersion: 1 }, {}, 2)).toThrow(
       /No migration from schema version 1/,
     );

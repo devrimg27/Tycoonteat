@@ -20,8 +20,7 @@ import {
 } from '@tycoon/economy';
 import {
   DEFAULT_MS_PER_GAME_DAY,
-  DISTRICTS,
-  PLOTS_PER_DISTRICT,
+  DEFAULT_PROVINCE_ID,
   START_CASH,
   START_REPUTATION_BP,
   STARTER_PLOTS,
@@ -30,6 +29,7 @@ import {
   type DistrictSeed,
 } from './game.config';
 import { GameError } from './errors';
+import { DISTRICTS, findProvince, provinceDistricts, starterDistrictId } from './geo/provinces';
 import { idNumber } from './ids';
 import { openLedger } from './ledger';
 import { noShares } from './stocks';
@@ -40,16 +40,21 @@ import { noHoldings } from './trading';
 import { emptyPremium } from './premiumState';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 export interface NewGameOptions {
   seed: number;
   companyName: string;
   /** Real milliseconds per game day; defaults to one minute. */
   msPerGameDay?: number;
-  /** Districts of the world (ids from DISTRICTS); defaults to all of them. */
+  /** Province the company starts in; defaults to DEFAULT_PROVINCE_ID (İstanbul). */
+  provinceId?: string;
+  /**
+   * Only these districts (ids from DISTRICTS) instead of the whole province, and no starter
+   * plots; the provinces they belong to count as opened, the first one as the start.
+   */
   districtIds?: readonly string[];
-  /** Market plots per district; defaults to PLOTS_PER_DISTRICT. */
+  /** Market plots per district; defaults to each district's own number. */
   plotsPerDistrict?: number;
   /** Cash at the start; defaults to START_CASH. */
   startCash?: bigint;
@@ -141,6 +146,52 @@ export function generatePlot(rng: Rng, seed: DistrictSeed, id: string, listedAtM
   };
 }
 
+/** A district of the world as it enters a game. */
+export function districtOf(seed: DistrictSeed): District {
+  return {
+    id: seed.id,
+    provinceId: seed.provinceId,
+    name: seed.name,
+    landBasePricePerM2: seed.landBasePricePerM2,
+    demand: districtDemand(seed),
+  };
+}
+
+/**
+ * Lists the market plots of newly opened districts, numbered from `nextId`, plus the starter
+ * plots in `starterId` (if given). Returns the plots and the next free id number.
+ */
+export function listDistrictPlots(
+  rng: Rng,
+  seeds: readonly DistrictSeed[],
+  nextId: number,
+  listedAtMs: number,
+  perDistrict: number | undefined,
+  starterId: string | null,
+): { plots: Record<string, Plot>; nextId: number } {
+  const plots: Record<string, Plot> = {};
+  let next = nextId;
+  for (const seed of seeds) {
+    const count = perDistrict ?? seed.plots;
+    for (let i = 0; i < count; i++) {
+      const id = `p${next++}`;
+      plots[id] = generatePlot(rng, seed, id, listedAtMs);
+    }
+    if (seed.id === starterId) {
+      const starterSeed: DistrictSeed = {
+        ...seed,
+        plotAreaM2: STARTER_PLOTS.plotAreaM2,
+        emsalChoicesBp: STARTER_PLOTS.emsalChoicesBp,
+      };
+      for (let i = 0; i < STARTER_PLOTS.count; i++) {
+        const id = `p${next++}`;
+        plots[id] = generatePlot(rng, starterSeed, id, listedAtMs);
+      }
+    }
+  }
+  return { plots, nextId: next };
+}
+
 /** Builds a fresh game state. */
 export function newGame(options: NewGameOptions): GameState {
   const msPerGameDay = options.msPerGameDay ?? DEFAULT_MS_PER_GAME_DAY;
@@ -155,37 +206,33 @@ export function newGame(options: NewGameOptions): GameState {
     throw new GameError('INVALID_INPUT', 'companyName must not be empty');
   }
   const rng = createRng(options.seed);
-  const districts: Record<string, District> = {};
-  const plots: Record<string, Plot> = {};
-  let nextId = 1;
   const only = options.districtIds;
-  const seeds = only === undefined ? DISTRICTS : DISTRICTS.filter((d) => only.includes(d.id));
-  if (seeds.length === 0) throw new GameError('INVALID_INPUT', 'no known district');
-  const perDistrict = options.plotsPerDistrict ?? PLOTS_PER_DISTRICT;
-  const startCash = options.startCash ?? START_CASH;
-  for (const seed of seeds) {
-    districts[seed.id] = {
-      id: seed.id,
-      name: seed.name,
-      landBasePricePerM2: seed.landBasePricePerM2,
-      demand: districtDemand(seed),
-    };
-    for (let i = 0; i < perDistrict; i++) {
-      const id = `p${nextId++}`;
-      plots[id] = generatePlot(rng, seed, id);
+  let seeds: DistrictSeed[];
+  if (only === undefined) {
+    const provinceId = options.provinceId ?? DEFAULT_PROVINCE_ID;
+    if (findProvince(provinceId) === null) {
+      throw new GameError('INVALID_INPUT', `unknown province ${provinceId}`);
     }
-    if (seed.id === STARTER_PLOTS.districtId && only === undefined) {
-      const starterSeed: DistrictSeed = {
-        ...seed,
-        plotAreaM2: STARTER_PLOTS.plotAreaM2,
-        emsalChoicesBp: STARTER_PLOTS.emsalChoicesBp,
-      };
-      for (let i = 0; i < STARTER_PLOTS.count; i++) {
-        const id = `p${nextId++}`;
-        plots[id] = generatePlot(rng, starterSeed, id);
-      }
-    }
+    seeds = provinceDistricts(provinceId);
+  } else {
+    seeds = DISTRICTS.filter((d) => only.includes(d.id));
+    if (seeds.length !== only.length) throw new GameError('INVALID_INPUT', 'unknown district');
   }
+  const unlocked = [...new Set(seeds.map((d) => d.provinceId))];
+  const start = unlocked[0] as string;
+  const districts: Record<string, District> = {};
+  for (const seed of seeds) districts[seed.id] = districtOf(seed);
+  const listed = listDistrictPlots(
+    rng,
+    seeds,
+    1,
+    0,
+    options.plotsPerDistrict,
+    only === undefined ? starterDistrictId(start) : null,
+  );
+  const plots = listed.plots;
+  const nextId = listed.nextId;
+  const startCash = options.startCash ?? START_CASH;
   for (const plot of Object.values(plots)) {
     plot.rival = rivalInterestFor(options.seed, plot.id, 0, msPerGameDay);
   }
@@ -199,6 +246,7 @@ export function newGame(options: NewGameOptions): GameState {
     company: { name },
     cash: startCash,
     reputationBp: START_REPUTATION_BP,
+    provinces: { start, unlocked },
     districts,
     plots,
     projects: {},

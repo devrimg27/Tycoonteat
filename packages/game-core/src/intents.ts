@@ -29,6 +29,7 @@ import { bulkBuild, runManagers, type BulkTemplate } from './automation';
 import { repayLoan, takeLoan } from './bank';
 import { GameError } from './errors';
 import { buildFacility, openTier } from './investments';
+import { unlockProvince } from './provinces';
 import { checkMilestones, dismissMilestone } from './milestones';
 import {
   assignManager,
@@ -104,6 +105,7 @@ export type Intent =
   | { type: 'setPolicyForAll'; policy: DistrictPolicy }
   | { type: 'openTier'; tier: number }
   | { type: 'buildFacility'; kind: InvestmentKind }
+  | { type: 'unlockProvince'; provinceId: string }
   | { type: 'goldSpeedUp'; projectId: string; days: number };
 
 export type IntentType = Intent['type'];
@@ -390,6 +392,8 @@ export function parseIntent(raw: unknown): Intent {
         type,
         kind: oneOf<InvestmentKind>(shape('kind')['kind'], INVESTMENT_KINDS, 'kind'),
       };
+    case 'unlockProvince':
+      return { type, provinceId: id(shape('provinceId')['provinceId'], 'provinceId') };
     case 'goldSpeedUp': {
       const f = shape('projectId', 'days');
       return {
@@ -481,6 +485,8 @@ function reduce(state: GameState, intent: Intent): GameState {
       return openTier(state, intent.tier);
     case 'buildFacility':
       return buildFacility(state, intent.kind);
+    case 'unlockProvince':
+      return unlockProvince(state, intent.provinceId);
     case 'goldSpeedUp':
       return goldSpeedUp(state, intent.projectId, intent.days);
   }

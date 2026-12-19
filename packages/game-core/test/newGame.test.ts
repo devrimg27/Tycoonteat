@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { SOIL_TYPES, TITLE_STATUSES, createRng, plotAskingPrice } from '@tycoon/economy';
 import {
   DISTRICTS,
-  PLOTS_PER_DISTRICT,
   START_CASH,
   STARTER_PLOTS,
   SCHEMA_VERSION,
   districtDemand,
+  provinceDistricts,
   generatePlot,
   newGame,
   pickWeighted,
@@ -14,24 +14,28 @@ import {
 } from '../src/index';
 
 describe('newGame', () => {
-  it('starts with ₺10M, five districts, a welcome message and day 0', () => {
+  it('starts with ₺10M, every İstanbul district, a welcome message and day 0', () => {
     const s = newGame({ seed: 1, companyName: '  Yılmaz Yapı  ' });
+    const istanbul = provinceDistricts('istanbul');
     expect(s.cash).toBe(START_CASH);
     expect(s.company.name).toBe('Yılmaz Yapı');
-    expect(Object.keys(s.districts)).toEqual([
-      'kadikoy',
-      'uskudar',
-      'besiktas',
-      'atasehir',
-      'esenyurt',
-    ]);
-    expect(Object.keys(s.plots)).toHaveLength(
-      DISTRICTS.length * PLOTS_PER_DISTRICT + STARTER_PLOTS.count,
-    );
+    expect(s.provinces).toEqual({ start: 'istanbul', unlocked: ['istanbul'] });
+    expect(Object.keys(s.districts)).toEqual(istanbul.map((d) => d.id));
+    expect(Object.keys(s.districts)).toHaveLength(39);
+    expect(s.districts['istanbul-kadikoy']!.provinceId).toBe('istanbul');
+    const plotCount = istanbul.reduce((n, d) => n + d.plots, 0) + STARTER_PLOTS.count;
+    expect(Object.keys(s.plots)).toHaveLength(plotCount);
     expect(s.inbox).toEqual([
-      { id: 'm33', atMs: 0, kind: 'welcome', refId: null, amount: null, read: false },
+      {
+        id: `m${plotCount + 1}`,
+        atMs: 0,
+        kind: 'welcome',
+        refId: null,
+        amount: null,
+        read: false,
+      },
     ]);
-    expect(s.nextId).toBe(34);
+    expect(s.nextId).toBe(plotCount + 2);
     expect(s.nowMs).toBe(0);
     expect(s.msPerGameDay).toBe(60_000);
     expect(s.schemaVersion).toBe(SCHEMA_VERSION);
@@ -60,9 +64,14 @@ describe('newGame', () => {
   });
   it('adds affordable starter plots', () => {
     const s = newGame({ seed: 3, companyName: 'A' });
-    const starters = Object.values(s.plots).slice(-STARTER_PLOTS.count);
-    for (const p of starters) {
-      expect(p.districtId).toBe(STARTER_PLOTS.districtId);
+    // Starter plots follow the district's own market plots.
+    const esenyurt = Object.values(s.plots).filter(
+      (p) => p.districtId === STARTER_PLOTS.istanbulDistrictId,
+    );
+    const seed = DISTRICTS.find((d) => d.id === STARTER_PLOTS.istanbulDistrictId)!;
+    expect(esenyurt).toHaveLength(seed.plots + STARTER_PLOTS.count);
+    for (const p of esenyurt.slice(seed.plots)) {
+      expect(p.districtId).toBe(STARTER_PLOTS.istanbulDistrictId);
       expect(p.spec.areaM2).toBeGreaterThanOrEqual(STARTER_PLOTS.plotAreaM2[0]);
       expect(p.spec.areaM2).toBeLessThanOrEqual(STARTER_PLOTS.plotAreaM2[1]);
       expect(p.askingPrice).toBeLessThan(START_CASH / 2n);

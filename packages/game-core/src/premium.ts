@@ -34,6 +34,7 @@ import {
 } from '@tycoon/economy';
 import { collectIncome } from './accounts';
 import { GameError, mustFind } from './errors';
+import { grantProvince, grantRegion } from './provinces';
 import { allocateId } from './ids';
 import { withEntries } from './ledger';
 import { expectedFinishAtMs, workProgressBpAt } from './market';
@@ -182,9 +183,10 @@ function applyBoost(state: GameState, kind: BoostKind, days: number | null): Gam
 /**
  * Grants a store product the server has verified. Throws for unknown products, and for products
  * that would change nothing (the starter pack again, a boost already running for good), so the
- * store can leave such a purchase unacknowledged and the player is refunded.
+ * store can leave such a purchase unacknowledged and the player is refunded. A province bought by
+ * size needs the `target` province, which must be of that size and still closed.
  */
-export function grantProduct(state: GameState, productId: string): GameState {
+export function grantProduct(state: GameState, productId: string, target?: unknown): GameState {
   const product = findProduct(productId);
   if (product === null) {
     throw new GameError('INVALID_INPUT', `unknown product ${productId}`);
@@ -198,6 +200,12 @@ export function grantProduct(state: GameState, productId: string): GameState {
   if (product.type === 'gold') {
     const premium = { ...state.premium, gold: state.premium.gold + product.gold };
     return message({ ...state, premium }, 'purchase', null, product.id);
+  }
+  if (product.type === 'province') {
+    return message(grantProvince(state, product.size, target), 'purchase', null, product.id);
+  }
+  if (product.type === 'region') {
+    return message(grantRegion(state, product.region), 'purchase', null, product.id);
   }
   if (state.premium.starterBought) {
     throw new GameError('ALREADY_OWNED', 'the starter pack can be bought once');

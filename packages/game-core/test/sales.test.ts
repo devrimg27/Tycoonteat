@@ -65,6 +65,7 @@ import {
   type GameState,
   type Project,
   type StartProjectInput,
+  SCHEMA_VERSION,
 } from '../src/index';
 import { DAY, bigPlot, calm, richGame } from './helpers';
 
@@ -656,7 +657,7 @@ describe('schema v4 migration', () => {
     delete json.milestones;
     json.schemaVersion = 3;
     const loaded = loadGame(JSON.stringify(json));
-    expect(loaded.schemaVersion).toBe(9);
+    expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
     expect(loaded.projects[project.id]!.pricing).toEqual(mix({}));
     expect(loaded.projects[project.id]!.salesOffice).toBeNull();
     expect(loaded.units[project.unitIds[0]!]!.sale!.channel).toBe('broker');

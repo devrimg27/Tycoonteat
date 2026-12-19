@@ -76,7 +76,7 @@ function withProject(
 describe('buyPlot', () => {
   it('pays asking price plus buyer title deed fee and takes ownership', () => {
     const s0 = richGame();
-    const plot = plotIn(s0, 'kadikoy');
+    const plot = plotIn(s0, 'istanbul-kadikoy');
     const s1 = buyPlot(s0, plot.id);
     const total = plot.askingPrice + titleDeedFee(plot.askingPrice).buyer;
     expect(s1.cash).toBe(s0.cash - total);
@@ -89,7 +89,7 @@ describe('buyPlot', () => {
   });
   it('rejects unknown, owned and unaffordable plots', () => {
     const s0 = richGame();
-    const plot = plotIn(s0, 'kadikoy');
+    const plot = plotIn(s0, 'istanbul-kadikoy');
     expectCode(() => buyPlot(s0, 'nope'), 'NOT_FOUND');
     expectCode(() => buyPlot(buyPlot(s0, plot.id), plot.id), 'NOT_FOR_SALE');
     expectCode(() => buyPlot({ ...s0, cash: 0n }, plot.id), 'INSUFFICIENT_CASH');
@@ -99,7 +99,7 @@ describe('buyPlot', () => {
 describe('commissionSurvey', () => {
   it('charges the survey, advances the RNG and reveals the result when done', () => {
     const s0 = richGame();
-    const plot = plotIn(s0, 'uskudar');
+    const plot = plotIn(s0, 'istanbul-uskudar');
     const s1 = commissionSurvey(s0, plot.id, 'detailed');
     expect(s1.cash).toBe(s0.cash - surveyCost('detailed', plot.spec.areaM2));
     expect(s1.rngState).not.toBe(s0.rngState);
@@ -118,7 +118,7 @@ describe('commissionSurvey', () => {
   it('rejects unaffordable surveys', () => {
     const s0 = richGame();
     expectCode(
-      () => commissionSurvey({ ...s0, cash: 0n }, plotIn(s0, 'kadikoy').id, 'cheap'),
+      () => commissionSurvey({ ...s0, cash: 0n }, plotIn(s0, 'istanbul-kadikoy').id, 'cheap'),
       'INSUFFICIENT_CASH',
     );
   });

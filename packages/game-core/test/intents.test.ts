@@ -83,8 +83,8 @@ describe('applyIntent', () => {
   it('equals the reducers for every intent type', () => {
     let s = richGame(3);
     const plot = bigPlot(s);
-    const market = plotIn(s, 'kadikoy');
-    const other = plotIn(s, 'uskudar');
+    const market = plotIn(s, 'istanbul-kadikoy');
+    const other = plotIn(s, 'istanbul-uskudar');
     s = same(s, { type: 'commissionSurvey', plotId: market.id, kind: 'cheap' }, (x) =>
       commissionSurvey(x, market.id, 'cheap'),
     );
@@ -174,12 +174,14 @@ describe('applyIntent', () => {
       hireManager(x, candidate.id, null),
     );
     const manager = Object.values(s.managers)[0]!;
-    s = same(s, { type: 'assignManager', managerId: manager.id, districtId: 'esenyurt' }, (x) =>
-      assignManager(x, manager.id, 'esenyurt'),
+    s = same(
+      s,
+      { type: 'assignManager', managerId: manager.id, districtId: 'istanbul-esenyurt' },
+      (x) => assignManager(x, manager.id, 'istanbul-esenyurt'),
     );
     const policy = { ...defaultPolicy(), speedUp: true, cashReserve: 5n };
-    s = same(s, { type: 'setPolicy', districtId: 'kadikoy', policy }, (x) =>
-      setPolicy(x, 'kadikoy', policy),
+    s = same(s, { type: 'setPolicy', districtId: 'istanbul-kadikoy', policy }, (x) =>
+      setPolicy(x, 'istanbul-kadikoy', policy),
     );
     s = same(s, { type: 'setPolicyForAll', policy }, (x) => setPolicyForAll(x, policy));
     s = same(s, { type: 'fireManager', managerId: manager.id }, (x) => fireManager(x, manager.id));

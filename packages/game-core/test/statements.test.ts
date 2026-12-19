@@ -58,7 +58,7 @@ function story() {
   s = awardContract(s, {
     tenderId: 't1',
     kind: 'hospital',
-    districtId: 'kadikoy',
+    districtId: 'istanbul-kadikoy',
     m2: 4_000,
     durationDays: 20,
     bid: tl(9_000_000),

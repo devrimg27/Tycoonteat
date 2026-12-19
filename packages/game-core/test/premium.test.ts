@@ -47,6 +47,7 @@ import {
   type GameState,
   type Project,
   type StartProjectInput,
+  SCHEMA_VERSION,
 } from '../src/index';
 import { DAY, bigPlot, calm, noRivals, richGame } from './helpers';
 
@@ -114,7 +115,7 @@ describe('a new game', () => {
     const current = JSON.parse(saveGame(richGame()));
     delete current.premium;
     const loaded = loadGame(JSON.stringify({ ...current, schemaVersion: 8 }));
-    expect(loaded.schemaVersion).toBe(9);
+    expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
     expect(loaded.premium).toEqual(emptyPremium());
     expect(migrateV8ToV9({ a: 1 })).toEqual({ a: 1, premium: emptyPremium() });
   });

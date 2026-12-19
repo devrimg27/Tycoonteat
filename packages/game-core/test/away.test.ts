@@ -11,10 +11,13 @@ import {
   type InboxKind,
   type InboxMessage,
 } from '../src/index';
-import { DAY, calm, plotIn, richGame } from './helpers';
+import { DAY, calm, richGame } from './helpers';
 
+/** Buys the district's largest market plot and starts a small hold project on it. */
 function building(state: GameState, districtId: string): GameState {
-  const plot = plotIn(state, districtId);
+  const plot = Object.values(state.plots)
+    .filter((p) => p.districtId === districtId && p.owner === 'market')
+    .reduce((a, b) => (b.spec.areaM2 * b.spec.emsalBp > a.spec.areaM2 * a.spec.emsalBp ? b : a));
   const bought = buyPlot(state, plot.id);
   return startProject(bought, {
     plotId: plot.id,
@@ -33,7 +36,7 @@ function message(id: string, kind: InboxKind, atMs: number, amount: bigint | nul
 
 describe('away summary', () => {
   it('reports the days, the money and the constructions that finished while away', () => {
-    const start = calm(building(richGame(), 'esenyurt'));
+    const start = calm(building(richGame(), 'istanbul-esenyurt'));
     const project = Object.values(start.projects)[0]!;
     const after = advance(start, project.finishAtMs - start.nowMs + 3 * DAY);
     const summary = awaySummary(start, after);
@@ -113,9 +116,9 @@ describe('away summary', () => {
 
 describe('construction alerts', () => {
   it('lists running constructions soonest first with the real time left', () => {
-    let s = building(richGame(), 'esenyurt');
+    let s = building(richGame(), 'istanbul-esenyurt');
     s = advance(s, 2 * DAY);
-    s = building(s, 'kadikoy');
+    s = building(s, 'istanbul-kadikoy');
     const alerts = constructionAlerts(s);
     expect(alerts).toHaveLength(2);
     for (const alert of alerts) {
@@ -128,7 +131,7 @@ describe('construction alerts', () => {
   });
 
   it('orders ties by project id and leaves out finished and overdue projects', () => {
-    const s = building(richGame(), 'esenyurt');
+    const s = building(richGame(), 'istanbul-esenyurt');
     const project = Object.values(s.projects)[0]!;
     const twin = { ...project, id: 'a-twin' };
     const tied = { ...s, projects: { ...s.projects, [twin.id]: twin } };

@@ -35,6 +35,7 @@ export const CASH_FLOWS = [
   'contract_cost',
   'contract_income',
   'licences',
+  'expansion',
   'facility_build',
   'facility_income',
   'boost_bonus',

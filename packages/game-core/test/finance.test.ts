@@ -29,6 +29,7 @@ import {
   type ContractAward,
   type GameErrorCode,
   type GameState,
+  SCHEMA_VERSION,
 } from '../src/index';
 import { DAY, richGame } from './helpers';
 
@@ -114,7 +115,7 @@ describe('tender contracts', () => {
   const award: ContractAward = {
     tenderId: 't1',
     kind: 'school',
-    districtId: 'kadikoy',
+    districtId: 'istanbul-kadikoy',
     m2: 5_000,
     durationDays: 90,
     bid: tl(120_000_000),
@@ -225,7 +226,7 @@ describe('schema v7', () => {
     }
     json['schemaVersion'] = 6;
     const loaded = loadGame(JSON.stringify(json));
-    expect(loaded.schemaVersion).toBe(9);
+    expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
     expect(loaded.stocks).toEqual(listingPrices());
     expect(loaded.shares).toEqual(noShares());
     expect(loaded.contracts).toEqual({});

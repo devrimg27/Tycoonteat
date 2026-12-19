@@ -8,7 +8,8 @@ import { noShares } from './stocks';
 import { GameError } from './errors';
 import { idNumber } from './ids';
 import { defaultPolicy } from './managers';
-import { SCHEMA_VERSION, rivalInterestFor } from './newGame';
+import { SCHEMA_VERSION, districtOf, listDistrictPlots, rivalInterestFor } from './newGame';
+import { provinceDistricts } from './geo/provinces';
 import { createSeller } from './sellers';
 import { noHoldings } from './trading';
 import { emptyPremium } from './premiumState';
@@ -189,6 +190,74 @@ export function migrateV8ToV9(raw: Record<string, unknown>): Record<string, unkn
   return { ...raw, premium: emptyPremium() };
 }
 
+/** District ids before Part 15, when the world was five İstanbul districts. */
+export const LEGACY_DISTRICT_IDS = ['kadikoy', 'uskudar', 'besiktas', 'atasehir', 'esenyurt'];
+
+/**
+ * Version 9 → 10 (Part 15): the world becomes Turkey's provinces. District ids gain their
+ * province (kadikoy → istanbul-kadikoy) everywhere they appear, the company has started in and
+ * opened İstanbul, and a normal game gets İstanbul's other districts with fresh market plots
+ * (drawn from a generator of their own, so the game's random sequence is not disturbed). A
+ * challenge game keeps its single district.
+ */
+export function migrateV9ToV10(raw: Record<string, unknown>): Record<string, unknown> {
+  const rename = (id: unknown): unknown =>
+    typeof id === 'string' && LEGACY_DISTRICT_IDS.includes(id) ? `istanbul-${id}` : id;
+  const renameAll = (key: string, field: string): Record<string, unknown> => {
+    const items = raw[key] as Record<string, Record<string, unknown>>;
+    return Object.fromEntries(
+      Object.entries(items).map(([id, item]) => [id, { ...item, [field]: rename(item[field]) }]),
+    );
+  };
+  const districts: Record<string, Record<string, unknown>> = {};
+  for (const [id, d] of Object.entries(
+    raw['districts'] as Record<string, Record<string, unknown>>,
+  )) {
+    const renamed = rename(id) as string;
+    districts[renamed] = { ...d, id: renamed, provinceId: 'istanbul' };
+  }
+  const policies: Record<string, unknown> = {};
+  for (const [id, policy] of Object.entries(raw['policies'] as Record<string, unknown>)) {
+    policies[rename(id) as string] = policy;
+  }
+  const decisions = (raw['decisions'] as Record<string, unknown>[]).map((d) => ({
+    ...d,
+    districtId: rename(d['districtId']),
+  }));
+  let plots = renameAll('plots', 'districtId');
+  let nextId = raw['nextId'] as number;
+  if (raw['challenge'] === null) {
+    const seed = raw['seed'] as number;
+    const nowMs = raw['nowMs'] as number;
+    const missing = provinceDistricts('istanbul').filter((d) => districts[d.id] === undefined);
+    const rng = createRng((seed ^ 0x15ab_1e10) >>> 0);
+    const listed = listDistrictPlots(rng, missing, nextId, nowMs, undefined, null);
+    for (const plot of Object.values(listed.plots)) {
+      plot.rival = rivalInterestFor(seed, plot.id, nowMs, raw['msPerGameDay'] as number);
+    }
+    plots = { ...plots, ...listed.plots };
+    nextId = listed.nextId;
+    for (const seedDistrict of missing) {
+      districts[seedDistrict.id] = { ...districtOf(seedDistrict) };
+      policies[seedDistrict.id] = defaultPolicy();
+    }
+  }
+  return {
+    ...raw,
+    nextId,
+    provinces: { start: 'istanbul', unlocked: ['istanbul'] },
+    districts,
+    policies,
+    decisions,
+    plots,
+    projects: renameAll('projects', 'districtId'),
+    buildings: renameAll('buildings', 'districtId'),
+    units: renameAll('units', 'districtId'),
+    managers: renameAll('managers', 'districtId'),
+    contracts: renameAll('contracts', 'districtId'),
+  };
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1ToV2,
@@ -199,6 +268,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   6: migrateV6ToV7,
   7: migrateV7ToV8,
   8: migrateV8ToV9,
+  9: migrateV9ToV10,
 };
 
 const BIGINT_TAG = '$bigint';
@@ -294,6 +364,7 @@ const NUMBER_FIELDS = [
 ] as const;
 const RECORD_FIELDS = [
   'company',
+  'provinces',
   'districts',
   'plots',
   'projects',

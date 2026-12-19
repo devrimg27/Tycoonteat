@@ -2,6 +2,8 @@
 export * from './types';
 export * from './errors';
 export * from './game.config';
+export * from './geo/provinces';
+export * from './geo/turkey.data';
 export * from './clock';
 export * from './ids';
 export * from './newGame';
@@ -26,6 +28,7 @@ export * from './ledger';
 export * from './stocks';
 export * from './contracts';
 export * from './investments';
+export * from './provinces';
 export * from './premium';
 export * from './challenge';
 export * from './statements';

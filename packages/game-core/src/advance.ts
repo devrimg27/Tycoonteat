@@ -21,7 +21,8 @@ import {
   type UnitType,
 } from '@tycoon/economy';
 import { settle } from './accounts';
-import { DISTRICTS, type DistrictSeed } from './game.config';
+import type { DistrictSeed } from './game.config';
+import { findDistrict } from './geo/provinces';
 import { LedgerWriter, trimLedger } from './ledger';
 import { generatePlot, rivalInterestFor } from './newGame';
 import { chiefOnCompletion, chiefOnDelay, lowestWaitCash, managersOnCash } from './automation';
@@ -656,7 +657,7 @@ function rivalBuys(world: World, plotId: string, queue: EventQueue, targetMs: nu
   const rival = plot.rival as { rivalId: string; atMs: number };
   world.plots[plotId] = { ...plot, owner: 'rival', seller: null };
   notify(world, rival.atMs, 'rival_bought', plotId, plot.askingPrice, rival.rivalId);
-  const seed = DISTRICTS.find((d) => d.id === plot.districtId) as DistrictSeed;
+  const seed = findDistrict(plot.districtId) as DistrictSeed;
   const rng = createRng(world.rngState);
   const id = newId(world, 'p');
   const fresh = generatePlot(rng, seed, id, rival.atMs);
