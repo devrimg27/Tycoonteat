@@ -61,6 +61,7 @@ import type {
   UnitDefect,
   UnitMix,
 } from './types';
+import { builderOnStart } from './premium';
 
 function assertCash(state: GameState, amount: bigint, what: string): void {
   if (state.cash < amount) {
@@ -337,7 +338,8 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
       };
     }
   }
-  const project: Project = {
+  // A running Builder boost speeds the new site up from its first day.
+  const project: Project = builderOnStart(state, {
     id: projectId,
     plotId: plot.id,
     districtId: plot.districtId,
@@ -362,7 +364,7 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
     speedUps: 0,
     pace: null,
     managerId: null,
-  };
+  });
   if (input.saleMode === 'presale') {
     const listed = listedByType(state, plot.districtId);
     for (const unitId of unitIds) {

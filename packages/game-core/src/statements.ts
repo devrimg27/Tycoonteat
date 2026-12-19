@@ -65,6 +65,8 @@ const OPERATING: readonly CashFlow[] = [
   'rent',
   'contract_income',
   'facility_income',
+  'boost_bonus',
+  'ad_reward',
   'land',
   'survey',
   'construction',
@@ -165,6 +167,8 @@ export interface IncomeStatement {
   rent: bigint;
   /** Income of the big investments (parks, schools, hospitals ...). */
   facilityIncome: bigint;
+  /** Patron and Sales boost bonuses and rewarded-ad cash. */
+  premiumIncome: bigint;
   contractRevenue: bigint;
   contractCost: bigint;
   grossProfit: bigint;
@@ -215,8 +219,15 @@ export function incomeStatement(state: GameState, period: Period): IncomeStateme
   }
   const rent = flowOf(flows, 'rent');
   const facilityIncome = flowOf(flows, 'facility_income');
+  const premiumIncome = flowOf(flows, 'boost_bonus') + flowOf(flows, 'ad_reward');
   const grossProfit =
-    salesRevenue - costOfSales + rent + facilityIncome + contractRevenue - contractCost;
+    salesRevenue -
+    costOfSales +
+    rent +
+    facilityIncome +
+    premiumIncome +
+    contractRevenue -
+    contractCost;
   const expenses = EXPENSES.map((flow) => ({ flow, amount: flowOf(flows, flow) })).filter(
     (e) => e.amount !== 0n,
   );
@@ -231,6 +242,7 @@ export function incomeStatement(state: GameState, period: Period): IncomeStateme
     costOfSales,
     rent,
     facilityIncome,
+    premiumIncome,
     contractRevenue,
     contractCost,
     grossProfit,

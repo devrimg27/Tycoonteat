@@ -11,6 +11,7 @@ import { defaultPolicy } from './managers';
 import { SCHEMA_VERSION, rivalInterestFor } from './newGame';
 import { createSeller } from './sellers';
 import { noHoldings } from './trading';
+import { emptyPremium } from './premiumState';
 import type { GameState } from './types';
 
 /** A migration upgrades a raw save of version N to version N + 1. */
@@ -183,6 +184,11 @@ export function migrateV7ToV8(raw: Record<string, unknown>): Record<string, unkn
   return { ...raw, investmentTier: 1, facilities: {} };
 }
 
+/** Version 8 → 9 (Part 14): no gold, boosts or ads yet. */
+export function migrateV8ToV9(raw: Record<string, unknown>): Record<string, unknown> {
+  return { ...raw, premium: emptyPremium() };
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1ToV2,
@@ -192,6 +198,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   5: migrateV5ToV6,
   6: migrateV6ToV7,
   7: migrateV7ToV8,
+  8: migrateV8ToV9,
 };
 
 const BIGINT_TAG = '$bigint';
@@ -300,6 +307,7 @@ const RECORD_FIELDS = [
   'shares',
   'contracts',
   'facilities',
+  'premium',
   'ledger',
 ] as const;
 

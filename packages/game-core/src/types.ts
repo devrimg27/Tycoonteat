@@ -4,6 +4,7 @@
  */
 import type {
   Amenity,
+  BoostKind,
   MilestoneKind,
   DistrictDemand,
   InvestmentKind,
@@ -284,7 +285,10 @@ export type InboxKind =
   | 'dividend'
   | 'tier_opened'
   | 'facility_started'
-  | 'facility_opened';
+  | 'facility_opened'
+  | 'purchase'
+  | 'boost_ended'
+  | 'ad_reward';
 
 export interface InboxMessage {
   id: Id;
@@ -436,10 +440,45 @@ export interface GameState {
   investmentTier: number;
   /** Big investments (park, school, hospital ...) built or being built. */
   facilities: Record<Id, Facility>;
+  /** Gold, paid boosts and rewarded-ad counters (granted by the server only). */
+  premium: Premium;
   /** The company's books (every cash flow by month, project and plot). */
   ledger: Ledger;
   /** Set in a weekly challenge game: the week and when the challenge ends. */
   challenge: Challenge | null;
+}
+
+/** A running paid boost: from `sinceMs` until `untilMs` (null = permanent). */
+export interface Boost {
+  sinceMs: number;
+  untilMs: number | null;
+}
+
+/** Rewarded ads watched in the current Turkey day and week. */
+export interface AdCounters {
+  /** Turkey day number of `cash` (see adDay). */
+  day: number;
+  /** Cash ads watched that day. */
+  cash: number;
+  /** Turkey week number of `patron` (see adWeek). */
+  week: number;
+  /** Patron ads watched that week (cash ads do not count). */
+  patron: number;
+  /** Whether that week's free Patron was already given. */
+  patronGiven: boolean;
+}
+
+export interface Premium {
+  /** Gold: bought in the store or earned (milestones), spent on speed-ups. */
+  gold: number;
+  boosts: Record<BoostKind, Boost | null>;
+  /** Rent and facility income earned while Patron ran, in all (the base of its bonus). */
+  patronBase: bigint;
+  /** Patron bonus already paid on that base. */
+  patronPaid: bigint;
+  ads: AdCounters;
+  /** The one-time starter pack was bought. */
+  starterBought: boolean;
 }
 
 /** A public tender won: the company builds for `cost` and is paid `bid` on completion. */

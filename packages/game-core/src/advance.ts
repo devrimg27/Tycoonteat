@@ -5,16 +5,15 @@
  * those that fall inside the window in a total order. Applying an event may schedule new ones (a
  * finished building lists its units in completion-sale mode); they join the same time-ordered
  * queue. Rent, facility income and payroll are rates: they accrue from a start time and are
- * settled on collection, when an office closes and before a loan falls due (the bank sees the
- * cash the company really has).
+ * settled on collection, when an office closes, before a loan falls due (the bank sees the cash
+ * the company really has) and when a Patron boost ends (its bonus covers exactly its window).
  *
  * Because every event time is fixed when the event is scheduled and events apply in a total order,
  * splitting a window never changes the result: advance(s, a + b) equals advance(advance(s, a), b).
  */
 import {
+  BOOST_KINDS,
   deliveryReputationDeltaBp,
-  leadIntervalMs,
-  reanchorLeads,
   reputationAfterComplaint,
   reputationAfterDelivery,
   createRng,
@@ -28,7 +27,9 @@ import { generatePlot, rivalInterestFor } from './newGame';
 import { chiefOnCompletion, chiefOnDelay, lowestWaitCash, managersOnCash } from './automation';
 import { loanDueAtMaturity } from './bank';
 import { withMilestone } from './milestones';
-import { closedOffice } from './office';
+import { closedOffice, retimeLeads } from './office';
+import { saleBonus } from './premium';
+import { unitCostBasis } from './statements';
 import { assertElapsed } from './clock';
 import { idNumber } from './ids';
 import { listingSale } from './market';
@@ -47,6 +48,7 @@ import type {
   InboxMessage,
   Payment,
   Plot,
+  Premium,
   Project,
   ProjectSiteEvent,
   Sale,
@@ -66,6 +68,7 @@ const RANK = {
   contract: 7,
   rivalBuy: 8,
   facility: 9,
+  boostEnd: 10,
 } as const;
 
 type EventKind = keyof typeof RANK;
@@ -108,6 +111,7 @@ interface World {
   ledger: LedgerWriter;
   contracts: Record<string, Contract>;
   facilities: Record<string, Facility>;
+  premium: Premium;
 }
 
 function event(kind: EventKind, atMs: number, id: string, index = 0): PendingEvent {
@@ -186,6 +190,12 @@ export function dueEvents(state: GameState, targetMs: number): PendingEvent[] {
       events.push(event('facility', facility.opensAtMs, facility.id));
     }
   }
+  BOOST_KINDS.forEach((kind, index) => {
+    const until = state.premium.boosts[kind]?.untilMs ?? null;
+    if (until !== null && until > state.nowMs && until <= targetMs) {
+      events.push(event('boostEnd', until, `boost${index}`));
+    }
+  });
   return events.sort(compareEvents);
 }
 
@@ -300,6 +310,7 @@ function snapshot(world: World, atMs: number): GameState {
     ledger: world.ledger.result(),
     contracts: world.contracts,
     facilities: world.facilities,
+    premium: world.premium,
     nowMs: atMs,
   };
 }
@@ -323,6 +334,7 @@ function load(world: World, state: GameState): void {
   world.waitCash = lowestWaitCash(state.managers);
   world.listed = null;
   world.ledger = new LedgerWriter(state.ledger, world.msPerGameDay);
+  world.premium = state.premium;
 }
 
 /** Queues the site events and the finish of a project under construction that fall in the window. */
@@ -511,19 +523,33 @@ function closeOfficeIfDone(world: World, projectId: string, atMs: number): void 
  */
 function setReputation(world: World, reputationBp: number, atMs: number): void {
   world.reputationBp = reputationBp;
-  for (const project of Object.values(world.projects)) {
-    const office = project.salesOffice;
-    if (office === null) continue;
-    const interval = leadIntervalMs(office.agents, reputationBp, world.msPerGameDay);
-    world.projects[project.id] = {
-      ...project,
-      salesOffice: {
-        ...office,
-        leadIntervalMs: interval,
-        leadsAnchorMs: reanchorLeads(office.leadsAnchorMs, atMs, office.leadIntervalMs, interval),
-      },
-    };
+  world.projects = retimeLeads(world, atMs);
+}
+
+/** Income settled up to `atMs` (rent, facility income, Patron bonus, payroll) moves into cash. */
+function settleWorld(world: World, atMs: number): void {
+  const settled = settle(world, atMs, world.msPerGameDay);
+  world.units = settled.units;
+  world.projects = settled.projects;
+  world.managers = settled.managers;
+  world.facilities = settled.facilities;
+  world.premium = settled.premium;
+  world.cash += settled.rent + settled.bonus - settled.payroll;
+  for (const entry of settled.entries) world.ledger.add(atMs, entry);
+}
+
+/**
+ * A boost ends. Patron: income is settled at its end, so its bonus covers exactly its window.
+ * Sales: buyer intervals go back to normal from here on.
+ */
+function endBoost(world: World, due: PendingEvent): void {
+  const kind = BOOST_KINDS[due.entity] as (typeof BOOST_KINDS)[number];
+  if (kind === 'patron') settleWorld(world, due.atMs);
+  if (kind === 'sales') {
+    const premium = { ...world.premium, boosts: { ...world.premium.boosts, sales: null } };
+    world.projects = retimeLeads({ ...world, premium }, due.atMs);
   }
+  notify(world, due.atMs, 'boost_ended', due.id, null, kind);
 }
 
 /**
@@ -532,13 +558,7 @@ function setReputation(world: World, reputationBp: number, atMs: number): void {
  */
 function loanDue(world: World, loanId: string): void {
   const loan = world.loans.find((l) => l.id === loanId) as Loan;
-  const settled = settle(world, loan.dueAtMs, world.msPerGameDay);
-  world.units = settled.units;
-  world.projects = settled.projects;
-  world.managers = settled.managers;
-  world.facilities = settled.facilities;
-  world.cash += settled.rent - settled.payroll;
-  for (const entry of settled.entries) world.ledger.add(loan.dueAtMs, entry);
+  settleWorld(world, loan.dueAtMs);
   const due = loanDueAtMaturity(loan);
   const late = world.cash < due;
   world.cash -= due;
@@ -551,10 +571,22 @@ function loanDue(world: World, loanId: string): void {
   notify(world, loan.dueAtMs, late ? 'loan_late' : 'loan_repaid', loanId, due);
 }
 
+/** A unit's land and building cost, from the books as they stand now (only with a boost running). */
+function unitCost(world: World, unit: Unit): bigint {
+  if (!BOOST_KINDS.some((kind) => world.premium.boosts[kind] !== null)) return 0n;
+  return unitCostBasis(snapshot(world, world.base.nowMs), unit);
+}
+
 function closeSale(world: World, unitId: string): void {
   const unit = world.units[unitId] as Unit;
   const sale = unit.sale as Sale;
   world.units[unitId] = { ...unit, status: 'sold' };
+  const project = world.projects[unit.projectId] as Project;
+  const bonus = saleBonus(world.premium, unitCost(world, unit), sale.price, sale.closesAtMs);
+  if (bonus > 0n) {
+    world.cash += bonus;
+    world.ledger.add(sale.closesAtMs, { flow: 'boost_bonus', amount: bonus, project: project.id });
+  }
   if (world.listed !== null) {
     const key = listedKey(unit.districtId, unit.type);
     world.listed.set(key, (world.listed.get(key) as number) - 1);
@@ -673,6 +705,7 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     ledger: new LedgerWriter(state.ledger, state.msPerGameDay),
     contracts: state.contracts,
     facilities: state.facilities,
+    premium: state.premium,
   };
   const queue = new EventQueue(events);
   for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
@@ -707,6 +740,9 @@ export function advance(state: GameState, elapsedMs: number): GameState {
       case 'facility':
         openFacility(world, next.id);
         break;
+      case 'boostEnd':
+        endBoost(world, next);
+        break;
     }
   }
   world.ledger.trim(targetMs);
@@ -729,6 +765,7 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     ledger: world.ledger.result(),
     contracts: world.contracts,
     facilities: world.facilities,
+    premium: world.premium,
     nowMs: targetMs,
   };
 }

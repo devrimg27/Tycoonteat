@@ -8,6 +8,8 @@ import {
   SALES_OFFICE,
   UNIT_TYPES,
   anchorAfterLead,
+  boostCovers,
+  boostedLeadIntervalMs,
   createBuyerNegotiator,
   createRng,
   leadIntervalMs,
@@ -23,7 +25,50 @@ import { GameError, mustFind } from './errors';
 import { OWNER_FIRST_NAMES, OWNER_LAST_NAMES, PRICING_RANGE_BP } from './game.config';
 import { allocateId } from './ids';
 import { officeSale, referencePrice, unitsOnSale } from './market';
-import type { BuyerTalk, GameState, Project, SalesOffice, Unit } from './types';
+import type { BuyerTalk, GameState, Premium, Project, SalesOffice, Unit } from './types';
+
+/** Walk-in buyer interval of an office at `atMs`: faster while the Sales boost runs. */
+export function officeLeadIntervalMs(
+  agents: number,
+  reputationBp: number,
+  msPerGameDay: number,
+  premium: Premium,
+  atMs: number,
+): number {
+  const interval = leadIntervalMs(agents, reputationBp, msPerGameDay);
+  return boostCovers(premium.boosts.sales, atMs) ? boostedLeadIntervalMs(interval) : interval;
+}
+
+/**
+ * Every open office with its buyer interval recomputed at `atMs` (after a reputation change or
+ * when the Sales boost starts or ends); buyers already waiting keep waiting.
+ */
+export function retimeLeads(
+  world: Pick<GameState, 'projects' | 'reputationBp' | 'msPerGameDay' | 'premium'>,
+  atMs: number,
+): Record<string, Project> {
+  const projects = { ...world.projects };
+  for (const project of Object.values(world.projects)) {
+    const office = project.salesOffice;
+    if (office === null) continue;
+    const interval = officeLeadIntervalMs(
+      office.agents,
+      world.reputationBp,
+      world.msPerGameDay,
+      world.premium,
+      atMs,
+    );
+    projects[project.id] = {
+      ...project,
+      salesOffice: {
+        ...office,
+        leadIntervalMs: interval,
+        leadsAnchorMs: reanchorLeads(office.leadsAnchorMs, atMs, office.leadIntervalMs, interval),
+      },
+    };
+  }
+  return projects;
+}
 
 function withProject(state: GameState, project: Project): GameState {
   return { ...state, projects: { ...state.projects, [project.id]: project } };
@@ -80,7 +125,13 @@ export function openSalesOffice(state: GameState, projectId: string): GameState 
   const office: SalesOffice = {
     openedAtMs: state.nowMs,
     agents: 1,
-    leadIntervalMs: leadIntervalMs(1, state.reputationBp, state.msPerGameDay),
+    leadIntervalMs: officeLeadIntervalMs(
+      1,
+      state.reputationBp,
+      state.msPerGameDay,
+      state.premium,
+      state.nowMs,
+    ),
     leadsAnchorMs: state.nowMs,
     payrollSinceMs: state.nowMs,
     payrollPaid: 0n,
@@ -99,7 +150,13 @@ export function setAgents(state: GameState, projectId: string, agents: number): 
     throw new GameError('INVALID_INPUT', `Agents must be 1..${SALES_OFFICE.maxAgents}`);
   }
   const settled = restartPayroll(office, state.nowMs, state.msPerGameDay, projectId);
-  const interval = leadIntervalMs(agents, state.reputationBp, state.msPerGameDay);
+  const interval = officeLeadIntervalMs(
+    agents,
+    state.reputationBp,
+    state.msPerGameDay,
+    state.premium,
+    state.nowMs,
+  );
   const next: SalesOffice = {
     ...settled.office,
     agents,

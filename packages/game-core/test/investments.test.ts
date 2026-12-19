@@ -299,7 +299,7 @@ describe('schema v8', () => {
     delete current['investmentTier'];
     delete current['facilities'];
     const loaded = loadGame(JSON.stringify({ ...current, schemaVersion: 7 }));
-    expect(loaded.schemaVersion).toBe(8);
+    expect(loaded.schemaVersion).toBe(9);
     expect(loaded.investmentTier).toBe(1);
     expect(loaded.facilities).toEqual({});
   });

@@ -773,7 +773,7 @@ describe('save', () => {
     }
     json.schemaVersion = 4;
     const loaded = loadGame(JSON.stringify(json));
-    expect(loaded.schemaVersion).toBe(8);
+    expect(loaded.schemaVersion).toBe(9);
     expect(loaded.managers).toEqual({});
     expect(loaded.candidates).toEqual([]);
     expect(loaded.decisions).toEqual([]);

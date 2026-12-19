@@ -225,7 +225,7 @@ describe('schema v7', () => {
     }
     json['schemaVersion'] = 6;
     const loaded = loadGame(JSON.stringify(json));
-    expect(loaded.schemaVersion).toBe(8);
+    expect(loaded.schemaVersion).toBe(9);
     expect(loaded.stocks).toEqual(listingPrices());
     expect(loaded.shares).toEqual(noShares());
     expect(loaded.contracts).toEqual({});

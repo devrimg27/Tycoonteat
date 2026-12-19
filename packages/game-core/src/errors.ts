@@ -30,7 +30,10 @@ export type GameErrorCode =
   | 'NOT_ENOUGH_HOLDINGS'
   | 'CHALLENGE_OVER'
   | 'TIER_LOCKED'
-  | 'TIER_REQUIREMENTS';
+  | 'TIER_REQUIREMENTS'
+  | 'INSUFFICIENT_GOLD'
+  | 'AD_LIMIT'
+  | 'ALREADY_OWNED';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

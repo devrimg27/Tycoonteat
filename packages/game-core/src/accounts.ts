@@ -5,7 +5,8 @@
  */
 import { DAYS_PER_MONTH, officeMonthlyPayroll, rentForDays } from '@tycoon/economy';
 import { LEDGER_MONTHS, monthIndex, withEntries, type Entry, type Flow } from './ledger';
-import type { Facility, GameState, Manager, Project, SalesOffice, Unit } from './types';
+import { patronOnIncome } from './premium';
+import type { Facility, GameState, Manager, Premium, Project, SalesOffice, Unit } from './types';
 
 function wholeDays(fromMs: number, toMs: number, msPerGameDay: number): number {
   return Math.max(0, Math.floor((toMs - fromMs) / msPerGameDay));
@@ -154,15 +155,21 @@ export function restartSalary(
 }
 
 /** What settle() works on: the state's income sources and payrolls. */
-export type Accounts = Pick<GameState, 'units' | 'projects' | 'managers' | 'facilities'>;
+export type Accounts = Pick<
+  GameState,
+  'units' | 'projects' | 'managers' | 'facilities' | 'premium'
+>;
 
 export interface Settlement {
   units: Record<string, Unit>;
   projects: Record<string, Project>;
   managers: Record<string, Manager>;
   facilities: Record<string, Facility>;
+  premium: Premium;
   /** Rent and facility income. */
   rent: bigint;
+  /** Patron bonus on that income (0 when Patron did not run). */
+  bonus: bigint;
   /** Sales agents' and managers' pay. */
   payroll: bigint;
   /** The same money for the books, by month: rent and agents' pay per project, managers' pay. */
@@ -170,8 +177,8 @@ export interface Settlement {
 }
 
 /**
- * Moves all accrued rent and facility income in and all accrued payroll and salaries out, as of
- * `nowMs`.
+ * Moves all accrued rent and facility income in (with the Patron bonus on it, see premium.ts) and
+ * all accrued payroll and salaries out, as of `nowMs`.
  */
 export function settle(accounts: Accounts, nowMs: number, msPerGameDay: number): Settlement {
   const { units, projects, managers, facilities } = accounts;
@@ -240,12 +247,16 @@ export function settle(accounts: Accounts, nowMs: number, msPerGameDay: number):
       nextFacilities[facility.id] = { ...facility, collected: facility.collected + due };
     }
   }
+  const patron = patronOnIncome(accounts.premium, rent, nowMs);
+  if (patron.bonus > 0n) entries.push({ flow: 'boost_bonus', amount: patron.bonus });
   return {
     units: nextUnits,
     projects: nextProjects,
     managers: nextManagers,
     facilities: nextFacilities,
+    premium: patron.premium,
     rent,
+    bonus: patron.bonus,
     payroll,
     entries,
   };
@@ -266,6 +277,7 @@ export function collectIncome(state: GameState): GameState {
     projects: result.projects,
     managers: result.managers,
     facilities: result.facilities,
+    premium: result.premium,
   };
 }
 

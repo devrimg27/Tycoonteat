@@ -1,6 +1,7 @@
 /** Milestone moments (first project, first building, first million) shown as shareable cards. */
 import { MILESTONE_KINDS, reachedFirstMillion, type MilestoneKind } from '@tycoon/economy';
 import { GameError } from './errors';
+import { milestoneGold } from './premium';
 import { START_CASH } from './game.config';
 import { netWorth } from './wealth';
 import type { GameState, Milestone } from './types';
@@ -52,11 +53,16 @@ export function unseenMilestone(state: GameState): MilestoneKind | null {
   return best;
 }
 
-/** Closes a milestone card. */
+/** Closes a milestone card; the first time it pays GOLD.milestoneReward gold. */
 export function dismissMilestone(state: GameState, kind: MilestoneKind): GameState {
   const milestone = state.milestones[kind];
   if (milestone === null) {
     throw new GameError('NOT_FOUND', `Milestone ${kind} not reached`);
   }
-  return { ...state, milestones: { ...state.milestones, [kind]: { ...milestone, seen: true } } };
+  const seen = {
+    ...state,
+    milestones: { ...state.milestones, [kind]: { ...milestone, seen: true } },
+  };
+  // Closing a card the first time pays its gold.
+  return milestone.seen ? seen : milestoneGold(seen);
 }

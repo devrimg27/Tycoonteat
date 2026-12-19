@@ -1067,3 +1067,88 @@ export const INVESTMENTS = {
   /** ...and earn this much more: less than the cost, so copies pay back slower than a new tier. */
   copyIncomeGrowthBp: 11_500,
 } as const;
+
+// ---------------------------------------------------------------------------
+// Store: boosts, gold and rewarded ads (store.ts)
+// ---------------------------------------------------------------------------
+
+/** Paid boosts. Patron raises income, builder speeds up sites, sales brings buyers faster. */
+export const BOOST_KINDS = ['patron', 'builder', 'sales'] as const;
+
+/**
+ * Boost lengths on sale, in game days (1 game day = 1 real minute, so 15 = 15 minutes); null is
+ * permanent. Index = tier, shared by every boost kind.
+ */
+export const BOOST_DAYS = [15, 30, 60, 120, 240, null] as const;
+
+export const BOOSTS = {
+  /**
+   * Store prices in kuruş per tier (same order as BOOST_DAYS). Longer tiers cost less per minute;
+   * the permanent one is expensive on purpose.
+   */
+  priceKurus: {
+    /** ₺14,99 · ₺24,99 · ₺39,99 · ₺69,99 · ₺119,99 · ₺999,99. */
+    patron: [1_499n, 2_499n, 3_999n, 6_999n, 11_999n, 99_999n],
+    /** About 60 % of the Patron prices. */
+    builder: [899n, 1_499n, 2_399n, 4_199n, 7_199n, 59_999n],
+    sales: [899n, 1_499n, 2_399n, 4_199n, 7_199n, 59_999n],
+  },
+  /**
+   * Strengths are calibrated by game-core's boost balance test on a scripted profitable company:
+   * a permanent Patron makes the company's ten-day net-worth gain in about eight days, and all
+   * three together stay under one and a half times the unboosted pace.
+   *
+   * Patron: extra income as a share of rent, facility income and the margin (over land and
+   * building cost) of every unit sold while it runs.
+   */
+  patronIncomeBp: 1_500,
+  /** Builder: sites work this much faster while it runs (1.1 × the pace). */
+  builderSpeedBp: 1_000,
+  /** Sales: walk-in buyers arrive this much more often while it runs... */
+  salesLeadBp: 1_000,
+  /** ...and every unit sold while it runs fetches this much more. */
+  salesPriceBp: 100,
+} as const;
+
+export interface GoldPack {
+  /** Gold the pack adds. */
+  gold: number;
+  /** Store price in kuruş. */
+  priceKurus: bigint;
+}
+
+export const GOLD = {
+  /** Gold packs on sale: bigger packs give more gold per lira. */
+  packs: [
+    { gold: 80, priceKurus: 1_999n },
+    { gold: 450, priceKurus: 9_999n },
+    { gold: 1_000, priceKurus: 19_999n },
+    { gold: 2_800, priceKurus: 49_999n },
+  ] satisfies GoldPack[],
+  /** Gold to pull a site's finish one game day closer. */
+  perSiteDay: 1,
+  /** Gold given when the player closes a milestone card. */
+  milestoneReward: 20,
+  /**
+   * One-time starter pack: gold plus one hour of Patron. It never gives cash, so nothing bought
+   * with money lands in the shared markets.
+   */
+  starter: { gold: 150, patronDays: 60, priceKurus: 2_999n },
+} as const;
+
+export const ADS = {
+  /** Rewarded ads for cash a player may watch per day (Turkey time). */
+  cashPerDay: 8,
+  /** Cash per ad as a share of net worth, so it follows the player's size... */
+  cashRewardBp: 30,
+  /** ...but never below this (₺250.000)... */
+  minCashReward: 25_000_000n,
+  /** ...nor above this (₺50 Mn). */
+  maxCashReward: 5_000_000_000n,
+  /** Patron-only ads to watch in a week (cash ads do not count) for a free Patron... */
+  patronAdsPerWeek: 8,
+  /** ...of this many game days (one real hour), once a week. */
+  patronDays: 60,
+  /** Days and weeks change at midnight Turkey time (UTC+3); weeks start on Monday. */
+  utcOffsetMs: 3 * 60 * 60 * 1_000,
+} as const;

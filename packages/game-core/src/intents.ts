@@ -60,6 +60,7 @@ import {
   type StartProjectInput,
 } from './reducers';
 import { speedUpAll, speedUpProject } from './speedUp';
+import { goldSpeedUp } from './premium';
 import type { DistrictPolicy, GameState, SubcontractorTier, UnitMix } from './types';
 
 export const SURVEY_KINDS = ['cheap', 'detailed'] as const satisfies readonly SurveyKind[];
@@ -102,7 +103,8 @@ export type Intent =
   | { type: 'setPolicy'; districtId: string; policy: DistrictPolicy }
   | { type: 'setPolicyForAll'; policy: DistrictPolicy }
   | { type: 'openTier'; tier: number }
-  | { type: 'buildFacility'; kind: InvestmentKind };
+  | { type: 'buildFacility'; kind: InvestmentKind }
+  | { type: 'goldSpeedUp'; projectId: string; days: number };
 
 export type IntentType = Intent['type'];
 
@@ -388,6 +390,14 @@ export function parseIntent(raw: unknown): Intent {
         type,
         kind: oneOf<InvestmentKind>(shape('kind')['kind'], INVESTMENT_KINDS, 'kind'),
       };
+    case 'goldSpeedUp': {
+      const f = shape('projectId', 'days');
+      return {
+        type,
+        projectId: id(f['projectId'], 'projectId'),
+        days: int(f['days'], 'days', 1, 3650),
+      };
+    }
     default:
       return invalid(`unknown intent type ${String(type)}`);
   }
@@ -471,6 +481,8 @@ function reduce(state: GameState, intent: Intent): GameState {
       return openTier(state, intent.tier);
     case 'buildFacility':
       return buildFacility(state, intent.kind);
+    case 'goldSpeedUp':
+      return goldSpeedUp(state, intent.projectId, intent.days);
   }
 }
 
