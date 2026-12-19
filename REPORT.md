@@ -1114,7 +1114,7 @@ cd apps/web && pnpm android:debug
 
 ## Part 15 — Türkiye: 81 provinces, 973 districts, the map and opening provinces
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
