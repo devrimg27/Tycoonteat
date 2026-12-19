@@ -923,3 +923,85 @@ td.bad,
   max-width: 100%;
   white-space: normal;
 }
+
+/* ---------- Yatırımlar (big investments) ---------- */
+
+.investments {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.investments .intro {
+  margin: 0;
+}
+
+.tier-card.locked {
+  opacity: 0.72;
+}
+
+.facility-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.facility {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: rgb(0 0 0 / 18%);
+}
+
+.facility-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.facility .mini-stats dd.good {
+  color: var(--green);
+}
+
+.facility button {
+  align-self: flex-start;
+}
+
+.checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.checklist li {
+  padding: 2px 0;
+}
+
+.checklist .good {
+  color: var(--green);
+}
+
+.checklist .bad {
+  color: var(--terracotta);
+}
+
+.facility-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.facility-list li {
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+.facility-list li.building {
+  color: var(--gold);
+}

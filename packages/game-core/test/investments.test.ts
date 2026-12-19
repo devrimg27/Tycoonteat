@@ -198,7 +198,11 @@ describe('openTier', () => {
     expect(next.investmentTier).toBe(2);
     expect(next.cash).toBe(running.cash - tierLicenceFee(2));
     expect(next.ledger.total.licences).toBe(-tierLicenceFee(2));
-    expect(next.inbox.at(-1)).toMatchObject({ kind: 'tier_opened', amount: tierLicenceFee(2) });
+    expect(next.inbox.at(-1)).toMatchObject({
+      kind: 'tier_opened',
+      amount: tierLicenceFee(2),
+      detail: '2',
+    });
     expect(buildFacility(next, 'private_school').facilities).not.toEqual(next.facilities);
   });
 

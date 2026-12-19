@@ -14,6 +14,11 @@ function districtName(state: GameState, districtId: string | undefined): string 
   return (districtId === undefined ? undefined : state.districts[districtId]?.name) ?? '';
 }
 
+function facilityName(state: GameState, facilityId: string): string {
+  const facility = state.facilities[facilityId];
+  return facility === undefined ? '' : tr.investments.kinds[facility.kind];
+}
+
 /** Human-readable text of one inbox message. */
 export function messageText(state: GameState, message: InboxMessage): string {
   const ref = message.refId ?? '';
@@ -138,5 +143,11 @@ export function messageText(state: GameState, message: InboxMessage): string {
     }
     case 'dividend':
       return tr.messages.dividend(message.detail ?? '', formatTL(message.amount ?? 0n));
+    case 'tier_opened':
+      return tr.messages.tierOpened(Number(message.detail ?? 0), formatTL(message.amount ?? 0n));
+    case 'facility_started':
+      return tr.messages.facilityStarted(facilityName(state, ref), formatTL(message.amount ?? 0n));
+    case 'facility_opened':
+      return tr.messages.facilityOpened(facilityName(state, ref), formatTL(message.amount ?? 0n));
   }
 }

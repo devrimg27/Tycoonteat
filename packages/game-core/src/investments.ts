@@ -80,12 +80,12 @@ function message(
   kind: InboxMessage['kind'],
   refId: string | null,
   amount: bigint,
+  detail?: string,
 ): GameState {
   const { state: next, id } = allocateId(state, 'm');
-  return {
-    ...next,
-    inbox: [...next.inbox, { id, atMs: state.nowMs, kind, refId, amount, read: false }],
-  };
+  const sent: InboxMessage = { id, atMs: state.nowMs, kind, refId, amount, read: false };
+  if (detail !== undefined) sent.detail = detail;
+  return { ...next, inbox: [...next.inbox, sent] };
 }
 
 /**
@@ -107,7 +107,7 @@ export function openTier(state: GameState, tier: number): GameState {
     throw new GameError('INSUFFICIENT_CASH', `the tier ${tier} licence costs ${check.fee}`);
   }
   const paid = withEntries(state, [{ flow: 'licences', amount: -check.fee }]);
-  return message({ ...paid, investmentTier: tier }, 'tier_opened', null, check.fee);
+  return message({ ...paid, investmentTier: tier }, 'tier_opened', null, check.fee, String(tier));
 }
 
 /** Starts building a facility of `kind`; its cost is paid now. */

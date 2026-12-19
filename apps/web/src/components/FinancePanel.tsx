@@ -59,6 +59,7 @@ function BalanceSheetCard() {
     [tr.company.units, sheet.assets.units],
     [tr.company.holdings, sheet.assets.holdings],
     [tr.company.shares, sheet.assets.shares],
+    [tr.company.facilities, sheet.assets.facilities],
   ] as const;
   return (
     <article className="card" data-testid="balance-sheet">
@@ -90,6 +91,9 @@ function IncomeCard({ period }: { period: Period }) {
         <Line label={tr.finance.salesRevenue} value={s.salesRevenue} />
         <Line label={tr.finance.costOfSales} value={-s.costOfSales} />
         {s.rent !== 0n && <Line label={tr.finance.rent} value={s.rent} />}
+        {s.facilityIncome !== 0n && (
+          <Line label={tr.finance.facilityIncome} value={s.facilityIncome} />
+        )}
         {s.contractRevenue !== 0n && (
           <>
             <Line label={tr.finance.contractRevenue} value={s.contractRevenue} />
