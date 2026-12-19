@@ -13,6 +13,7 @@ import {
   holdingsValue,
   loadGame,
   migrateV5ToV6,
+  migrateV12ToV13,
   netWorth,
   netWorthUsdCents,
   newGame,
@@ -154,6 +155,7 @@ describe('schema v6', () => {
       market: equilibriumPrices(),
       holdings: noHoldings(),
     });
-    expect(loadGame(JSON.stringify(json))).toEqual(s);
+    // Saves from before tasks start their counters and season afresh.
+    expect(loadGame(JSON.stringify(json))).toEqual({ ...s, ...migrateV12ToV13({}) });
   });
 });

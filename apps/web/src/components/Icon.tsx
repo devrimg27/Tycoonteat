@@ -27,7 +27,9 @@ import projects from '../assets/placeholder/icons/projects.svg';
 import rain from '../assets/placeholder/icons/rain.svg';
 import rich from '../assets/placeholder/icons/rich.svg';
 import soil from '../assets/placeholder/icons/soil.svg';
+import star from '../assets/placeholder/icons/star.svg';
 import store from '../assets/placeholder/icons/store.svg';
+import tasks from '../assets/placeholder/icons/tasks.svg';
 import title from '../assets/placeholder/icons/title.svg';
 import worth from '../assets/placeholder/icons/worth.svg';
 import wrench from '../assets/placeholder/icons/wrench.svg';
@@ -58,7 +60,9 @@ export const ICONS = {
   rain,
   rich,
   soil,
+  star,
   store,
+  tasks,
   title,
   worth,
   wrench,

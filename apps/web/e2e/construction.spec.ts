@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test';
 import { formatTL } from '@tycoon/economy';
 import {
   advance,
+  anchorRealClock,
   buyPlot,
   newGame,
   previewProject,
@@ -29,6 +30,10 @@ test('design → preview → build → presales close → cash matches the simul
     .filter((p) => p.districtId === 'istanbul-kadikoy')
     .sort((a, b) => b.spec.areaM2 - a.spec.areaM2)[0]!;
   state = buyPlot(state, plot.id);
+  // The save is tied to the real clock as the server ties it, so a weekend event running today
+  // (cheaper construction at a building fair) is in the expectations too.
+  const savedAt = Date.now();
+  state = anchorRealClock(state, savedAt);
   const design = defaultDesign(state, state.plots[plot.id]!);
   // In the UI: three 2+1 flats fewer, three 1+1 flats more.
   const input: StartProjectInput = {
@@ -44,7 +49,7 @@ test('design → preview → build → presales close → cash matches the simul
   // server's market, read again until it matches the screen (the server ticks every 10 s).
   const onMarket = async () => setMarket(state, (await savedState(page)).market);
 
-  await openWithSave(page, state, Date.now(), `#/projeler/tasarla/${plot.id}`);
+  await openWithSave(page, state, savedAt, `#/projeler/tasarla/${plot.id}`);
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '2+1 çıkar' }).click();
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '1+1 ekle' }).click();
   await page.getByRole('radio', { name: 'Yatırımcı' }).click();

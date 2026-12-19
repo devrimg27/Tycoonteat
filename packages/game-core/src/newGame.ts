@@ -28,6 +28,14 @@ import {
   UNIT_TYPE_PRICE_FACTOR_BP,
   type DistrictSeed,
 } from './game.config';
+import {
+  DEFAULT_REAL_OFFSET_MS,
+  newSeason,
+  noCosmetics,
+  noTasks,
+  refreshCalendar,
+  zeroStats,
+} from './seasons';
 import { GameError } from './errors';
 import { DISTRICTS, findProvince, provinceDistricts, starterDistrictId } from './geo/provinces';
 import { idNumber } from './ids';
@@ -41,7 +49,7 @@ import { emptyPremium } from './premiumState';
 import { noSanctions } from './sanctionsState';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 export interface NewGameOptions {
   seed: number;
@@ -239,7 +247,7 @@ export function newGame(options: NewGameOptions): GameState {
   for (const plot of Object.values(plots)) {
     plot.rival = rivalInterestFor(options.seed, plot.id, 0, msPerGameDay);
   }
-  return {
+  return refreshCalendar({
     schemaVersion: SCHEMA_VERSION,
     seed: options.seed,
     rngState: rng.state(),
@@ -274,5 +282,10 @@ export function newGame(options: NewGameOptions): GameState {
     premium: emptyPremium(),
     ledger: openLedger(startCash),
     challenge: null,
-  };
+    realOffsetMs: DEFAULT_REAL_OFFSET_MS,
+    stats: zeroStats(),
+    tasks: noTasks(),
+    season: newSeason(0),
+    cosmetics: noCosmetics(),
+  });
 }

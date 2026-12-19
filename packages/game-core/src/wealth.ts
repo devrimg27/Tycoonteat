@@ -1,12 +1,13 @@
 /** Net worth and the rich list. */
 import { BP_ONE, loanInterest } from '@tycoon/economy';
-import { unitValue } from './market';
+import { marketDistrict } from './development';
+import { unitValueWith } from './market';
 import { receivables } from './selectors';
 import { contractsInProgress } from './contracts';
 import { facilitiesValue } from './investments';
 import { sharesValue } from './stocks';
 import { holdingsValue, toUsdCents } from './trading';
-import type { GameState, Loan } from './types';
+import type { District, GameState, Loan } from './types';
 
 /** What a loan costs to clear at `nowMs`: principal plus interest for the whole days it ran. */
 export function loanDebt(loan: Loan, nowMs: number, msPerGameDay: number): bigint {
@@ -70,9 +71,24 @@ export function netWorth(state: GameState): NetWorth {
       construction += (project.cost * BigInt(open)) / BigInt(project.unitIds.length);
     }
   }
+  // Each district's market is worked out once, and units alike in it (same type, quality and
+  // buyer fit) share one price, so a large company is not priced unit by unit.
+  const markets = new Map<string, District>();
+  const prices = new Map<string, bigint>();
   for (const unit of Object.values(state.units)) {
     if (unit.built && (unit.status === 'unsold' || unit.status === 'rented')) {
-      units += unitValue(state, unit, false);
+      const key = `${unit.districtId}|${unit.type}|${unit.quality}|${unit.fitPriceBp}`;
+      let price = prices.get(key);
+      if (price === undefined) {
+        let district = markets.get(unit.districtId);
+        if (district === undefined) {
+          district = marketDistrict(state, unit.districtId);
+          markets.set(unit.districtId, district);
+        }
+        price = unitValueWith(district, unit, 0);
+        prices.set(key, price);
+      }
+      units += price;
     }
   }
   const owed = receivables(state);

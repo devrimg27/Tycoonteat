@@ -52,6 +52,7 @@ import { saleBonus } from './premium';
 import { resumed } from './protests';
 import { unitCostBasis } from './statements';
 import { assertElapsed } from './clock';
+import { adCashOf, calendarBoundaries, refreshCalendar, type AdCash } from './seasons';
 import { idNumber } from './ids';
 import { listingSale } from './market';
 import type {
@@ -95,6 +96,7 @@ const RANK = {
   protest: 11,
   unseal: 12,
   improvement: 13,
+  calendar: 14,
 } as const;
 
 type EventKind = keyof typeof RANK;
@@ -139,6 +141,11 @@ interface World {
   facilities: Record<string, Facility>;
   sanctions: Sanctions;
   premium: Premium;
+  /** Task counters (copied on creation; advance() changes them in place). */
+  stats: GameState['stats'];
+  tasks: GameState['tasks'];
+  season: GameState['season'];
+  cosmetics: GameState['cosmetics'];
 }
 
 function event(kind: EventKind, atMs: number, id: string, index = 0): PendingEvent {
@@ -504,6 +511,7 @@ function finishProject(world: World, project: Project, queue: EventQueue, target
   };
   const completed: Project = { ...project, status: 'completed', buildingId };
   world.projects[projectId] = completed;
+  world.stats.projects_finished += 1;
   addDevSource(
     world,
     project.districtId,
@@ -655,6 +663,7 @@ function closeSale(world: World, unitId: string): void {
   const unit = world.units[unitId] as Unit;
   const sale = unit.sale as Sale;
   world.units[unitId] = { ...unit, status: 'sold' };
+  world.stats.units_sold += 1;
   const project = world.projects[unit.projectId] as Project;
   const bonus = saleBonus(world.premium, unitCost(world, unit), sale.price, sale.closesAtMs);
   if (bonus > 0n) {
@@ -929,11 +938,20 @@ function rivalBuys(world: World, plotId: string, queue: EventQueue, targetMs: nu
   for (const item of generated) queue.push(item);
 }
 
-/** Advances the game clock by `elapsedMs`, applying every event that falls in the window. */
+/**
+ * Advances the game clock by `elapsedMs`, applying every event that falls in the window. Tasks
+ * close at the first calendar day that starts in the window and open again at the last one (see
+ * seasons.ts): at most two calendar events, whatever the window's length.
+ */
 export function advance(state: GameState, elapsedMs: number): GameState {
   assertElapsed(elapsedMs);
   const targetMs = state.nowMs + elapsedMs;
   const events = dueEvents(state, targetMs);
+  const cuts = calendarBoundaries(state, targetMs);
+  cuts.forEach((atMs, index) => {
+    events.push({ kind: 'calendar', atMs, rank: RANK.calendar, id: 'calendar', entity: 0, index });
+  });
+  events.sort(compareEvents);
   if (events.length === 0) {
     return {
       ...state,
@@ -966,8 +984,15 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     facilities: state.facilities,
     sanctions: state.sanctions,
     premium: state.premium,
+    stats: { ...state.stats },
+    tasks: state.tasks,
+    season: state.season,
+    cosmetics: state.cosmetics,
   };
   const queue = new EventQueue(events);
+  // A calendar day's rewards are priced once for the whole window (net worth walks every unit).
+  let worth: AdCash | null = null;
+  const adCash: AdCash = () => (worth ??= adCashOf(stateOf(world, world.base.nowMs)))();
   for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
     switch (next.kind) {
       case 'survey':
@@ -1012,11 +1037,19 @@ export function advance(state: GameState, elapsedMs: number): GameState {
       case 'improvement':
         finishImprovement(world, next);
         break;
+      case 'calendar':
+        calendarDay(world, next, cuts.length - 1, adCash);
+        break;
     }
   }
   world.ledger.trim(targetMs);
+  return stateOf(world, targetMs);
+}
+
+/** The state the working copy stands for at `nowMs`. */
+function stateOf(world: World, nowMs: number): GameState {
   return {
-    ...state,
+    ...world.base,
     cash: world.cash,
     nextId: world.nextId,
     reputationBp: world.reputationBp,
@@ -1037,6 +1070,27 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     sanctions: world.sanctions,
     premium: world.premium,
     districts: world.districts,
-    nowMs: targetMs,
+    stats: world.stats,
+    tasks: world.tasks,
+    season: world.season,
+    cosmetics: world.cosmetics,
+    nowMs,
   };
+}
+
+/**
+ * A calendar day starts: tasks of ended periods are settled (paid into cash, gold and season XP),
+ * and at the last day of the window the current ones are given.
+ */
+function calendarDay(world: World, due: PendingEvent, last: number, adCash: AdCash): void {
+  const next = refreshCalendar(stateOf(world, due.atMs), due.index === last, adCash);
+  world.cash = next.cash;
+  world.ledger = new LedgerWriter(next.ledger, world.msPerGameDay);
+  world.inbox = [...next.inbox];
+  world.nextId = next.nextId;
+  world.premium = next.premium;
+  world.stats = { ...next.stats };
+  world.tasks = next.tasks;
+  world.season = next.season;
+  world.cosmetics = next.cosmetics;
 }

@@ -1614,3 +1614,136 @@ export const RENTS = {
   minVacancyShareBp: 2_000,
   minVacancyDays: 2,
 } as const;
+
+/** Company counters that tasks track (each only ever grows). */
+export const STAT_KINDS = [
+  'projects_started',
+  'projects_finished',
+  'units_sold',
+  'units_rented',
+  'plots_bought',
+  'facilities_started',
+  'improvements_started',
+] as const;
+
+/** A task: reach `target` more of a counter within its day, week or event. */
+export interface TaskSpec {
+  target: number;
+  xp: number;
+}
+
+/** Weekend events: one each week, Friday 00:00 to Monday 00:00 Turkey time. */
+export const EVENT_KINDS = [
+  'build_fair',
+  'tenant_festival',
+  'investment_summit',
+  'urban_renewal',
+] as const;
+
+/**
+ * Daily and weekly tasks, the same for every company on the same day or week (they are drawn
+ * from the calendar, never from a company's seed), and the event task of each weekend.
+ */
+export const TASKS = {
+  dailyCount: 3,
+  weeklyCount: 3,
+  daily: {
+    projects_started: { target: 1, xp: 40 },
+    projects_finished: { target: 1, xp: 40 },
+    units_sold: { target: 3, xp: 40 },
+    units_rented: { target: 2, xp: 40 },
+    plots_bought: { target: 1, xp: 40 },
+  } satisfies Partial<Record<(typeof STAT_KINDS)[number], TaskSpec>>,
+  weekly: {
+    projects_started: { target: 6, xp: 200 },
+    projects_finished: { target: 5, xp: 200 },
+    units_sold: { target: 25, xp: 200 },
+    units_rented: { target: 15, xp: 200 },
+    plots_bought: { target: 5, xp: 200 },
+    facilities_started: { target: 1, xp: 250 },
+    improvements_started: { target: 1, xp: 250 },
+  } satisfies Record<(typeof STAT_KINDS)[number], TaskSpec>,
+  event: {
+    build_fair: { stat: 'projects_started', target: 3, xp: 150 },
+    tenant_festival: { stat: 'units_rented', target: 6, xp: 150 },
+    investment_summit: { stat: 'facilities_started', target: 1, xp: 150 },
+    urban_renewal: { stat: 'improvements_started', target: 1, xp: 150 },
+  } satisfies Record<
+    (typeof EVENT_KINDS)[number],
+    TaskSpec & { stat: (typeof STAT_KINDS)[number] }
+  >,
+  /** A daily task also pays one rewarded ad's cash (see adCashReward); a weekly one pays gold. */
+  weeklyGold: 10,
+} as const;
+
+/** What a weekend event changes, for actions taken while it runs. */
+export const EVENTS = {
+  /** First day of the event in the Monday-based week (4 = Friday), and its length in days. */
+  startWeekday: 4,
+  days: 3,
+  /** İnşaat Fuarı: construction cost per m² of projects started (−5 %). */
+  buildCostBp: -500,
+  /** Kiracı Festivali: days to find a tenant (halved, at least one day). */
+  vacancyShareBp: 5_000,
+  /** Yatırım Zirvesi: build cost of big investments (−5 %). */
+  facilityCostBp: -500,
+  /** Kentsel Dönüşüm: cost of neighbourhood projects (−10 %). */
+  improvementCostBp: -1_000,
+} as const;
+
+/** Avatar frames and titles: looks only, never an advantage. */
+export const COSMETIC_IDS = [
+  'frame_bronze',
+  'frame_silver',
+  'frame_gold',
+  'frame_emerald',
+  'frame_ruby',
+  'frame_marble',
+  'frame_obsidian',
+  'title_builder',
+  'title_tycoon',
+  'title_baron',
+  'title_architect',
+  'title_star',
+  'title_skyline',
+] as const;
+
+/**
+ * Seasons of four Turkey weeks, numbered from the week of Monday 14 December 2026. XP from tasks
+ * climbs 30 tiers; the free track pays cash, a little gold and looks, the Sezon Kartı track
+ * (bought with real money) pays gold and looks only.
+ */
+export const SEASON = {
+  /** Calendar week (see adWeek) the first season starts in. */
+  firstWeek: 2_972,
+  weeks: 4,
+  tiers: 30,
+  xpPerTier: 150,
+  /** Free track: gold on these tiers, a frame and a title on these, cash on the rest. */
+  freeGoldTiers: [5, 15, 25],
+  freeGold: 10,
+  freeFrameTier: 10,
+  freeTitleTier: 30,
+  /** A free-track cash tier pays this many rewarded ads' cash. */
+  freeCashAds: 2,
+  /** Sezon Kartı track: frames and a title on these tiers, gold on the rest. */
+  premiumFrameTiers: [10, 20],
+  premiumTitleTier: 30,
+  premiumGold: 15,
+  /** Gold given instead of a look the company already owns. */
+  duplicateGold: 25,
+  /** Looks that only seasons give, in the order seasons rotate through them. */
+  seasonFrames: ['frame_emerald', 'frame_ruby', 'frame_marble', 'frame_obsidian'],
+  seasonTitles: ['title_architect', 'title_star', 'title_skyline', 'title_baron'],
+  /** Price of the Sezon Kartı (₺59,99). */
+  passPriceKurus: 5_999n,
+} as const;
+
+/** Looks on sale for gold (the season looks are earned only). */
+export const COSMETIC_GOLD_PRICES = {
+  frame_bronze: 100,
+  frame_silver: 250,
+  frame_gold: 500,
+  title_builder: 100,
+  title_tycoon: 400,
+} as const satisfies Partial<Record<(typeof COSMETIC_IDS)[number], number>>;

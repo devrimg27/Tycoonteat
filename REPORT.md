@@ -1393,3 +1393,86 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web e2e
 cd apps/web && pnpm android:debug
 ```
+
+## Part 18 — Weekend events, the season pass, daily and weekly tasks, looks
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Economy** (`packages/economy/src/seasons.ts`; numbers in `TASKS`, `EVENTS`, `SEASON`,
+  `COSMETIC_IDS` and `COSMETIC_GOLD_PRICES` of `economy.config.ts`):
+  - Turkey's calendar (UTC+3, weeks from Monday): day and week starts, weekday;
+  - daily (3) and weekly (3) tasks drawn from the day or week with a seeded draw; seven tracked
+    statistics;
+  - weekend events Friday–Sunday in a four-week cycle (İnşaat Fuarı, Kiracı Festivali, Yatırım
+    Zirvesi, Kentsel Dönüşüm), each with its own task and modifier (construction cost −5 %,
+    tenant search halved, big investments −5 %, neighbourhood projects −10 %);
+  - four-week seasons from week 2972 (14 Dec 2026), 30 tiers of 150 XP, free and Sezon Kartı
+    rewards, cosmetic ids and gold prices; the store gets the `season_pass` product (₺59,99).
+- **Game-core** (`packages/game-core/src/seasons.ts`):
+  - the state has a real-clock offset, statistics, tasks, the season and owned/worn looks; the
+    reducers and `advance()` count the statistics;
+  - `advance()` queues at most two calendar events per window (the first and the last new real
+    day): ended tasks reached are paid by themselves, and current tasks are given at the last day;
+    days in between give nothing, so a long absence stays O(1) per day boundary;
+  - `claimTask`, `buyCosmetic`, `wearCosmetic` (intents), `grantSeasonPass` (store grant);
+  - event modifiers in project costs, rent quotes, facility and neighbourhood project quotes;
+  - net worth prices each district's market and each kind of unit once (the benchmark went from
+    33 ms back to 25 ms with coverage on);
+  - save schema 13 (old saves: default clock, zero statistics, no tasks, season 1).
+- **Server:** every game's clock is tied to the real clock when it is created or imported
+  (`passFrom`); the season pass is a consumable Play product, granted once per season (a second
+  purchase is refused and not consumed); the rich list carries the worn frame and title (new
+  columns, migration `0005_part18.sql`).
+- **Web:** a new Görevler screen (daily, weekly and event tasks with progress and "Ödülü al", the
+  event card, the season track with both rows, the looks to buy and wear); a badge on the nav for
+  rewards to claim; the frame around the avatar and the title in the top bar and on the rich list;
+  the Sezon Kartı in Mağaza; Turkish texts for the new messages. The phone-landscape rail fits
+  seven items.
+
+**Tests**
+
+| Suite              | Result                               |
+| ------------------ | ------------------------------------ |
+| packages/economy   | 342 passed                           |
+| packages/game-core | 371 passed                           |
+| apps/server        | 102 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 183 passed                           |
+| Playwright e2e     | 106 passed (53 tests × 2 sizes)      |
+
+- New test files: `economy/test/seasons.test.ts`, `game-core/test/seasons.test.ts`,
+  `web/test/seasons.test.tsx`, `e2e/seasons.spec.ts`.
+- The construction, sales and rent e2e tests now take the real-clock tie into account: a weekend
+  event running on the test day (cheaper construction) and tasks paid when a day ends.
+- The 5.000-unit benchmark median is about 25 ms alone and about 30 ms with every package's tests
+  running in parallel (limit 50 ms).
+
+**Coverage:** packages/economy 100 % statements, functions and lines, 99.9 % branches.
+packages/game-core 100 % statements, functions and lines, 99.2 % branches.
+
+**Screenshots** (`reports/part-18/`, `1280x720` and `844x390`, checked visually):
+
+- `gorevler-*`: daily and weekly tasks, two to claim each, the İnşaat Fuarı card and its task;
+- `gorevler-sezon-*`: the season track at tier 12 with the Sezon Kartı row locked;
+- `gorevler-gorunum-*`: frames and titles, a silver frame worn, a title bought for gold;
+- `zenginler-cerceve-*`: the worn frame and title on the rich list;
+- `magaza-sezon-karti-*`: the Sezon Kartı in Mağaza.
+
+**Known limits**
+
+- The Sezon Kartı needs a consumable Play product `season_pass` in the Play Console.
+- Days spent away give no tasks; a task reached but not claimed is paid when its period ends.
+- Event modifiers apply only to what is started or quoted while the event runs.
+- The web unit tests' in-memory server does not tie games to the real clock (the default clock,
+  Monday 14 Dec 2026, is used there).
+- Task cash during an absence is priced on the net worth at the start of that absence.
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+cd apps/web && pnpm android:debug
+```

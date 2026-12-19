@@ -86,13 +86,19 @@ export function TopBar({
   return (
     <header className="topbar">
       <div className="brand" title={state.company.name}>
-        <span className="brand-avatar">
+        <span
+          className={`brand-avatar${state.cosmetics.frame === null ? '' : ` frame-${state.cosmetics.frame}`}`}
+          data-testid="brand-avatar"
+        >
           <BossAvatar />
         </span>
         <div className="brand-text">
           <span className="brand-name">{state.company.name}</span>
           <span className="brand-sub">
-            {tr.top.reputation(formatPercentBp(state.reputationBp))}
+            {tr.top.reputation(
+              formatPercentBp(state.reputationBp),
+              state.cosmetics.title === null ? null : tr.seasons.cosmetics[state.cosmetics.title],
+            )}
           </span>
           <div
             className="brand-bar"

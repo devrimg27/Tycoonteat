@@ -39,6 +39,7 @@ import { allocateId } from './ids';
 import { withEntries } from './ledger';
 import { expectedFinishAtMs, workProgressBpAt } from './market';
 import { retimeLeads } from './office';
+import { grantSeasonPass } from './seasons';
 import { netWorth } from './wealth';
 export { emptyPremium } from './premiumState';
 import type { GameState, InboxMessage, Premium, Project } from './types';
@@ -207,6 +208,7 @@ export function grantProduct(state: GameState, productId: string, target?: unkno
   if (product.type === 'region') {
     return message(grantRegion(state, product.region), 'purchase', null, product.id);
   }
+  if (product.type === 'season_pass') return grantSeasonPass(state);
   if (state.premium.starterBought) {
     throw new GameError('ALREADY_OWNED', 'the starter pack can be bought once');
   }

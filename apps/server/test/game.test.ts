@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { adDay } from '@tycoon/economy';
 import { eq } from 'drizzle-orm';
 import {
   applyIntent,
@@ -12,6 +13,7 @@ import {
   type Intent,
 } from '@tycoon/game-core';
 import { accounts, games } from '../src/db/schema';
+import { passFrom } from '../src/games';
 import { act, auth, getGame, guest, snapshot, useHarness } from './harness';
 
 const h = useHarness({ checkpointMs: 60_000 });
@@ -67,6 +69,19 @@ describe('the clock', () => {
     expect(later.state.nowMs - start.state.nowMs).toBe(3 * MINUTE + 500);
     expect(later.state).toEqual(passTime(start.state, 3 * MINUTE + 500));
     expect(later.version).toBe(0);
+  });
+
+  it('ties the game clock to the real clock, so tasks follow the Turkey calendar', async () => {
+    const token = await guest(h);
+    const game = await getGame(h, token);
+    expect(game.state.nowMs + game.state.realOffsetMs).toBe(h.clock.now);
+    expect(game.state.tasks.day).toBe(adDay(h.clock.now));
+    expect(game.state.tasks.daily).toHaveLength(3);
+    // A day later the day's tasks are new ones.
+    h.clock.now += 24 * 60 * MINUTE;
+    const tomorrow = await getGame(h, token);
+    expect(tomorrow.state.tasks.day).toBe(adDay(h.clock.now));
+    expect(tomorrow.state.nowMs + tomorrow.state.realOffsetMs).toBe(h.clock.now);
   });
 
   it('writes a checkpoint after a minute without changing the version', async () => {
@@ -310,7 +325,7 @@ describe('importing a local save', () => {
     expect(body.version).toBe(1);
     // Priced at the shared market's current quotes (other tests may have moved them).
     expect(body.state).toEqual({
-      ...passTime(local.state, 2 * MINUTE),
+      ...passFrom(local.state, local.savedAtRealMs, h.clock.now),
       market: body.state.market,
       stocks: body.state.stocks,
     });
@@ -355,7 +370,7 @@ describe('importing a local save', () => {
     const imported = snapshot(res.body).state;
     // Market and stock prices are the server's own: other test files move them in parallel.
     expect(imported).toEqual({
-      ...passTime(local.state, 0),
+      ...passFrom(local.state, h.clock.now, h.clock.now),
       market: imported.market,
       stocks: imported.stocks,
     });

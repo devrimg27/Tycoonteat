@@ -13,6 +13,7 @@ import {
 } from '@tycoon/economy';
 import { openLedger } from './ledger';
 import { noShares } from './stocks';
+import { DEFAULT_REAL_OFFSET_MS, newSeason, noCosmetics, noTasks, zeroStats } from './seasons';
 import { GameError } from './errors';
 import { idNumber } from './ids';
 import { defaultPolicy } from './managers';
@@ -357,6 +358,22 @@ export function migrateV11ToV12(raw: Record<string, unknown>): Record<string, un
   };
 }
 
+/**
+ * Version 12 to 13: task counters start at zero, no tasks are given yet, the first season starts
+ * without XP and no looks are owned. The real clock is anchored on the server's next request
+ * (anchorRealClock), which also gives the tasks of the day.
+ */
+export function migrateV12ToV13(raw: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...raw,
+    realOffsetMs: DEFAULT_REAL_OFFSET_MS,
+    stats: zeroStats(),
+    tasks: noTasks(),
+    season: newSeason(0),
+    cosmetics: noCosmetics(),
+  };
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1ToV2,
@@ -370,6 +387,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   9: migrateV9ToV10,
   10: migrateV10ToV11,
   11: migrateV11ToV12,
+  12: migrateV12ToV13,
 };
 
 const BIGINT_TAG = '$bigint';

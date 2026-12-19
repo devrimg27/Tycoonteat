@@ -76,6 +76,9 @@ export const games = pgTable(
      * Number.MAX_SAFE_INTEGER: one is for good), for the rich list's crown.
      */
     boostedUntilRealMs: bigint('boosted_until_real_ms', { mode: 'number' }),
+    /** The frame and title the company wears (looks only), for the rich list. */
+    frame: text('frame'),
+    title: text('title'),
   },
   (t) => [
     primaryKey({ columns: [t.accountId, t.slot] }),

@@ -6,6 +6,7 @@
 import { assertChallengeOpen, clampElapsed } from './challenge';
 import {
   AMENITIES,
+  COSMETIC_IDS,
   IMPROVEMENT_KINDS,
   INVESTMENT_KINDS,
   RENTS,
@@ -17,6 +18,8 @@ import {
   TARGET_BUYERS,
   UNIT_TYPES,
   type Amenity,
+  type CosmeticId,
+  type CosmeticKind,
   type ImprovementKind,
   type InvestmentKind,
   type MilestoneKind,
@@ -26,11 +29,13 @@ import {
   type TargetBuyer,
   type UnitType,
 } from '@tycoon/economy';
+import type { TaskPeriod } from './types';
 import { advance } from './advance';
 import { collectIncome } from './accounts';
 import { bulkBuild, runManagers, type BulkTemplate } from './automation';
 import { repayLoan, takeLoan } from './bank';
 import { startImprovement } from './development';
+import { buyCosmetic, claimTask, wearCosmetic } from './seasons';
 import { GameError } from './errors';
 import { buildFacility, openTier } from './investments';
 import { PROTEST_ANSWERS, answerProtest, appealBan, compensateBan } from './protests';
@@ -90,6 +95,9 @@ export type Intent =
   | { type: 'rentUnits'; unitIds: string[]; premiumBp: number }
   | { type: 'setRent'; unitIds: string[]; premiumBp: number }
   | { type: 'startImprovement'; districtId: string; kind: ImprovementKind }
+  | { type: 'claimTask'; period: TaskPeriod; index: number }
+  | { type: 'buyCosmetic'; id: CosmeticId }
+  | { type: 'wearCosmetic'; kind: CosmeticKind; id: CosmeticId | null }
   | { type: 'repairDefect'; unitId: string }
   | { type: 'speedUpProject'; projectId: string }
   | { type: 'speedUpAll' }
@@ -272,6 +280,9 @@ function policy(raw: unknown): DistrictPolicy {
   };
 }
 
+const TASK_PERIODS = ['daily', 'weekly', 'event'] as const;
+const COSMETIC_KINDS = ['frame', 'title'] as const;
+
 /**
  * Checks an untrusted request body and returns the intent it names. Throws INVALID_INPUT on an
  * unknown type, a missing or extra field, or a value of the wrong kind or out of range.
@@ -336,6 +347,24 @@ export function parseIntent(raw: unknown): Intent {
     case 'closeSalesOffice':
     case 'endBuyerTalk':
       return { type, projectId: id(shape('projectId')['projectId'], 'projectId') };
+    case 'claimTask': {
+      const f = shape('period', 'index');
+      return {
+        type,
+        period: oneOf<TaskPeriod>(f['period'], TASK_PERIODS, 'period'),
+        index: int(f['index'], 'index', 0, 9),
+      };
+    }
+    case 'buyCosmetic':
+      return { type, id: oneOf<CosmeticId>(shape('id')['id'], COSMETIC_IDS, 'id') };
+    case 'wearCosmetic': {
+      const f = shape('kind', 'id');
+      return {
+        type,
+        kind: oneOf<CosmeticKind>(f['kind'], COSMETIC_KINDS, 'kind'),
+        id: f['id'] === null ? null : oneOf<CosmeticId>(f['id'], COSMETIC_IDS, 'id'),
+      };
+    }
     case 'speedUpAll':
     case 'markAllRead':
     case 'searchCandidates':
@@ -482,6 +511,12 @@ function reduce(state: GameState, intent: Intent): GameState {
       return intent.unitIds.reduce((s, unitId) => setRent(s, unitId, intent.premiumBp), state);
     case 'startImprovement':
       return startImprovement(state, intent.districtId, intent.kind);
+    case 'claimTask':
+      return claimTask(state, intent.period, intent.index);
+    case 'buyCosmetic':
+      return buyCosmetic(state, intent.id);
+    case 'wearCosmetic':
+      return wearCosmetic(state, intent.kind, intent.id);
     case 'repairDefect':
       return repairDefect(state, intent.unitId);
     case 'speedUpProject':

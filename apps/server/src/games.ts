@@ -6,6 +6,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import {
   GameError,
+  anchorRealClock,
   applyIntent,
   emptyPremium,
   loadGame,
@@ -71,6 +72,8 @@ export function summary(state: GameState, realNowMs: number) {
     netWorth: netWorth(state).total,
     netWorthUsdCents: netWorthUsdCents(state),
     boostedUntilRealMs: boostedUntil(state, realNowMs),
+    frame: state.cosmetics.frame,
+    title: state.cosmetics.title,
   };
 }
 
@@ -97,14 +100,21 @@ export type ImportResult =
 export type GameRow = typeof games.$inferSelect;
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
+/**
+ * A state stored at the real time `savedAtRealMs`, advanced to `nowMs`. Its game clock is tied to
+ * the real clock first, so the Turkey calendar (tasks, seasons, weekend events) reads true.
+ */
+export function passFrom(state: GameState, savedAtRealMs: number, nowMs: number): GameState {
+  return passTime(anchorRealClock(state, savedAtRealMs), Math.max(0, nowMs - savedAtRealMs));
+}
+
 /** The state of a stored game advanced to `nowMs`, priced at the shared `prices`. */
 export function advanced(
   row: Pick<GameRow, 'state' | 'savedAtRealMs'>,
   nowMs: number,
   prices: SharedPrices,
 ): GameState {
-  const state = loadGame(row.state);
-  return priced(passTime(state, Math.max(0, nowMs - row.savedAtRealMs)), prices);
+  return priced(passFrom(loadGame(row.state), row.savedAtRealMs, nowMs), prices);
 }
 
 export function requestHash(body: string): string {
@@ -120,11 +130,14 @@ export async function createGame(
   provinceId?: string,
 ): Promise<void> {
   const state = priced(
-    newGame({
-      seed: randomInt(0, 2 ** 32),
-      companyName,
-      ...(provinceId === undefined ? {} : { provinceId }),
-    }),
+    anchorRealClock(
+      newGame({
+        seed: randomInt(0, 2 ** 32),
+        companyName,
+        ...(provinceId === undefined ? {} : { provinceId }),
+      }),
+      nowMs,
+    ),
     await readShared(db),
   );
   await db.insert(games).values({
@@ -173,10 +186,7 @@ export async function syncGame(
   const row = await findGame(db, accountId, slot);
   if (row === undefined) throw new Error(`account ${accountId} has no game in ${slot}`);
   const before = loadGame(row.state);
-  const state = priced(
-    passTime(before, Math.max(0, nowMs - row.savedAtRealMs)),
-    await readShared(db),
-  );
+  const state = priced(passFrom(before, row.savedAtRealMs, nowMs), await readShared(db));
   // A milestone the player is about to see is stored at once: its time depends on when it was
   // noticed, so a later recomputation from an older checkpoint could move it.
   const newMilestone = MILESTONE_KINDS.some(
@@ -321,7 +331,7 @@ export async function importLocalSave(
     }
     if (row.importClosed || row.version !== 0) return { kind: 'closed' };
     const savedAt = Math.min(Math.max(0, input.savedAtRealMs), nowMs);
-    const state = priced(passTime(local, nowMs - savedAt), await readShared(tx));
+    const state = priced(passFrom(local, savedAt, nowMs), await readShared(tx));
     const version = row.version + 1;
     await store(tx, accountId, state, version, nowMs, { importClosed: true });
     await tx.update(accounts).set({ importedLocalSave: true }).where(eq(accounts.id, accountId));

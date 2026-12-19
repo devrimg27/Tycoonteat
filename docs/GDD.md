@@ -145,10 +145,38 @@ The company works in all of Türkiye: 81 provinces and their 973 districts, with
   - a new rent on a let unit: a lower one applies at once, a higher one makes the tenant leave and
     a new one is searched for. What the lease earned is collected first.
 
+## Tasks, events and the season (Görevler)
+
+The calendar is Turkey's real calendar (UTC+3, weeks from Monday): the server ties every game's
+clock to the real clock when it is created or imported. Challenge games have none of this.
+
+- **Daily tasks:** three a day, drawn from the day (plots bought, projects started or finished,
+  units sold or let). Each pays one rewarded ad's cash and 40 XP. Weekly tasks: three a week, from
+  every statistic (also big investments and neighbourhood projects), 10 gold and 200 to 250 XP.
+  Progress counts from when the task was given. A task reached but not claimed is paid by itself
+  when its day or week ends; days spent away from the game give no tasks.
+- **Weekend events**, Friday to Sunday, turn in a four-week cycle:
+  - İnşaat Fuarı: construction cost −5 %;
+  - Kiracı Festivali: tenants are found in half the days;
+  - Yatırım Zirvesi: big investments cost 5 % less;
+  - Kentsel Dönüşüm: neighbourhood projects cost 10 % less.
+    Each event has its own task (10 gold, 150 XP). A modifier applies to what is started or quoted
+    while the event runs.
+- **Season:** four weeks, 30 tiers of 150 XP.
+  - Free track: twice a rewarded ad's cash per tier, 10 gold at tiers 5, 15 and 25, the season's
+    frame at tier 10 and its title at tier 30.
+  - Sezon Kartı (₺59,99, once per season): 15 gold per tier, two more frames (tiers 10 and 20) and
+    a title (tier 30). Tiers already reached are paid at once. It never pays cash.
+  - A look already owned pays 25 gold instead.
+- **Looks:** avatar frames and titles are cosmetic only. They show in the top bar and on the rich
+  list. Bronze, silver and gold frames and two titles are sold for gold; season looks are earned.
+
 ## Fairness
 
 - **No paid random rewards** (no loot boxes, no gacha).
 - **Nothing bought with money gives an advantage in shared markets.**
+- **The Sezon Kartı gives only gold and looks**; the cash and XP of tasks are the same for every
+  player.
 
 ## Revenue model (Mağaza)
 

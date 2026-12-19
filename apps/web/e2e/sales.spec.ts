@@ -9,6 +9,7 @@ import { expect, test } from '@playwright/test';
 import {
   SUBCONTRACTOR_PROFILES,
   applyBp,
+  eventBuildCost,
   formatTL,
   originationFee,
   projectPreview,
@@ -20,6 +21,7 @@ import {
   askBuyer,
   bankOffer,
   baseCostPerM2,
+  currentEvent,
   newGame,
   startBuyerTalk,
   takeLoan,
@@ -71,7 +73,8 @@ test('new game → buy plot → design → build → sell all → profit matches
   const previewOf = (mix: Record<UnitType, number>, market: GameState) =>
     projectPreview({
       mix,
-      baseCostPerM2: baseCostPerM2(market),
+      // A weekend building fair running on the server's real day cuts the cost per m².
+      baseCostPerM2: eventBuildCost(baseCostPerM2(market), currentEvent(market)),
       quality: 'standard',
       subcontractor: SUBCONTRACTOR_PROFILES.standard,
       amenities: [],

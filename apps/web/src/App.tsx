@@ -15,6 +15,7 @@ import { PlotsScreen } from './screens/PlotsScreen';
 import { ProjectsScreen } from './screens/ProjectsScreen';
 import { RichListScreen } from './screens/RichListScreen';
 import { StoreScreen } from './screens/StoreScreen';
+import { TasksScreen } from './screens/TasksScreen';
 import { handleBack, useBackLayer } from './native/back';
 import { useBridge } from './native/BridgeContext';
 import { screenFromHash, type ScreenId } from './screens/routes';
@@ -26,6 +27,7 @@ const SCREEN_COMPONENTS: Record<ScreenId, () => React.JSX.Element> = {
   market: MarketScreen,
   company: CompanyScreen,
   rich: RichListScreen,
+  tasks: TasksScreen,
   store: StoreScreen,
 };
 

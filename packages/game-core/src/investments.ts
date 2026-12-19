@@ -28,6 +28,7 @@ import {
   tierLicenceFee,
   tierMinReputationBp,
   type InvestmentKind,
+  eventFacilityCost,
 } from '@tycoon/economy';
 import { daysToMs } from './clock';
 import { GameError } from './errors';
@@ -35,6 +36,7 @@ import { findDistrict, findProvince, type ProvinceInfo } from './geo/provinces';
 import { allocateId } from './ids';
 import { withEntries } from './ledger';
 import { isBanned } from './sanctionsState';
+import { currentEvent } from './seasons';
 import type { DistrictSeed } from './game.config';
 import type { Facility, GameState, InboxMessage, Protest } from './types';
 
@@ -59,7 +61,10 @@ export function facilityQuote(
 ): { cost: bigint; monthlyIncome: bigint; buildDays: number } {
   const owned = facilitiesOf(state, kind);
   return {
-    cost: investmentCost(kind, owned, constructionCostIndexBp(state.market)),
+    cost: eventFacilityCost(
+      investmentCost(kind, owned, constructionCostIndexBp(state.market)),
+      currentEvent(state),
+    ),
     monthlyIncome: investmentMonthlyIncome(kind, owned),
     buildDays: investmentBuildDays(kind),
   };
@@ -244,6 +249,7 @@ export function buildFacility(
       ...paid,
       rngState: site.protestChanceBp > 0 ? rng.state() : paid.rngState,
       facilities: { ...paid.facilities, [id]: facility },
+      stats: { ...paid.stats, facilities_started: paid.stats.facilities_started + 1 },
     },
     'facility_started',
     id,

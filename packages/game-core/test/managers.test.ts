@@ -57,6 +57,7 @@ import {
   type Project,
   type StartProjectInput,
   SCHEMA_VERSION,
+  migrateV12ToV13,
 } from '../src/index';
 import { maskPick } from './arbitraries';
 import { noRivals } from './helpers';
@@ -796,7 +797,10 @@ describe('save', () => {
     expect(only(loaded.projects)[0]).toMatchObject({ speedUps: 0, pace: null, managerId: null });
     // The v7 migration opens new books and draws rival interest again: everything else is equal.
     expect(loaded.ledger.openingCash).toBe(s.cash);
-    expect({ ...loaded, plots: s.plots, ledger: s.ledger }).toEqual(s);
+    expect({ ...loaded, plots: s.plots, ledger: s.ledger }).toEqual({
+      ...s,
+      ...migrateV12ToV13({}),
+    });
   });
 });
 

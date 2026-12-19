@@ -4,6 +4,9 @@
  */
 import type {
   Amenity,
+  CosmeticId,
+  EventKind,
+  StatKind,
   BoostKind,
   MilestoneKind,
   DistrictDemand,
@@ -334,7 +337,10 @@ export type InboxKind =
   | 'ban_compensation'
   | 'improvement_started'
   | 'improvement_done'
-  | 'district_level';
+  | 'district_level'
+  | 'task_done'
+  | 'season_tier'
+  | 'season_pass';
 
 export interface InboxMessage {
   id: Id;
@@ -497,6 +503,59 @@ export interface GameState {
   ledger: Ledger;
   /** Set in a weekly challenge game: the week and when the challenge ends. */
   challenge: Challenge | null;
+  /**
+   * Real time (ms since 1970) minus the game clock: the server sets it on every request, so the
+   * Turkey calendar (tasks, seasons, weekend events) can be read from the game clock.
+   */
+  realOffsetMs: number;
+  /** Counters that tasks track; they only ever grow. */
+  stats: Record<StatKind, number>;
+  /** Today's, this week's and this weekend's tasks. */
+  tasks: Tasks;
+  season: SeasonState;
+  /** Looks the company owns and wears. */
+  cosmetics: Cosmetics;
+}
+
+export type TaskPeriod = 'daily' | 'weekly' | 'event';
+
+export interface Task {
+  stat: StatKind;
+  target: number;
+  xp: number;
+  /** The counter when the task was given: progress is the counter minus this. */
+  base: number;
+  claimed: boolean;
+}
+
+export interface Tasks {
+  /** Calendar day of the daily tasks (−1: none given, e.g. while away). */
+  day: number;
+  daily: Task[];
+  /** Calendar week of the weekly tasks (−1: none). */
+  week: number;
+  weekly: Task[];
+  /** Week of the weekend event the event task belongs to (−1: none). */
+  eventWeek: number;
+  eventKind: EventKind | null;
+  event: Task[];
+}
+
+export interface SeasonState {
+  /** Season index (see seasonAt). */
+  index: number;
+  xp: number;
+  /** Highest tier paid on each track. */
+  freeTier: number;
+  premiumTier: number;
+  /** The Sezon Kartı was bought for this season. */
+  pass: boolean;
+}
+
+export interface Cosmetics {
+  owned: CosmeticId[];
+  frame: CosmeticId | null;
+  title: CosmeticId | null;
 }
 
 /** A running paid boost: from `sinceMs` until `untilMs` (null = permanent). */

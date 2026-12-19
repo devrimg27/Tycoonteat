@@ -11,7 +11,7 @@ import {
 } from '../src/play';
 import { oneTime, tokenHash } from '../src/purchases';
 import { findProduct } from '@tycoon/economy';
-import { auth, getGame, guest, snapshot, useHarness } from './harness';
+import { act, auth, getGame, guest, snapshot, useHarness } from './harness';
 
 /** A Play store that knows the tokens the test registers. */
 class FakePlay implements PlayStore {
@@ -63,6 +63,15 @@ async function buy(token: string, productId: string, platform = 'android', targe
       purchaseToken: token,
       ...(target === undefined ? {} : { target }),
     },
+  });
+}
+
+async function buy2(token: string, purchaseToken: string, productId: string) {
+  return h.app.inject({
+    method: 'POST',
+    url: '/api/store/purchase',
+    headers: auth(token),
+    payload: { platform: 'android', productId, purchaseToken },
   });
 }
 
@@ -236,6 +245,56 @@ describe('store purchases', () => {
     // 15 game days = 15 real minutes later the crown is gone.
     h.clock.now += 16 * 60_000;
     expect((await list()).boosted).toBe(false);
+  });
+
+  it('sells the Sezon Kartı once a season and consumes it, so the next season can sell it again', async () => {
+    const token = await guest(h);
+    const buyPass = (purchaseToken: string) =>
+      h.app.inject({
+        method: 'POST',
+        url: '/api/store/purchase',
+        headers: auth(token),
+        payload: { platform: 'android', productId: 'season_pass', purchaseToken },
+      });
+    play.add('tok-pass-1', 'season_pass');
+    const first = await buyPass('tok-pass-1');
+    expect(first.statusCode).toBe(200);
+    const state = snapshot(first.body).state;
+    expect(state.season.pass).toBe(true);
+    expect(state.inbox.at(-1)).toMatchObject({ kind: 'season_pass' });
+    expect(play.consumed).toContain('tok-pass-1');
+    play.add('tok-pass-2', 'season_pass');
+    expect((await buyPass('tok-pass-2')).json()).toEqual({ error: 'ALREADY_OWNED' });
+    expect(play.consumed).not.toContain('tok-pass-2');
+  });
+
+  it('shows the frame and title a company wears on the rich list', async () => {
+    const token = await guest(h);
+    play.add('tok-look-gold', 'gold_450');
+    const bought = snapshot((await buy2(token, 'tok-look-gold', 'gold_450')).body);
+    let version = bought.version;
+    for (const intent of [
+      { type: 'buyCosmetic', id: 'frame_silver' },
+      { type: 'wearCosmetic', kind: 'frame', id: 'frame_silver' },
+      { type: 'buyCosmetic', id: 'title_builder' },
+      { type: 'wearCosmetic', kind: 'title', id: 'title_builder' },
+    ] as const) {
+      const res = await act(h, token, version, intent);
+      expect(res.status).toBe(200);
+      version = res.body.version;
+    }
+    const r = await h.app.inject({ method: 'GET', url: '/api/richlist', headers: auth(token) });
+    const body = r.json() as {
+      entries: { you: boolean; frame: string | null; title: string | null }[];
+      you: { frame: string | null; title: string | null } | null;
+    };
+    const mine = body.you ?? body.entries.find((e) => e.you)!;
+    expect(mine).toMatchObject({ frame: 'frame_silver', title: 'title_builder' });
+    expect(
+      body.entries
+        .filter((e) => !e.you)
+        .every((e) => e.frame === null || e.frame.startsWith('frame_')),
+    ).toBe(true);
   });
 });
 

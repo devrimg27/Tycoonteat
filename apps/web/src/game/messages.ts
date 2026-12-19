@@ -17,6 +17,7 @@ import {
 } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
 import { formatPercentBp } from './format';
+import { taskName, taskOf, taskReward } from './seasons';
 import { productName } from './store';
 
 function districtName(state: GameState, districtId: string | undefined): string {
@@ -164,6 +165,19 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return tr.messages.facilityOpened(facilityName(state, ref), formatTL(message.amount ?? 0n));
     case 'purchase':
       return tr.messages.purchase(productName(message.detail ?? ''));
+    case 'task_done': {
+      const task = taskOf(message.detail);
+      if (task === null) return tr.messages.taskDoneShort;
+      return tr.messages.taskDone(
+        taskName(task.stat, task.target),
+        taskReward(task.period, message.amount),
+        task.xp,
+      );
+    }
+    case 'season_tier':
+      return tr.messages.seasonTier(Number(message.detail ?? 0));
+    case 'season_pass':
+      return tr.messages.seasonPass(Number(message.detail ?? 0) + 1);
     case 'boost_ended':
       return tr.messages.boostEnded(
         isBoostKind(message.detail) ? tr.store.boostNames[message.detail] : '',

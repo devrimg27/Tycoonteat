@@ -2,7 +2,13 @@
  * The game server's HTTP API, as the client sees it. The server owns the game: the client sends
  * intents and shows the state it gets back.
  */
-import type { MarketAsset, StockSymbol, TenderKind } from '@tycoon/economy';
+import {
+  isCosmeticId,
+  type CosmeticId,
+  type MarketAsset,
+  type StockSymbol,
+  type TenderKind,
+} from '@tycoon/economy';
 import {
   applyPatch,
   decodeBigints,
@@ -66,6 +72,9 @@ export interface RichEntry {
   netWorthUsdCents: bigint;
   /** A paid boost is running: the crown on the list. */
   boosted: boolean;
+  /** The frame and title the company wears (looks only). */
+  frame: CosmeticId | null;
+  title: CosmeticId | null;
 }
 
 /** "Türkiye'nin En Zenginleri": players and rival holdings, ranked by the server. */
@@ -238,6 +247,8 @@ function parseRichEntry(raw: unknown): RichEntry {
     netWorth: big(r['netWorth']),
     netWorthUsdCents: big(r['netWorthUsdCents']),
     boosted: r['boosted'] === true,
+    frame: isCosmeticId(r['frame']) ? r['frame'] : null,
+    title: isCosmeticId(r['title']) ? r['title'] : null,
   };
 }
 

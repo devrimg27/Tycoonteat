@@ -4,7 +4,7 @@
  * worth at the end, on its own leaderboard.
  */
 import { and, count, desc, eq, gt, isNotNull, lte, lt } from 'drizzle-orm';
-import { MARKET, RIVALS, kurusToUsdCents } from '@tycoon/economy';
+import { MARKET, RIVALS, isCosmeticId, kurusToUsdCents, type CosmeticId } from '@tycoon/economy';
 import { CHALLENGE, isoWeek, loadGame, newChallengeGame, saveGame } from '@tycoon/game-core';
 import type { Db } from './db/client';
 import { games } from './db/schema';
@@ -21,6 +21,9 @@ export interface RichEntry {
   netWorthUsdCents: bigint;
   /** A paid boost is running (the crown on the list). */
   boosted: boolean;
+  /** The frame and title the company wears (looks only; null for rivals and plain players). */
+  frame: CosmeticId | null;
+  title: CosmeticId | null;
 }
 
 export interface RichList {
@@ -29,6 +32,11 @@ export interface RichList {
   you: RichEntry | null;
   /** Kuruş per US dollar used for the conversion. */
   kurusPerUsd: bigint;
+}
+
+/** A stored look, if it is still one the game knows. */
+function cosmetic(id: string | null): CosmeticId | null {
+  return isCosmeticId(id) ? id : null;
 }
 
 /** Entries shown on the rich list. */
@@ -52,6 +60,8 @@ export async function richList(db: Db, viewerId: string | null, nowMs: number): 
       kind: 'rival' as const,
       you: false,
       boosted: false,
+      frame: null,
+      title: null,
       netWorth: (r.baseWealthUsdCents * usdTry) / (lot * 100n) + extra,
       netWorthUsdCents,
     };
@@ -62,6 +72,8 @@ export async function richList(db: Db, viewerId: string | null, nowMs: number): 
       name: games.companyName,
       netWorth: games.netWorth,
       boostedUntil: games.boostedUntilRealMs,
+      frame: games.frame,
+      title: games.title,
     })
     .from(games)
     .where(eq(games.slot, MAIN))
@@ -72,6 +84,8 @@ export async function richList(db: Db, viewerId: string | null, nowMs: number): 
     kind: 'player' as const,
     you: p.accountId === viewerId,
     boosted: p.boostedUntil !== null && p.boostedUntil > nowMs,
+    frame: cosmetic(p.frame),
+    title: cosmetic(p.title),
     netWorth: p.netWorth,
     netWorthUsdCents: toUsd(p.netWorth),
   }));
@@ -108,6 +122,8 @@ export async function richList(db: Db, viewerId: string | null, nowMs: number): 
         kind: 'player',
         you: true,
         boosted: mine.boostedUntilRealMs !== null && mine.boostedUntilRealMs > nowMs,
+        frame: cosmetic(mine.frame),
+        title: cosmetic(mine.title),
         netWorth: mine.netWorth,
         netWorthUsdCents: toUsd(mine.netWorth),
       };

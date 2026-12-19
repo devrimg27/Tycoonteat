@@ -12,6 +12,7 @@ import {
   PROVINCE_PRICES,
   PROVINCE_SIZES,
   REGIONS,
+  SEASON,
   type GoldPack,
 } from './economy.config';
 import type { ProvinceSize, Region } from './geo';
@@ -30,7 +31,8 @@ export type Product =
   | { id: string; type: 'gold'; gold: number; priceKurus: bigint }
   | { id: string; type: 'starter'; gold: number; patronDays: number; priceKurus: bigint }
   | { id: string; type: 'province'; size: ProvinceSize; priceKurus: bigint }
-  | { id: string; type: 'region'; region: Region; priceKurus: bigint };
+  | { id: string; type: 'region'; region: Region; priceKurus: bigint }
+  | { id: string; type: 'season_pass'; priceKurus: bigint };
 
 export function isBoostKind(value: unknown): value is BoostKind {
   return typeof value === 'string' && (BOOST_KINDS as readonly string[]).includes(value);
@@ -94,6 +96,7 @@ export const PRODUCTS: readonly Product[] = [
     region,
     priceKurus: PROVINCE_PRICES.region,
   })),
+  { id: 'season_pass', type: 'season_pass', priceKurus: SEASON.passPriceKurus },
 ];
 
 /** The product with store id `id`, or null. */

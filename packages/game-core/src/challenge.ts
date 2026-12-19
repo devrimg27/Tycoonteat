@@ -3,6 +3,7 @@
  * and the same number of game days. The game clock stops at the end; the score is the net worth.
  */
 import { CHALLENGE } from './game.config';
+import { noTasks } from './seasons';
 import { GameError } from './errors';
 import { newGame } from './newGame';
 import { netWorth } from './wealth';
@@ -41,7 +42,12 @@ export function newChallengeGame(
     startCash: CHALLENGE.cash,
     ...(msPerGameDay === undefined ? {} : { msPerGameDay }),
   });
-  return { ...state, challenge: { week, endsAtMs: CHALLENGE.days * state.msPerGameDay } };
+  return {
+    ...state,
+    // Challenge games have no tasks, seasons or events.
+    tasks: noTasks(),
+    challenge: { week, endsAtMs: CHALLENGE.days * state.msPerGameDay },
+  };
 }
 
 /** True once a challenge game has reached its end. */

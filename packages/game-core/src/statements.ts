@@ -67,6 +67,7 @@ const OPERATING: readonly CashFlow[] = [
   'facility_income',
   'boost_bonus',
   'ad_reward',
+  'season_reward',
   'land',
   'survey',
   'construction',
@@ -227,7 +228,8 @@ export function incomeStatement(state: GameState, period: Period): IncomeStateme
   }
   const rent = flowOf(flows, 'rent');
   const facilityIncome = flowOf(flows, 'facility_income');
-  const premiumIncome = flowOf(flows, 'boost_bonus') + flowOf(flows, 'ad_reward');
+  const premiumIncome =
+    flowOf(flows, 'boost_bonus') + flowOf(flows, 'ad_reward') + flowOf(flows, 'season_reward');
   const grossProfit =
     salesRevenue -
     costOfSales +

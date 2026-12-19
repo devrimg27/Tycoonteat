@@ -2,7 +2,16 @@
 import type { IconName } from '../components/Icon';
 import { tr } from '../i18n/tr';
 
-export const SCREENS = ['city', 'plots', 'projects', 'market', 'company', 'rich', 'store'] as const;
+export const SCREENS = [
+  'city',
+  'plots',
+  'projects',
+  'market',
+  'company',
+  'rich',
+  'tasks',
+  'store',
+] as const;
 export type ScreenId = (typeof SCREENS)[number];
 
 /** Screens in the left menu; the Mağaza opens from the gold chip in the top bar. */
@@ -15,6 +24,7 @@ export const SCREEN_META: Record<ScreenId, { label: string; icon: IconName; hash
   market: { label: tr.nav.market, icon: 'market', hash: '#/piyasa' },
   company: { label: tr.nav.company, icon: 'company', hash: '#/sirketim' },
   rich: { label: tr.nav.rich, icon: 'rich', hash: '#/zenginler' },
+  tasks: { label: tr.nav.tasks, icon: 'tasks', hash: '#/gorevler' },
   store: { label: tr.nav.store, icon: 'store', hash: '#/magaza' },
 };
 

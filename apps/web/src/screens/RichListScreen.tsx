@@ -3,7 +3,7 @@
  * holdings, ranked by the server — and the weekly challenge with its own fair leaderboard.
  */
 import { useEffect, useRef, useState } from 'react';
-import { formatTL, formatUSD } from '@tycoon/economy';
+import { formatTL, formatUSD, type CosmeticId } from '@tycoon/economy';
 import { nameHash } from '../components/OwnerAvatar';
 import { districtName } from '../components/TendersView';
 import type { ChallengeBoard, GameServer, RichEntry, RichList } from '../game/api';
@@ -34,11 +34,25 @@ function Crown() {
   );
 }
 
-function Avatar({ name, player = false }: { name: string; player?: boolean }) {
+function Avatar({
+  name,
+  player = false,
+  frame = null,
+}: {
+  name: string;
+  player?: boolean;
+  frame?: CosmeticId | null;
+}) {
   const color = player ? '#ffc21a' : AVATAR_COLORS[nameHash(name) % AVATAR_COLORS.length];
-  return (
+  const face = (
     <span className={`avatar${player ? ' player' : ''}`} style={{ background: color }}>
       {initials(name)}
+    </span>
+  );
+  if (frame === null) return face;
+  return (
+    <span className={`avatar-ring frame-${frame}`} data-testid="rich-frame">
+      {face}
     </span>
   );
 }
@@ -137,8 +151,15 @@ function RichRow({
       </td>
       <td>
         <span className="rich-name">
-          <Avatar name={e.name} player={e.you} />
-          <span className="rich-name-text">{e.name}</span>
+          <Avatar name={e.name} player={e.you} frame={e.frame} />
+          <span className="rich-name-text">
+            {e.name}
+            {e.title !== null && (
+              <span className="rich-title" data-testid="rich-title">
+                {tr.seasons.cosmetics[e.title]}
+              </span>
+            )}
+          </span>
           {e.boosted && <Crown />}
           {e.you ? (
             <span className="tag tag-yellow">{tr.rich.you}</span>
@@ -192,7 +213,7 @@ function RichListView() {
         <div className="card podium" aria-hidden="true">
           {podium.map((e) => (
             <div key={`${e.rank}-${e.name}`} className={`podium-step rank-${e.rank}`}>
-              <Avatar name={e.name} player={e.you} />
+              <Avatar name={e.name} player={e.you} frame={e.frame} />
               <span className="podium-name">
                 {e.name}
                 {e.boosted && <Crown />}

@@ -337,6 +337,8 @@ export function memoryServer(
           kind: 'rival' as const,
           you: false,
           boosted: false,
+          frame: null,
+          title: null,
           netWorth: (r.baseWealthUsdCents * usdTry) / (lot * 100n),
           netWorthUsdCents: r.baseWealthUsdCents,
         })),
@@ -347,6 +349,8 @@ export function memoryServer(
             kind: 'player' as const,
             you: id === viewer,
             boosted: activeBoosts(snapshot(g).state).length > 0,
+            frame: g.state.cosmetics.frame,
+            title: g.state.cosmetics.title,
             netWorth: worth,
             netWorthUsdCents: kurusToUsdCents(worth * lot, usdTry),
           };

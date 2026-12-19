@@ -25,6 +25,7 @@ export function productName(id: string): string {
     return tr.geo.provincePack(tr.geo.sizes[product.size]);
   }
   if (product.type === 'region') return tr.geo.regionPack(tr.geo.regions[product.region]);
+  if (product.type === 'season_pass') return tr.store.seasonPass;
   return tr.store.starter;
 }
 

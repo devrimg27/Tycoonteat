@@ -27,7 +27,7 @@ describe('App shell', () => {
     expect(screen.getByText('Oyun yükleniyor…')).toBeTruthy();
     expect(await screen.findByTestId('cash')).toHaveProperty('textContent', '₺10\u00a0Mn');
     expect(screen.getByTestId('day').textContent).toBe('1');
-    expect(screen.getByRole('navigation').querySelectorAll('a')).toHaveLength(6);
+    expect(screen.getByRole('navigation').querySelectorAll('a')).toHaveLength(7);
     expect(screen.getByTestId('ticker').textContent).toContain('USD/TRY');
     expect(tokens.value).not.toBeNull();
     expect(server.games.size).toBe(1);

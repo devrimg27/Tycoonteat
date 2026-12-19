@@ -43,6 +43,8 @@ import {
   type SurveyKind,
   type TargetBuyer,
   type UnitType,
+  eventBuildCost,
+  eventVacancyDays,
 } from '@tycoon/economy';
 import { daysToMs } from './clock';
 import { collectIncome } from './accounts';
@@ -52,6 +54,7 @@ import { allocateId } from './ids';
 import { withEntries, type Flow } from './ledger';
 import { listingSale, unitValue, unitsOnSale } from './market';
 import { withMilestone } from './milestones';
+import { countStat, currentEvent } from './seasons';
 import { managerIn } from './managers';
 import { afterUnitCommitted } from './office';
 import { currentSeller, isRefusing } from './sellers';
@@ -131,6 +134,7 @@ export function transferPlot(
         purchasePrice: total,
       },
     },
+    stats: { ...paid.stats, plots_bought: paid.stats.plots_bought + 1 },
   };
 }
 
@@ -198,7 +202,7 @@ export function plannedSoil(plot: Plot): SoilType {
 function costInput(state: GameState, plot: Plot, input: StartProjectInput) {
   return {
     mix: input.mix,
-    baseCostPerM2: baseCostPerM2(state),
+    baseCostPerM2: eventBuildCost(baseCostPerM2(state), currentEvent(state)),
     quality: input.quality,
     subcontractor: SUBCONTRACTOR_PROFILES[input.subcontractor],
     amenities: input.amenities,
@@ -412,6 +416,7 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
     projects: { ...next.projects, [projectId]: project },
     plots: { ...next.plots, [plot.id]: { ...plot, projectId } },
     milestones: withMilestone(next.milestones, 'first_project', state.nowMs),
+    stats: { ...next.stats, projects_started: next.stats.projects_started + 1 },
   };
 }
 
@@ -517,7 +522,7 @@ export function rentQuote(state: GameState, unit: Unit, premiumBp: number): Rent
     askedRent: asked,
     occupancyBp: occupancy,
     income: leaseIncome(asked, occupancy),
-    vacancyDays: vacancyDays(unit.type, premiumBp, level),
+    vacancyDays: eventVacancyDays(vacancyDays(unit.type, premiumBp, level), currentEvent(state)),
   };
 }
 
@@ -546,7 +551,7 @@ export function rentUnit(state: GameState, unitId: string, premiumBp = 0): GameS
   }
   const quote = rentQuote(state, unit, premiumBp);
   const startMs = state.nowMs + quote.vacancyDays * state.msPerGameDay;
-  return afterUnitCommitted(
+  const committed = afterUnitCommitted(
     {
       ...state,
       units: {
@@ -556,6 +561,7 @@ export function rentUnit(state: GameState, unitId: string, premiumBp = 0): GameS
     },
     unit,
   );
+  return countStat(committed, 'units_rented');
 }
 
 /**

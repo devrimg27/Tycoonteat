@@ -11,16 +11,19 @@ import {
   developedLandPrice,
   developmentLevel,
   districtPopulation,
+  eventImprovementCost,
   improvementCost,
   improvementSpec,
   isImprovementKind,
   nextLevelPoints,
   type ActiveSource,
+  type EventKind,
   type ImprovementKind,
 } from '@tycoon/economy';
 import { GameError, mustFind } from './errors';
 import { allocateId } from './ids';
 import { withEntries } from './ledger';
+import { currentEvent } from './seasons';
 import type { DevSource, District, GameState, InboxMessage } from './types';
 
 /** Development points of a district from the sources that count by `atMs`. */
@@ -118,9 +121,16 @@ function improvementRef(kind: ImprovementKind): string {
   return `i:${kind}`;
 }
 
-/** Cost of a neighbourhood project in a district (at its 2+1 price before development). */
-export function improvementQuote(district: District, kind: ImprovementKind): bigint {
-  return improvementCost(kind, district.demand['2+1'].pricePerM2);
+/**
+ * Cost of a neighbourhood project in a district (at its 2+1 price before development), under the
+ * weekend event running (Kentsel Dönüşüm lowers it).
+ */
+export function improvementQuote(
+  district: District,
+  kind: ImprovementKind,
+  event: EventKind | null = null,
+): bigint {
+  return eventImprovementCost(improvementCost(kind, district.demand['2+1'].pricePerM2), event);
 }
 
 /** A district's development now. */
@@ -135,7 +145,7 @@ export function districtDevelopment(state: GameState, districtId: string): Distr
       status: source === undefined ? 'none' : source.atMs <= state.nowMs ? 'done' : 'building',
       points: spec.points,
       buildDays: spec.buildDays,
-      cost: improvementQuote(district, kind),
+      cost: improvementQuote(district, kind, currentEvent(state)),
       doneAtMs: source?.atMs ?? null,
     };
   });
@@ -164,7 +174,7 @@ export function startImprovement(state: GameState, districtId: string, kind: unk
   if (district.dev.some((s) => s.ref === improvementRef(kind))) {
     throw new GameError('ALREADY_OWNED', `${kind} is already built in ${districtId}`);
   }
-  const cost = improvementQuote(district, kind);
+  const cost = improvementQuote(district, kind, currentEvent(state));
   if (state.cash < cost) {
     throw new GameError('INSUFFICIENT_CASH', `${kind} costs ${cost}`);
   }
@@ -188,7 +198,11 @@ export function startImprovement(state: GameState, districtId: string, kind: unk
     amount: cost,
     read: false,
   };
-  return { ...withId, inbox: [...withId.inbox, message] };
+  return {
+    ...withId,
+    inbox: [...withId.inbox, message],
+    stats: { ...withId.stats, improvements_started: withId.stats.improvements_started + 1 },
+  };
 }
 
 /** Neighbourhood projects of a district that finish after `fromMs`, up to and with `toMs`. */

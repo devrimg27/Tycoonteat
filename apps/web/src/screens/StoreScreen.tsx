@@ -13,6 +13,7 @@ import {
   adCashReward,
   PROVINCE_SIZES,
   REGIONS,
+  SEASON,
   formatTL,
   provinceProductId,
   regionProductId,
@@ -474,6 +475,25 @@ export function StoreScreen() {
               data-testid="buy-starter_pack"
             >
               {prices['starter_pack'] ?? formatTL(GOLD.starter.priceKurus)}
+            </button>
+          </div>
+          <div className="ad-row starter" data-testid="season-pass">
+            <div>
+              <strong>{tr.store.seasonPass}</strong>
+              <p className="small">
+                {state.season.pass
+                  ? tr.store.seasonPassOwned(state.season.index + 1)
+                  : tr.store.seasonPassText(state.season.index + 1)}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="primary"
+              disabled={!live || state.season.pass || busy !== null}
+              onClick={() => void buy('season_pass')}
+              data-testid="buy-season_pass"
+            >
+              {prices['season_pass'] ?? formatTL(SEASON.passPriceKurus)}
             </button>
           </div>
         </article>

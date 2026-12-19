@@ -10,7 +10,15 @@ import type {
   TitleStatus,
   UnitType,
 } from '@tycoon/economy';
-import type { BoostKind, ImprovementKind, ProvinceSize, Region } from '@tycoon/economy';
+import type {
+  BoostKind,
+  CosmeticId,
+  EventKind,
+  ImprovementKind,
+  ProvinceSize,
+  Region,
+  StatKind,
+} from '@tycoon/economy';
 import type { CashFlow, DecisionKind, Flow, Period, SubcontractorTier } from '@tycoon/game-core';
 import type {
   InvestmentKind,
@@ -33,10 +41,12 @@ export const tr = {
     market: 'Piyasa',
     company: 'Şirketim',
     rich: 'Zenginler',
+    tasks: 'Görevler',
     store: 'Mağaza',
   },
   top: {
-    reputation: (pct: string) => `Müteahhit · İtibar ${pct}`,
+    reputation: (pct: string, title: string | null = null) =>
+      `${title ?? 'Müteahhit'} · İtibar ${pct}`,
     reputationLabel: 'İtibar',
     cash: 'Nakit',
     netWorth: 'Servet',
@@ -595,6 +605,7 @@ export const tr = {
       facility_income: 'Tesis gelirleri',
       boost_bonus: 'Patron ve Satış Uzmanı bonusları',
       ad_reward: 'Reklam ödülleri',
+      season_reward: 'Görev ve sezon ödülleri',
       expansion: 'İl açılışları',
       protests: 'Protesto giderleri (uzlaşma, dava)',
       fines: 'Devlet cezaları ve yasak giderleri',
@@ -892,6 +903,12 @@ export const tr = {
     districtLevel: (district: string, level: number) =>
       `${district} gelişti: seviye ${level}. Konut fiyatları ve lüks talebi arttı, nüfus artacak.`,
     purchase: (product: string) => `Satın alma tamamlandı: ${product}. Teşekkürler!`,
+    taskDoneShort: 'Görev tamamlandı.',
+    taskDone: (task: string, reward: string, xp: number) =>
+      `Görev tamamlandı: ${task}. Ödül: ${reward} ve ${xp} XP.`,
+    seasonTier: (tier: number) => `Sezon yolunda ${tier}. seviyeye ulaştın; ödüllerin hesabında.`,
+    seasonPass: (season: number) =>
+      `Sezon ${season} Kartı açıldı: ulaştığın seviyelerin kart ödülleri hesabına geçti.`,
     provinceOpened: (province: string, paid: string | null) =>
       paid === null
         ? `${province} artık senin pazarın: ilçeleri ve arsaları açıldı.`
@@ -1215,6 +1232,11 @@ export const tr = {
     packs: 'Altın paketleri',
     pack: (gold: number) => `${gold} altın`,
     starter: 'Başlangıç paketi',
+    seasonPass: 'Sezon Kartı',
+    seasonPassText: (n: number) =>
+      `Sezon ${n} boyunca kart yolunun ödülleri: her seviyede altın, iki çerçeve ve bir unvan. Geçmiş seviyelerin ödülleri de verilir.`,
+    seasonPassOwned: (n: number) =>
+      `Sezon ${n} Kartı açık. Yeni seviyelerde kart ödülleri otomatik gelir.`,
     starterText: (gold: number, minutes: number) =>
       `${gold} altın + ${minutes} dakikalık Patron. Yalnızca bir kez.`,
     starterOwned: 'Başlangıç paketini aldın.',
@@ -1312,6 +1334,91 @@ export const tr = {
     STORE_FAILED: 'Mağaza açılamadı. Biraz sonra tekrar dene.',
     AD_FAILED: 'Reklam şu an gösterilemedi. Biraz sonra tekrar dene.',
     generic: 'İşlem yapılamadı.',
+  },
+  seasons: {
+    title: 'Görevler ve Sezon',
+    subtitle: 'Her gün yeni görevler, her hafta sonu bir etkinlik',
+    season: (n: number) => `Sezon ${n}`,
+    endsIn: (text: string) => `Bitişe ${text}`,
+    tier: (n: number, max: number) => `Seviye ${n} / ${max}`,
+    xp: (have: number, next: number) => `${have} / ${next} XP`,
+    maxed: 'Sezon yolunun sonuna ulaştın',
+    daily: 'Günlük görevler',
+    weekly: 'Haftalık görevler',
+    eventTask: 'Etkinlik görevi',
+    renews: (text: string) => `Yenilenmesine ${text}`,
+    claim: 'Ödülü al',
+    claimed: 'Alındı',
+    claimable: (n: number) => `${n} ödül hazır`,
+    noTasks: 'Bugünün görevleri yarın gece yarısı yenilenir.',
+    rewardCash: (cash: string) => cash,
+    rewardGold: (gold: number) => `${gold} altın`,
+    taskReward: (reward: string, xp: number) => `${reward} · ${xp} XP`,
+    task: {
+      projects_started: (n: number) => `${n} proje başlat`,
+      projects_finished: (n: number) => `${n} proje teslim et`,
+      units_sold: (n: number) => `${n} daire sat`,
+      units_rented: (n: number) => `${n} daire kirala`,
+      plots_bought: (n: number) => `${n} arsa satın al`,
+      facilities_started: (n: number) => `${n} büyük yatırım başlat`,
+      improvements_started: (n: number) => `${n} mahalle projesi başlat`,
+    } satisfies Record<StatKind, (n: number) => string>,
+    event: 'Hafta sonu etkinliği',
+    eventLive: 'Şimdi sürüyor',
+    eventSoon: (text: string) => `${text} sonra başlıyor`,
+    eventEnds: (text: string) => `Bitişe ${text}`,
+    events: {
+      build_fair: {
+        name: 'İnşaat Fuarı',
+        text: 'Etkinlik süresince başlatılan projelerde inşaat maliyeti %5 düşük.',
+      },
+      tenant_festival: {
+        name: 'Kiracı Festivali',
+        text: 'Etkinlik süresince kiraya verilen dairelere kiracı iki kat hızlı bulunur.',
+      },
+      investment_summit: {
+        name: 'Yatırım Zirvesi',
+        text: 'Etkinlik süresince başlatılan büyük yatırımlar %5 daha ucuz.',
+      },
+      urban_renewal: {
+        name: 'Kentsel Dönüşüm',
+        text: 'Etkinlik süresince mahalle projeleri %10 daha ucuz.',
+      },
+    } satisfies Record<EventKind, { name: string; text: string }>,
+    track: 'Sezon yolu',
+    trackNote:
+      'Görevlerden kazandığın XP ile seviye atlarsın. Ücretsiz yol nakit, altın ve görünüm verir; Sezon Kartı yolu yalnızca altın ve görünüm verir, oyunda üstünlük sağlamaz.',
+    free: 'Ücretsiz',
+    premium: 'Sezon Kartı',
+    passOwned: 'Sezon Kartı açık',
+    passBuy: 'Sezon Kartı Mağaza’da',
+    cashTier: (ads: number) => `Nakit ×${ads}`,
+    looks: 'Görünüm',
+    looksNote: 'Çerçeve ve unvanlar yalnızca görünüştür; Zenginler listesinde de görünür.',
+    frames: 'Çerçeveler',
+    titles: 'Unvanlar',
+    wear: 'Tak',
+    wearing: 'Takılı',
+    takeOff: 'Çıkar',
+    buyFor: (gold: number) => `${gold} altın`,
+    seasonOnly: 'Sezon ödülü',
+    none: 'Yok',
+    cosmetics: {
+      frame_bronze: 'Bronz çerçeve',
+      frame_silver: 'Gümüş çerçeve',
+      frame_gold: 'Altın çerçeve',
+      frame_emerald: 'Zümrüt çerçeve',
+      frame_ruby: 'Yakut çerçeve',
+      frame_marble: 'Mermer çerçeve',
+      frame_obsidian: 'Obsidyen çerçeve',
+      title_builder: 'Usta Müteahhit',
+      title_tycoon: 'Emlak Kralı',
+      title_baron: 'İnşaat Baronu',
+      title_architect: 'Şehir Mimarı',
+      title_star: 'Sezon Yıldızı',
+      title_skyline: 'Gökdelen Ustası',
+    } satisfies Record<CosmeticId, string>,
+    challenge: 'Haftalık yarışmada görev, sezon ve etkinlik yok: herkes eşit şartlarda yarışır.',
   },
   soil: { rock: 'Kaya', firm: 'Sağlam', soft: 'Yumuşak kil', fill: 'Dolgu' } satisfies Record<
     SoilType,

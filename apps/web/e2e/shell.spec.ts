@@ -3,6 +3,7 @@ import { RIVALS, formatTL, formatUSD } from '@tycoon/economy';
 import {
   accruedRent,
   advance,
+  anchorRealClock,
   collectIncome,
   netWorthUsdCents,
   type GameState,
@@ -95,8 +96,10 @@ test('rent and payroll are settled automatically when the game reopens', async (
   const state: GameState = advance(s0, 30 * s0.msPerGameDay);
   const pending = Object.values(state.units).reduce((sum, u) => sum + accruedRent(state, u), 0n);
   expect(pending).toBeGreaterThan(0n);
-  const settled = collectIncome(state);
-  await openWithSave(page, state, undefined, '#/sirketim');
+  // Tied to the real clock as the server ties it: tasks of a day that has ended are paid then.
+  const savedAt = Date.now();
+  const settled = collectIncome(anchorRealClock(state, savedAt));
+  await openWithSave(page, state, savedAt, '#/sirketim');
   await expect(page.getByTestId('pending-rent')).toHaveText('₺0');
   await expect(page.getByTestId('cash')).toHaveText(formatTL(settled.cash));
   await expect(page.getByText('Kira ve maaşlar her gün otomatik işlenir.')).toBeVisible();
