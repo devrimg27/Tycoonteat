@@ -1396,7 +1396,7 @@ cd apps/web && pnpm android:debug
 
 ## Part 18 — Weekend events, the season pass, daily and weekly tasks, looks
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
