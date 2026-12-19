@@ -1313,7 +1313,7 @@ cd apps/web && pnpm android:debug
 
 ## Part 17 — District development, population growth, luxury demand and player-set rents
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
