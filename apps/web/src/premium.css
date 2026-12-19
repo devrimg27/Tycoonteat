@@ -545,16 +545,13 @@ p.notice {
 }
 
 .city-sky {
-  --k: max(0.45, var(--vs, 1));
-
   position: absolute;
   top: 0;
   right: 0;
   left: 0;
   z-index: -1;
-  height: max(0px, calc(var(--hz, 0) * 1px + 70px * var(--k)));
-  background: url('./assets/city/backdrop.svg') calc(var(--vx, 0) * 0.6px) 100% /
-    calc(1600px * var(--k)) calc(420px * var(--k)) repeat-x #e9855a;
+  height: 0; /* height, size and x offset follow the camera (CityView's paintView) */
+  background: url('./assets/city/backdrop.svg') 0 100% / 1600px 420px repeat-x #e9855a;
   pointer-events: none;
 }
 
@@ -566,10 +563,17 @@ p.notice {
   pointer-events: none;
 }
 
+.city-labels-move {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
 .city-label {
   position: absolute;
-  left: calc(var(--vx) * 1px + var(--wx) * var(--vs) * 1px);
-  top: calc(var(--vy) * 1px + var(--wy) * var(--vs) * 1px);
+  left: calc(var(--wx) * var(--vs, 1) * 1px);
+  top: calc(var(--wy) * var(--vs, 1) * 1px);
   transform: translate(-50%, -100%);
   display: flex;
   align-items: center;
@@ -585,8 +589,6 @@ p.notice {
   font-size: 10.5px;
   line-height: 1.15;
   white-space: nowrap;
-  pointer-events: auto;
-  cursor: pointer;
 }
 
 .city-label::after {

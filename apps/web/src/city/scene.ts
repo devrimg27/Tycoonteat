@@ -190,7 +190,8 @@ export function districtLots(state: GameState, districtId: string): CityLot[] {
     .sort(
       (a, b) => (a.purchasedAtMs ?? 0) - (b.purchasedAtMs ?? 0) || idNumber(a.id) - idNumber(b.id),
     );
-  const { cells } = cityLayout(plots.length);
+  // The same grid the screen draws: the other plots of the district widen it too.
+  const { cells } = cityLayout(plots.length, districtOthers(state, districtId).length);
   return plots.map((plot, i) => {
     const cell = cells[i] as { gx: number; gy: number };
     const project = plot.projectId === null ? undefined : state.projects[plot.projectId];

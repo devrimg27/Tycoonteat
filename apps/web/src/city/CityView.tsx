@@ -21,6 +21,29 @@ const FAR_SCALE = 0.55;
 /** World y of the district's far corner: the backdrop's shore line is pinned there. */
 const HORIZON_Y = -TILE_H / 2;
 
+/**
+ * Moves the sky band and the tag layer with the camera. Only two elements change per frame: the
+ * tags sit in one layer that is translated (cheap for the compositor), and their spacing variable
+ * (--vs) is only rewritten when the zoom changes, so panning restyles no tag.
+ */
+function paintView(el: HTMLElement, v: View): void {
+  const sky = el.querySelector<HTMLElement>('.city-sky');
+  if (sky !== null) {
+    const k = Math.max(0.45, v.scale);
+    sky.style.height = `${Math.max(0, v.y + HORIZON_Y * v.scale + 70 * k)}px`;
+    sky.style.backgroundSize = `${1600 * k}px ${420 * k}px`;
+    sky.style.backgroundPositionX = `${v.x * 0.6}px`;
+  }
+  const layer = el.querySelector<HTMLElement>('.city-labels-move');
+  if (layer !== null) {
+    layer.style.transform = `translate3d(${v.x}px, ${v.y}px, 0)`;
+    if (layer.style.getPropertyValue('--vs') !== String(v.scale)) {
+      layer.style.setProperty('--vs', String(v.scale));
+    }
+  }
+  el.querySelector('.city-labels')?.setAttribute('data-far', String(v.scale < FAR_SCALE));
+}
+
 export interface CityViewProps {
   lots: readonly CityLot[];
   layout: CityLayout;
@@ -47,6 +70,7 @@ export default function CityView({
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   // Latest props for the engine's callbacks, which are created once.
   const latest = useRef({ lots, neighbours, onSelect });
+  const view = useRef<View | null>(null);
   useEffect(() => {
     latest.current = { lots, neighbours, onSelect };
   });
@@ -62,12 +86,9 @@ export default function CityView({
       },
       // Written straight to the elements: a React render per pointer move would cost frames.
       onView: (v: View) => {
+        view.current = v;
         el.setAttribute('data-view', `${v.scale} ${v.x} ${v.y}`);
-        el.style.setProperty('--vs', String(v.scale));
-        el.style.setProperty('--vx', String(v.x));
-        el.style.setProperty('--vy', String(v.y));
-        el.style.setProperty('--hz', String(v.y + HORIZON_Y * v.scale));
-        el.querySelector('.city-labels')?.setAttribute('data-far', String(v.scale < FAR_SCALE));
+        paintView(el, v);
       },
     }).then(
       (e) => {
@@ -107,6 +128,12 @@ export default function CityView({
   }, [status, lots, layout, neighbours, sceneId]);
 
   useEffect(() => {
+    if (status === 'ready' && view.current !== null && host.current !== null) {
+      paintView(host.current, view.current);
+    }
+  }, [status]);
+
+  useEffect(() => {
     if (status === 'ready') engine.current?.setSelected(selected);
   }, [status, selected, lots, neighbours]);
 
@@ -122,7 +149,7 @@ export default function CityView({
       <div className="city-sky" aria-hidden="true" />
       {status === 'loading' && <p className="city-status">{tr.city.loading}</p>}
       {status === 'failed' && <p className="city-status">{tr.city.failed}</p>}
-      {status === 'ready' && <CityLabels lots={lots} selected={selected} onSelect={onSelect} />}
+      {status === 'ready' && <CityLabels lots={lots} selected={selected} />}
       {status === 'ready' && (
         <div className="city-zoom">
           <button

@@ -36,7 +36,18 @@ async function pointOn(
   if (lotAt(lots, world.x, world.y)?.plotId !== lot.plotId) return null;
   const p = toScreen(view, world.x, world.y);
   const inside = p.x > 40 && p.y > 10 && p.x < box.width - 50 && p.y < box.height - 30;
-  return inside ? { x: box.x + p.x, y: box.y + p.y } : null;
+  if (!inside) return null;
+  const at = { x: box.x + p.x, y: box.y + p.y };
+  // The open lot card floats over the canvas: a tap there lands on the card.
+  const card = page.getByTestId('lot-card');
+  const cardBox = (await card.count()) > 0 ? await card.boundingBox() : null;
+  const underCard =
+    cardBox !== null &&
+    at.x > cardBox.x - 8 &&
+    at.x < cardBox.x + cardBox.width + 8 &&
+    at.y > cardBox.y - 8 &&
+    at.y < cardBox.y + cardBox.height + 8;
+  return underCard ? null : at;
 }
 
 /** Drags the camera so that `lot` comes to the middle of the canvas. */
