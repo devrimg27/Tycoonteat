@@ -66,8 +66,12 @@ export function leaseDue(unit: Unit, nowMs: number, msPerGameDay: number): bigin
   return rentForDays(unit.lease.monthlyRent, days) - unit.lease.collected;
 }
 
-/** Income a facility has earned up to `nowMs` and not yet moved to cash (0 before it opens). */
+/**
+ * Income a facility has earned up to `nowMs` and not yet moved to cash (0 unless it is open: a
+ * halt or a seal moved its `opensAtMs` later by its length).
+ */
 export function facilityIncomeDue(facility: Facility, nowMs: number, msPerGameDay: number): bigint {
+  if (facility.status !== 'open') return 0n;
   const days = wholeDays(facility.opensAtMs, nowMs, msPerGameDay);
   return rentForDays(facility.monthlyIncome, days) - facility.collected;
 }

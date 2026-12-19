@@ -296,7 +296,17 @@ export type InboxKind =
   | 'purchase'
   | 'boost_ended'
   | 'province_opened'
-  | 'ad_reward';
+  | 'ad_reward'
+  | 'protest_started'
+  | 'protest_settled'
+  | 'protest_court'
+  | 'protest_cheated'
+  | 'court_verdict'
+  | 'inspection_clean'
+  | 'cheat_caught'
+  | 'facility_unsealed'
+  | 'ban_appeal'
+  | 'ban_compensation';
 
 export interface InboxMessage {
   id: Id;
@@ -451,6 +461,8 @@ export interface GameState {
   investmentTier: number;
   /** Big investments (park, school, hospital ...) built or being built. */
   facilities: Record<Id, Facility>;
+  /** Offences, fines and the ban on state work and heavy industry after cheating was found. */
+  sanctions: Sanctions;
   /** Gold, paid boosts and rewarded-ad counters (granted by the server only). */
   premium: Premium;
   /** The company's books (every cash flow by month, project and plot). */
@@ -508,21 +520,67 @@ export interface Contract {
 
 /**
  * A big investment the company owns and runs. It earns `monthlyIncome` from `opensAtMs` on, as a
- * rate settled with rent (see accounts.ts).
+ * rate settled with rent (see accounts.ts), while it is open.
  */
 export interface Facility {
   id: Id;
   kind: InvestmentKind;
+  /** The district it stands in. */
+  districtId: Id;
   /** Which facility of its kind this was for the company (0 for the first): sets its income. */
   ordinal: number;
   /** What it cost to build (paid when construction started). */
   cost: bigint;
   monthlyIncome: bigint;
   startedAtMs: number;
+  /**
+   * When it opens (building) or when its income started (open, sealed). A halt or a seal moves it
+   * later by its length, so the income of the days it stood still is never earned.
+   */
   opensAtMs: number;
-  status: 'building' | 'open';
+  /** sealed: closed by the state after a cheat was found, until `sealedUntilMs`. */
+  status: 'building' | 'open' | 'sealed';
   /** Income moved to cash so far. */
   collected: bigint;
+  /** Set while a protest halts the construction: the instant it stopped. */
+  haltedAtMs: number | null;
+  /** Set while the state keeps the facility sealed: when the seal lifts. */
+  sealedUntilMs: number | null;
+  /** The protest against the site, if one was rolled when construction started. */
+  protest: Protest | null;
+}
+
+/**
+ * Protest against an energy or heavy-industry site, rolled when construction starts.
+ * pending: it starts at `atMs`; open: the company must answer by `dueAtMs`, or the case goes to
+ * court on its own; court: the verdict comes at `dueAtMs`; inspection: cheated, the state's
+ * inspection comes at `dueAtMs`; closed: over, see `outcome`.
+ */
+export interface Protest {
+  atMs: number;
+  /** Villagers (a sparse district) or neighbourhood residents. */
+  villagers: boolean;
+  stage: 'pending' | 'open' | 'court' | 'inspection' | 'closed';
+  dueAtMs: number;
+  /** What the protesters ask to settle (a lost court case costs 1.5 times this). */
+  settlement: bigint;
+  answer: ProtestAnswer | null;
+  outcome: 'settled' | 'won' | 'lost' | 'clean' | 'caught' | null;
+}
+
+/** settle: pay the people; legal: go to court; cheat: a forged impact report. */
+export type ProtestAnswer = 'settle' | 'legal' | 'cheat';
+
+/** The company's record with the state. Banned while `nowMs < banUntilMs`. */
+export interface Sanctions {
+  /** Times cheating was found. */
+  offences: number;
+  banUntilMs: number;
+  /** The last fine: appeal and compensation programme are priced on it. */
+  lastFine: bigint;
+  /** Whether the current ban was already appealed, or shortened by a compensation programme. */
+  appealUsed: boolean;
+  compensationUsed: boolean;
 }
 
 /** A weekly challenge game: same scenario and cash for everyone, scored at `endsAtMs`. */

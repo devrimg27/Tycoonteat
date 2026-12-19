@@ -38,15 +38,51 @@ hands-on builder → site chief → general manager → holding boss → market 
 - The player sets **policies**; managers act within policy and their traits.
 - **Big investments** (Şirketim → Yatırımlar) grow the contractor beyond housing, in five tiers:
   1. Mahalle: city park, nursery.
-  2. Eğitim ve spor: private school, sports complex.
-  3. Sağlık ve ticaret: private hospital, shopping mall.
-  4. Teknoloji: R&D centre, technopark.
-  5. Savunma: military logistics base, defence plant.
+  2. Eğitim, spor ve maden: private school, sports complex, quarry.
+  3. Sağlık, ticaret ve sanayi: private hospital, shopping mall, cement plant, solar farm.
+  4. Teknoloji ve yenilenebilir enerji: R&D centre, technopark, wind farm, hydro plant.
+  5. Savunma ve termik enerji: military logistics base, defence plant, thermal power plant.
+  - Energy and heavy industry pay back faster than the other kinds of their tier: the risk of a
+    protest is the price.
   - A tier opens with a licence fee, once the company runs an open facility of the tier below and has the tier's reputation (50 % to 65 %).
   - A facility is paid when it starts. It opens after its build time and earns a fixed monthly income from then on, settled with rent.
   - Higher tiers cost far more but pay back faster (300 days at tier 1, 180 days at tier 5), so the climb always needs more money.
   - Each further copy of a kind costs 35 % more and earns 15 % more, so spreading across kinds and tiers beats stacking one.
   - Costs follow the shared construction cost index.
+
+## Locations, protests and sanctions
+
+- **Every facility stands in a district** of an opened province that its kind's rule allows
+  (game design drawn from where such facilities are in Türkiye, not an official register):
+  - anywhere: park; by district population: nursery (10.000), school and sports complex
+    (30.000), hospital (100.000), mall (150.000);
+  - medium or large provinces: R&D centre, technopark (also 100.000 people);
+  - listed provinces: military base (16 garrison provinces), defence plant (10 industry
+    provinces), solar (15 sunny), wind (13 windy), hydro (17 river) and thermal (11 lignite);
+  - sparse districts: quarry (< 200 people per km²), cement (< 1.000), solar and wind (< 500),
+    hydro (< 300), thermal (< 500).
+  - Yatırımlar offers the allowed districts, lowest protest risk first, and says the rule.
+- **Protests** against energy and heavy industry: the chance is the kind's impact (solar 10 %,
+  wind 18 %, quarry 40 %, cement 50 %, hydro 60 %, thermal 85 %) × a rural factor by density
+  (100 % under 50 people per km², 80 % under 200, 50 % under 1.000, else 25 %). Under 200 per km²
+  the protesters are villagers, else neighbourhood residents. It is rolled when construction
+  starts and comes between 15 % and 50 % of the build time. The build halts; the company answers
+  within 10 days:
+  - **Uzlaş:** pay 10 % (city) to 16 % (countryside) of the cost; work resumes.
+  - **Hukuki süreç:** 2 % fee; court for 30 days with the work halted; 45 % to win (reputation
+    −1 %); a loss pays 1,5 × the settlement and reputation −3 %. No answer in time goes to court
+    on its own.
+  - **Hile:** 3 % for a forged impact report; work resumes; an inspection 20–60 days later finds
+    it with 40 % (+15 % per earlier offence, at most 85 %).
+  - A halt moves the opening later by its length.
+- **Caught cheating:** a fine of 40 % of the cost (at least ₺10 M), reputation −10 %, the
+  facility sealed for 60 days (an open one earns nothing while sealed; a building one opens 60
+  days later), and a **partial ban** of 30, then 60, then 90 days.
+  - The ban blocks only state tenders and new energy, industry, military and defence facilities.
+    Housing, sales, rent and the markets go on.
+  - Shortening it, once each per ban: an appeal (1 % of the fine, at least ₺2 M; 50 % to halve
+    the time left), and a compensation programme (half the fine; a third off and reputation
+    +3 %).
 
 ## Economy
 
@@ -82,8 +118,8 @@ The company works in all of Türkiye: 81 provinces and their 973 districts, with
   province open.
 - **Map:** Arsalar shows Türkiye (start province gold, open teal, closed brown); a province zooms
   into its districts. Şehrim, Yönetim and Piyasa → Konut pick districts of open provinces.
-- **Later parts:** location rules for facilities and village protests (Part 16); district
-  development, population growth, luxury demand and player-set rents (Part 17).
+- **Later parts:** district development, population growth, luxury demand and player-set rents
+  (Part 17).
 
 ## Fairness
 
@@ -117,4 +153,3 @@ against other players in a shared market. One game day is one real minute.
 the weekly challenge (challenge games have no boosts, gold or ads). A boosted player still gets
 richer faster, and the rich list shows net worth; that indirect edge is the price of a revenue
 model, kept small by the ×1.5 ceiling and marked openly by the crown.
-

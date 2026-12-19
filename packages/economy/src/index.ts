@@ -26,3 +26,4 @@ export * from './tenders';
 export * from './investments';
 export * from './store';
 export * from './geo';
+export * from './sites';

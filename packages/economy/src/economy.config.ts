@@ -1015,6 +1015,13 @@ export const INVESTMENT_KINDS = [
   'technopark',
   'military_base',
   'defence_plant',
+  // Energy and heavy industry (Part 16): they need the right place and can bring protests.
+  'quarry',
+  'cement_plant',
+  'solar_farm',
+  'wind_farm',
+  'hydro_plant',
+  'thermal_plant',
 ] as const;
 
 export interface InvestmentSpec {
@@ -1050,6 +1057,22 @@ export const INVESTMENTS = {
     military_base: { tier: 5, baseCost: 800_000_000_000n, paybackDays: 180, buildDays: 90 },
     /** Defence industry plant (₺11 Mr). */
     defence_plant: { tier: 5, baseCost: 1_100_000_000_000n, paybackDays: 180, buildDays: 120 },
+    /*
+     * Energy and heavy industry pay back faster than the other kinds of their tier: the risk of a
+     * protest (and of cheating one away) is the price of that yield.
+     */
+    /** Stone quarry (₺90 Mn). */
+    quarry: { tier: 2, baseCost: 11_000_000_000n, paybackDays: 240, buildDays: 30 },
+    /** Cement plant (₺600 Mn). */
+    cement_plant: { tier: 3, baseCost: 60_000_000_000n, paybackDays: 210, buildDays: 60 },
+    /** Solar power plant, GES (₺400 Mn). */
+    solar_farm: { tier: 3, baseCost: 48_000_000_000n, paybackDays: 240, buildDays: 45 },
+    /** Wind farm, RES (₺1,8 Mr). */
+    wind_farm: { tier: 4, baseCost: 200_000_000_000n, paybackDays: 210, buildDays: 70 },
+    /** Hydroelectric plant with a dam, HES (₺2,4 Mr). */
+    hydro_plant: { tier: 4, baseCost: 240_000_000_000n, paybackDays: 190, buildDays: 90 },
+    /** Lignite thermal power plant (₺9 Mr). */
+    thermal_plant: { tier: 5, baseCost: 900_000_000_000n, paybackDays: 160, buildDays: 110 },
   } satisfies Record<(typeof INVESTMENT_KINDS)[number], InvestmentSpec>,
   /**
    * Per tier (index 0 = tier 1): the licence fee that opens it and the lowest reputation that may
@@ -1066,6 +1089,226 @@ export const INVESTMENTS = {
   copyCostGrowthBp: 13_500,
   /** ...and earn this much more: less than the cost, so copies pay back slower than a new tier. */
   copyIncomeGrowthBp: 11_500,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Sites, protests and sanctions (sites.ts)
+// ---------------------------------------------------------------------------
+
+/**
+ * Where a facility may be built: every condition given must hold. `provinces`: only these
+ * provinces (ids); `sizes`: only provinces of these sizes; `minPopulation`: the district has at
+ * least this many residents; `maxDensity`: the district has fewer people per km² than this.
+ */
+export interface SiteRule {
+  provinces?: readonly string[];
+  sizes?: readonly ('small' | 'medium' | 'large')[];
+  minPopulation?: number;
+  maxDensity?: number;
+}
+
+/**
+ * Location rules, modelled on where such facilities are in Türkiye (lignite basins, windy coasts,
+ * sunny plateaus, dammed rivers, garrisons and defence industry cities). Province lists are game
+ * design drawn from public knowledge, not an official register.
+ */
+export const SITES = {
+  park: {},
+  nursery: { minPopulation: 10_000 },
+  private_school: { minPopulation: 30_000 },
+  sports_center: { minPopulation: 30_000 },
+  hospital: { minPopulation: 100_000 },
+  mall: { minPopulation: 150_000 },
+  rnd_center: { sizes: ['medium', 'large'] },
+  technopark: { sizes: ['medium', 'large'], minPopulation: 100_000 },
+  military_base: {
+    provinces: [
+      'ankara',
+      'balikesir',
+      'canakkale',
+      'diyarbakir',
+      'edirne',
+      'erzurum',
+      'eskisehir',
+      'hakkari',
+      'hatay',
+      'izmir',
+      'kars',
+      'kayseri',
+      'konya',
+      'malatya',
+      'sirnak',
+      'van',
+    ],
+  },
+  defence_plant: {
+    provinces: [
+      'ankara',
+      'bursa',
+      'eskisehir',
+      'istanbul',
+      'izmir',
+      'kayseri',
+      'kirikkale',
+      'kocaeli',
+      'konya',
+      'sakarya',
+    ],
+  },
+  quarry: { maxDensity: 200 },
+  cement_plant: { maxDensity: 1_000 },
+  solar_farm: {
+    provinces: [
+      'adana',
+      'afyonkarahisar',
+      'aksaray',
+      'antalya',
+      'burdur',
+      'denizli',
+      'gaziantep',
+      'isparta',
+      'karaman',
+      'kayseri',
+      'konya',
+      'mardin',
+      'mersin',
+      'nigde',
+      'sanliurfa',
+    ],
+    maxDensity: 500,
+  },
+  wind_farm: {
+    provinces: [
+      'aydin',
+      'balikesir',
+      'canakkale',
+      'edirne',
+      'hatay',
+      'istanbul',
+      'izmir',
+      'kirklareli',
+      'manisa',
+      'mugla',
+      'osmaniye',
+      'sivas',
+      'tekirdag',
+    ],
+    maxDensity: 500,
+  },
+  hydro_plant: {
+    provinces: [
+      'adana',
+      'adiyaman',
+      'antalya',
+      'artvin',
+      'bingol',
+      'diyarbakir',
+      'elazig',
+      'erzincan',
+      'erzurum',
+      'giresun',
+      'kahramanmaras',
+      'mersin',
+      'ordu',
+      'rize',
+      'sanliurfa',
+      'trabzon',
+      'tunceli',
+    ],
+    maxDensity: 300,
+  },
+  thermal_plant: {
+    provinces: [
+      'adana',
+      'ankara',
+      'bartin',
+      'canakkale',
+      'eskisehir',
+      'kahramanmaras',
+      'kutahya',
+      'manisa',
+      'mugla',
+      'sivas',
+      'zonguldak',
+    ],
+    maxDensity: 500,
+  },
+} satisfies Record<(typeof INVESTMENT_KINDS)[number], SiteRule>;
+
+/**
+ * Protests against energy and heavy-industry sites. The chance that the people around a site
+ * protest is `impactBp[kind]` × the district's rural factor (by people per km², first match from
+ * the bottom up: sparse districts care most about their land and water).
+ */
+export const PROTESTS = {
+  /** Chance (bp) of a protest at a fully rural site; kinds not listed never meet one. */
+  impactBp: {
+    quarry: 4_000,
+    cement_plant: 5_000,
+    solar_farm: 1_000,
+    wind_farm: 1_800,
+    hydro_plant: 6_000,
+    thermal_plant: 8_500,
+  } as Partial<Record<(typeof INVESTMENT_KINDS)[number], number>>,
+  /** Rural factor (bp) by district density: [below this many people per km², factor]. */
+  ruralFactorBp: [
+    [50, 10_000],
+    [200, 8_000],
+    [1_000, 5_000],
+  ] as const,
+  /** Factor for districts denser than every step above. */
+  urbanFactorBp: 2_500,
+  /** Districts sparser than this have villagers; denser ones have neighbourhood residents. */
+  villagersBelowDensity: 200,
+  /** The protest starts between these shares (bp) of the build time. */
+  startFromBp: 1_500,
+  startToBp: 5_000,
+  /** Game days to answer before the case goes to court on its own. */
+  answerDays: 10,
+  /** Settling: a share of the facility's cost, from the base to base + rural part. */
+  settleBaseBp: 800,
+  settleRuralBp: 800,
+  /** Court: lawyers' fee (share of cost), how long it takes, the chance to win. */
+  legalFeeBp: 200,
+  courtDays: 30,
+  courtWinBp: 4_500,
+  /** Losing in court: compensation as a multiple (bp) of the settlement. */
+  courtLossBp: 15_000,
+  reputationWinBp: -100,
+  reputationLossBp: -300,
+  /** Cheating (a forged impact report and a payment under the table): its cost, share of cost. */
+  cheatCostBp: 300,
+  /** An inspection comes this many game days later, picked at random in the range. */
+  inspectionFromDays: 20,
+  inspectionToDays: 60,
+  /** Chance the inspection finds the fraud, plus this much per earlier offence, at most the cap. */
+  detectBp: 4_000,
+  detectPerOffenceBp: 1_500,
+  detectMaxBp: 8_500,
+  /** Caught: a fine (share of cost, at least the floor), lost reputation, the facility sealed. */
+  fineBp: 4_000,
+  fineFloor: 1_000_000_000n,
+  reputationCaughtBp: -1_000,
+  sealDays: 60,
+} as const;
+
+/**
+ * A company caught cheating is banned from state work and heavy industry for a while: no state
+ * tenders, no new energy, heavy-industry, military or defence facilities. Housing, sales, rent and
+ * the markets go on. The ban grows with each offence and can be shortened.
+ */
+export const SANCTIONS = {
+  /** Ban length in game days by offence (the last one repeats). */
+  banDays: [30, 60, 90] as const,
+  /** Appeal: fee (share of the last fine, at least the floor); chance to halve what is left. */
+  appealFeeBp: 100,
+  appealFeeFloor: 200_000_000n,
+  appealWinBp: 5_000,
+  /** Compensation programme for the people around the site: share of the last fine. */
+  compensationBp: 5_000,
+  /** ...cuts the ban left by 1/compensationCutDivisor (a third) and gives back some reputation. */
+  compensationCutDivisor: 3,
+  compensationReputationBp: 300,
 } as const;
 
 // ---------------------------------------------------------------------------

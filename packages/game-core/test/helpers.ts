@@ -1,4 +1,12 @@
-import { newGame, openLedger, type GameState, type Plot } from '../src/index';
+import {
+  allowedDistricts,
+  buildFacility,
+  newGame,
+  openLedger,
+  type GameState,
+  type Plot,
+} from '../src/index';
+import type { InvestmentKind } from '@tycoon/economy';
 
 /** A new game with plenty of cash so tests are not limited by money. */
 export function richGame(seed = 1, msPerGameDay = 60_000): GameState {
@@ -48,4 +56,11 @@ export function noRivals(state: GameState): GameState {
     Object.values(state.plots).map((p) => [p.id, { ...p, rival: null }]),
   );
   return { ...state, plots };
+}
+
+/** Starts a facility of `kind` in the first opened district its location rule allows. */
+export function build(state: GameState, kind: InvestmentKind): GameState {
+  const districtId = allowedDistricts(state, kind)[0];
+  if (districtId === undefined) throw new Error(`no district allows ${kind}`);
+  return buildFacility(state, kind, districtId);
 }

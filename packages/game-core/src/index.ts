@@ -34,3 +34,5 @@ export * from './challenge';
 export * from './statements';
 export * from './away';
 export * from './delta';
+export * from './protests';
+export * from './sanctionsState';

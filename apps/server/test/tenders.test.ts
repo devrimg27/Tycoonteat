@@ -177,4 +177,25 @@ describe('tenders', () => {
     await patchGame(player, (s) => grantProvince(s, 'small', 'bayburt'));
     expect((await bid(player, t.id, t.floor)).json()).toEqual({ ok: true, replayed: false });
   });
+
+  it('refuse bids from a company banned from state work, and pass a banned winner over', async () => {
+    const db = h.database.db;
+    const t = (await openTender(db, (tenderNumber(h.clock.now) + 40) * TENDERS.intervalMs))!;
+    h.clock.now = t.opensAtMs + 1;
+    await placeIn(t.id, 'istanbul-kadikoy');
+    const player = await guest(h);
+    const ban = (s: GameState): GameState => ({
+      ...s,
+      sanctions: { ...s.sanctions, offences: 1, banUntilMs: s.nowMs + 30 * 60_000 },
+    });
+    await patchGame(player, ban);
+    expect((await bid(player, t.id, t.floor)).json()).toEqual({ error: 'CONTRACTING_BANNED' });
+    // A company banned after it bid loses the tender to the next bidder.
+    const other = await guest(h);
+    expect((await bid(other, t.id, t.floor)).json()).toEqual({ ok: true, replayed: false });
+    await patchGame(other, ban);
+    const result = (await closeTender(db, t.id, t.closesAtMs))!;
+    expect(result.winnerKind).toBe('rival');
+    expect(Object.keys((await getGame(h, other)).state.contracts)).toHaveLength(0);
+  });
 });

@@ -38,7 +38,7 @@ import {
   type GameState,
   SCHEMA_VERSION,
 } from '../src/index';
-import { DAY, noRivals, richGame } from './helpers';
+import { DAY, noRivals, richGame, build } from './helpers';
 
 /** A rich game with no rival plot purchases, so advancing time only moves the facilities. */
 function game(): GameState {
@@ -53,7 +53,7 @@ function only(state: GameState) {
 
 /** Builds a facility of `kind` and lets it open. */
 function opened(state: GameState, kind: Parameters<typeof buildFacility>[1]): GameState {
-  const built = buildFacility(state, kind);
+  const built = build(state, kind);
   const facility = Object.values(built.facilities).at(-1)!;
   return passTime(built, facility.opensAtMs - built.nowMs);
 }
@@ -93,7 +93,7 @@ describe('buildFacility', () => {
       monthlyIncome: investmentMonthlyIncome('park', 0),
       buildDays: 20,
     });
-    const next = buildFacility(s, 'park');
+    const next = build(s, 'park');
     const f = only(next);
     expect(f).toMatchObject({
       kind: 'park',
@@ -114,8 +114,8 @@ describe('buildFacility', () => {
   });
 
   it('every further facility of a kind costs more', () => {
-    const one = buildFacility(game(), 'park');
-    const two = buildFacility(one, 'park');
+    const one = build(game(), 'park');
+    const two = build(one, 'park');
     const second = Object.values(two.facilities).find((f) => f.ordinal === 1)!;
     expect(second.cost).toBe(investmentCost('park', 1, 10_000));
     expect(second.cost).toBeGreaterThan(only(one).cost);
@@ -129,15 +129,17 @@ describe('buildFacility', () => {
 
   it('refuses a locked tier, a short cash balance and an unknown kind', () => {
     const s = game();
-    expect(code(() => buildFacility(s, 'hospital'))).toBe('TIER_LOCKED');
-    expect(code(() => buildFacility({ ...s, cash: 1n }, 'park'))).toBe('INSUFFICIENT_CASH');
-    expect(code(() => buildFacility(s, 'casino' as never))).toBe('INVALID_INPUT');
+    expect(code(() => build(s, 'hospital'))).toBe('TIER_LOCKED');
+    expect(code(() => build({ ...s, cash: 1n }, 'park'))).toBe('INSUFFICIENT_CASH');
+    expect(code(() => buildFacility(s, 'casino' as never, 'istanbul-kadikoy'))).toBe(
+      'INVALID_INPUT',
+    );
   });
 });
 
 describe('a facility over time', () => {
   it('opens at its time with a message and earns nothing before', () => {
-    const built = buildFacility(game(), 'park');
+    const built = build(game(), 'park');
     const f = only(built);
     const before = advance(built, 20 * DAY - 1);
     expect(only(before).status).toBe('building');
@@ -156,7 +158,7 @@ describe('a facility over time', () => {
   });
 
   it('earns its monthly income as a rate, collected with rent', () => {
-    const built = buildFacility(game(), 'park');
+    const built = build(game(), 'park');
     const f = only(built);
     const month = passTime(built, (20 + 30) * DAY);
     expect(month.cash - built.cash).toBe(f.monthlyIncome);
@@ -166,7 +168,7 @@ describe('a facility over time', () => {
   });
 
   it('gives the same result however time is split', () => {
-    const built = buildFacility(game(), 'nursery');
+    const built = build(game(), 'nursery');
     const whole = passTime(built, 77 * DAY + 123);
     let split = built;
     for (const step of [DAY / 2, 13.5 * DAY, 20 * DAY + 77, 43 * DAY + 46])
@@ -176,7 +178,7 @@ describe('a facility over time', () => {
   });
 
   it('is settled before a loan falls due', () => {
-    const built = buildFacility(game(), 'park');
+    const built = build(game(), 'park');
     const f = only(built);
     const loaned = takeLoan(passTime(built, 20 * DAY), 100_000_000n, 6);
     const due = advance(loaned, 180 * DAY);
@@ -189,7 +191,7 @@ describe('openTier', () => {
   it('needs an open facility of the tier below, the reputation and the licence fee', () => {
     const s = game();
     expect(code(() => openTier(s, 2))).toBe('TIER_REQUIREMENTS');
-    const building = buildFacility(s, 'park');
+    const building = build(s, 'park');
     expect(code(() => openTier(building, 2))).toBe('TIER_REQUIREMENTS');
     const running = opened(s, 'park');
     expect(code(() => openTier({ ...running, reputationBp: 4_999 }, 2))).toBe('TIER_REQUIREMENTS');
@@ -204,7 +206,7 @@ describe('openTier', () => {
       amount: tierLicenceFee(2),
       detail: '2',
     });
-    expect(buildFacility(next, 'private_school').facilities).not.toEqual(next.facilities);
+    expect(build(next, 'private_school').facilities).not.toEqual(next.facilities);
   });
 
   it('climbs to the last tier, after which nothing is left to open', () => {
@@ -216,15 +218,13 @@ describe('openTier', () => {
     expect(s.investmentTier).toBe(5);
     expect(nextTierCheck(s)).toBeNull();
     expect(code(() => openTier(s, 6))).toBe('INVALID_INPUT');
-    expect(only(buildFacility({ ...s, facilities: {} }, 'defence_plant')).kind).toBe(
-      'defence_plant',
-    );
+    expect(only(build({ ...s, facilities: {} }, 'defence_plant')).kind).toBe('defence_plant');
   });
 });
 
 describe('facilities in the books and the net worth', () => {
   it('count at cost in the net worth and the balance sheet', () => {
-    const s = buildFacility(game(), 'park');
+    const s = build(game(), 'park');
     const f = only(s);
     expect(netWorth(s).facilities).toBe(f.cost);
     expect(netWorth(s).total).toBe(netWorth(game()).total);
@@ -246,7 +246,7 @@ describe('facilities in the books and the net worth', () => {
 
 describe('away summary and alerts', () => {
   it('counts facilities opened and their income while away', () => {
-    const before = buildFacility(game(), 'park');
+    const before = build(game(), 'park');
     const f = only(before);
     const after = passTime(before, 50 * DAY);
     const summary = awaySummary(before, after);
@@ -255,12 +255,12 @@ describe('away summary and alerts', () => {
     expect(awayWorthShowing({ ...summary, days: 0, facilitiesOpened: 0 })).toBe(true);
     expect(awayWorthShowing({ ...summary, days: 0, facilityIncome: 0n })).toBe(true);
     // A facility built after `before` counts from zero.
-    const later = passTime(buildFacility(after, 'nursery'), 40 * DAY);
+    const later = passTime(build(after, 'nursery'), 40 * DAY);
     expect(awaySummary(after, later).facilityIncome).toBeGreaterThan(f.monthlyIncome);
   });
 
   it('lists facilities still being built, soonest first', () => {
-    const s = buildFacility(buildFacility(game(), 'nursery'), 'park');
+    const s = build(build(game(), 'nursery'), 'park');
     expect(facilityAlerts(s).map((a) => [a.kind, a.inMs])).toEqual([
       ['park', 20 * DAY],
       ['nursery', 25 * DAY],
@@ -274,12 +274,17 @@ describe('intents', () => {
     parseIntent(JSON.parse(encodeIntent(intent)));
 
   it('parses and applies the investment intents', () => {
-    expect(round({ type: 'buildFacility', kind: 'park' })).toEqual({
+    expect(round({ type: 'buildFacility', kind: 'park', districtId: 'istanbul-kadikoy' })).toEqual({
       type: 'buildFacility',
       kind: 'park',
+      districtId: 'istanbul-kadikoy',
     });
     expect(round({ type: 'openTier', tier: 2 })).toEqual({ type: 'openTier', tier: 2 });
-    const s = applyIntent(game(), { type: 'buildFacility', kind: 'park' });
+    const s = applyIntent(game(), {
+      type: 'buildFacility',
+      kind: 'park',
+      districtId: 'istanbul-kadikoy',
+    });
     expect(facilitiesOf(s, 'park')).toBe(1);
     const open = passTime(s, 20 * DAY);
     expect(applyIntent(open, { type: 'openTier', tier: 2 }).investmentTier).toBe(2);
@@ -306,7 +311,7 @@ describe('schema v8', () => {
   });
 
   it('keeps facilities through a save and load', () => {
-    const s = passTime(buildFacility(game(), 'park'), 25 * DAY);
+    const s = passTime(build(game(), 'park'), 25 * DAY);
     expect(loadGame(saveGame(s))).toEqual(s);
   });
 

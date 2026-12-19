@@ -50,6 +50,8 @@ export interface DistrictSeed {
   name: string;
   /** Residents (TÜİK ADNKS, 31 December 2025). */
   population: number;
+  /** Surface in km² (sets the density that location rules and protests read). */
+  areaKm2: number;
   /** Market plots on offer at the start. */
   plots: number;
   /** Land price per m² at the reference emsal. */
@@ -80,7 +82,7 @@ export interface DistrictSeed {
  */
 export const CALIBRATED_DISTRICTS: readonly Omit<
   DistrictSeed,
-  'provinceId' | 'name' | 'population' | 'plots'
+  'provinceId' | 'name' | 'population' | 'areaKm2' | 'plots'
 >[] = [
   {
     id: 'istanbul-kadikoy',

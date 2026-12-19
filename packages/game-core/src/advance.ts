@@ -1,7 +1,7 @@
 /**
  * Applies elapsed time analytically. Nothing is simulated day by day: every pending event
  * (survey result, site event, construction finish, sale closing, payment, buyer complaint, loan
- * maturity, facility opening) has a fixed time stored in the state, and advance() applies exactly
+ * maturity, facility opening, protest step, seal lifted) has a fixed time stored in the state, and advance() applies exactly
  * those that fall inside the window in a total order. Applying an event may schedule new ones (a
  * finished building lists its units in completion-sale mode); they join the same time-ordered
  * queue. Rent, facility income and payroll are rates: they accrue from a start time and are
@@ -13,6 +13,14 @@
  */
 import {
   BOOST_KINDS,
+  PROTESTS,
+  banDays,
+  cheatFine,
+  clampReputation,
+  courtCompensation,
+  detectionChanceBp,
+  legalFee,
+  rollBp,
   deliveryReputationDeltaBp,
   reputationAfterComplaint,
   reputationAfterDelivery,
@@ -30,6 +38,7 @@ import { loanDueAtMaturity } from './bank';
 import { withMilestone } from './milestones';
 import { closedOffice, retimeLeads } from './office';
 import { saleBonus } from './premium';
+import { resumed } from './protests';
 import { unitCostBasis } from './statements';
 import { assertElapsed } from './clock';
 import { idNumber } from './ids';
@@ -52,7 +61,9 @@ import type {
   Premium,
   Project,
   ProjectSiteEvent,
+  Protest,
   Sale,
+  Sanctions,
   Survey,
   Unit,
 } from './types';
@@ -70,6 +81,8 @@ const RANK = {
   rivalBuy: 8,
   facility: 9,
   boostEnd: 10,
+  protest: 11,
+  unseal: 12,
 } as const;
 
 type EventKind = keyof typeof RANK;
@@ -112,6 +125,7 @@ interface World {
   ledger: LedgerWriter;
   contracts: Record<string, Contract>;
   facilities: Record<string, Facility>;
+  sanctions: Sanctions;
   premium: Premium;
 }
 
@@ -143,6 +157,24 @@ function saleEvents(unit: Unit, sale: Sale, targetMs: number, out: PendingEvent[
 function rivalEvent(plot: Plot, targetMs: number, out: PendingEvent[]): void {
   if (plot.owner === 'market' && plot.rival !== null && plot.rival.atMs <= targetMs) {
     out.push(event('rivalBuy', plot.rival.atMs, plot.id));
+  }
+}
+
+/** A facility's opening, protest step and end of seal, if they fall in the window. */
+function facilityEvents(facility: Facility, targetMs: number, out: PendingEvent[]): void {
+  if (
+    facility.status === 'building' &&
+    facility.haltedAtMs === null &&
+    facility.opensAtMs <= targetMs
+  ) {
+    out.push(event('facility', facility.opensAtMs, facility.id));
+  }
+  const protest = facility.protest;
+  if (protest !== null && protest.stage !== 'closed' && protest.dueAtMs <= targetMs) {
+    out.push(event('protest', protest.dueAtMs, facility.id));
+  }
+  if (facility.status === 'sealed' && (facility.sealedUntilMs as number) <= targetMs) {
+    out.push(event('unseal', facility.sealedUntilMs as number, facility.id));
   }
 }
 
@@ -187,9 +219,7 @@ export function dueEvents(state: GameState, targetMs: number): PendingEvent[] {
     rivalEvent(plot, targetMs, events);
   }
   for (const facility of Object.values(state.facilities)) {
-    if (facility.status === 'building' && facility.opensAtMs <= targetMs) {
-      events.push(event('facility', facility.opensAtMs, facility.id));
-    }
+    facilityEvents(facility, targetMs, events);
   }
   BOOST_KINDS.forEach((kind, index) => {
     const until = state.premium.boosts[kind]?.untilMs ?? null;
@@ -311,6 +341,7 @@ function snapshot(world: World, atMs: number): GameState {
     ledger: world.ledger.result(),
     contracts: world.contracts,
     facilities: world.facilities,
+    sanctions: world.sanctions,
     premium: world.premium,
     nowMs: atMs,
   };
@@ -629,10 +660,155 @@ function fileComplaint(world: World, unitId: string): void {
 }
 
 /** A facility opens: its income has accrued from this instant (see accounts.ts). */
-function openFacility(world: World, facilityId: string): void {
-  const facility = world.facilities[facilityId] as Facility;
-  world.facilities = { ...world.facilities, [facilityId]: { ...facility, status: 'open' } };
-  notify(world, facility.opensAtMs, 'facility_opened', facilityId, facility.monthlyIncome);
+function openFacility(world: World, due: PendingEvent): void {
+  const facility = world.facilities[due.id] as Facility;
+  // A halt or a seal moved the opening: a queued copy whose time no longer matches is stale.
+  if (
+    facility.status !== 'building' ||
+    facility.haltedAtMs !== null ||
+    facility.opensAtMs !== due.atMs
+  ) {
+    return;
+  }
+  setFacility(world, { ...facility, status: 'open', sealedUntilMs: null });
+  notify(world, facility.opensAtMs, 'facility_opened', facility.id, facility.monthlyIncome);
+}
+
+function setFacility(world: World, facility: Facility): void {
+  world.facilities = { ...world.facilities, [facility.id]: facility };
+}
+
+/** Queues whatever the facility now has due inside the window. */
+function queueFacility(world: World, facilityId: string, targetMs: number, queue: EventQueue) {
+  const generated: PendingEvent[] = [];
+  facilityEvents(world.facilities[facilityId] as Facility, targetMs, generated);
+  for (const item of generated) queue.push(item);
+}
+
+/** Draws a chance (bp) from the game's random sequence. */
+function roll(world: World, bp: number): boolean {
+  const rng = createRng(world.rngState);
+  const hit = rollBp(rng, bp);
+  world.rngState = rng.state();
+  return hit;
+}
+
+function pay(world: World, atMs: number, flow: 'protests' | 'fines', amount: bigint, id: string) {
+  world.cash -= amount;
+  world.ledger.add(atMs, { flow, amount: -amount, project: id });
+}
+
+/** The next step of a protest: it starts, goes to court, gets its verdict or its inspection. */
+function protestStep(world: World, due: PendingEvent, queue: EventQueue, targetMs: number): void {
+  const facility = world.facilities[due.id] as Facility;
+  const protest = facility.protest as Protest;
+  // An answer moved the step: a queued copy whose time no longer matches is stale.
+  if (protest.stage === 'closed' || protest.dueAtMs !== due.atMs) return;
+  const atMs = due.atMs;
+  const day = world.msPerGameDay;
+  switch (protest.stage) {
+    case 'pending':
+      // The protest starts: the build halts until the company answers.
+      setFacility(world, {
+        ...facility,
+        haltedAtMs: atMs,
+        protest: { ...protest, stage: 'open', dueAtMs: atMs + PROTESTS.answerDays * day },
+      });
+      notify(
+        world,
+        atMs,
+        'protest_started',
+        facility.id,
+        protest.settlement,
+        protest.villagers ? 'villagers' : 'residents',
+      );
+      break;
+    case 'open': {
+      // No answer in time: the case goes to court on its own.
+      const fee = legalFee(facility.cost);
+      pay(world, atMs, 'protests', fee, facility.id);
+      setFacility(world, {
+        ...facility,
+        protest: {
+          ...protest,
+          stage: 'court',
+          answer: 'legal',
+          dueAtMs: atMs + PROTESTS.courtDays * day,
+        },
+      });
+      notify(world, atMs, 'protest_court', facility.id, fee, 'auto');
+      break;
+    }
+    case 'court':
+      verdict(world, facility, protest, atMs);
+      break;
+    case 'inspection':
+      inspect(world, facility, protest, atMs);
+      break;
+  }
+  queueFacility(world, facility.id, targetMs, queue);
+}
+
+/** The court rules; construction resumes either way. */
+function verdict(world: World, facility: Facility, protest: Protest, atMs: number): void {
+  const won = roll(world, PROTESTS.courtWinBp);
+  let owed: bigint | null = null;
+  if (!won) {
+    owed = courtCompensation(protest.settlement);
+    pay(world, atMs, 'protests', owed, facility.id);
+  }
+  setFacility(world, {
+    ...resumed(facility, atMs),
+    protest: { ...protest, stage: 'closed', outcome: won ? 'won' : 'lost' },
+  });
+  const delta = won ? PROTESTS.reputationWinBp : PROTESTS.reputationLossBp;
+  setReputation(world, clampReputation(world.reputationBp + delta), atMs);
+  notify(world, atMs, 'court_verdict', facility.id, owed, won ? 'won' : 'lost');
+}
+
+/**
+ * The state inspects a site whose impact report was forged. Found: a fine, lost reputation, the
+ * facility sealed (an open one stops earning, a building one opens later) and a ban that grows
+ * with every offence.
+ */
+function inspect(world: World, facility: Facility, protest: Protest, atMs: number): void {
+  const sanctions = world.sanctions;
+  if (!roll(world, detectionChanceBp(sanctions.offences))) {
+    setFacility(world, { ...facility, protest: { ...protest, stage: 'closed', outcome: 'clean' } });
+    notify(world, atMs, 'inspection_clean', facility.id, null);
+    return;
+  }
+  const fine = cheatFine(facility.cost);
+  pay(world, atMs, 'fines', fine, facility.id);
+  const offences = sanctions.offences + 1;
+  const days = banDays(offences);
+  world.sanctions = {
+    offences,
+    banUntilMs: Math.max(sanctions.banUntilMs, atMs + days * world.msPerGameDay),
+    lastFine: fine,
+    appealUsed: false,
+    compensationUsed: false,
+  };
+  const sealMs = PROTESTS.sealDays * world.msPerGameDay;
+  // An open facility's income is settled up to the seal; it earns nothing while sealed.
+  if (facility.status === 'open') settleWorld(world, atMs);
+  const current = world.facilities[facility.id] as Facility;
+  setFacility(world, {
+    ...current,
+    status: current.status === 'open' ? 'sealed' : current.status,
+    opensAtMs: current.opensAtMs + sealMs,
+    sealedUntilMs: atMs + sealMs,
+    protest: { ...protest, stage: 'closed', outcome: 'caught' },
+  });
+  setReputation(world, clampReputation(world.reputationBp + PROTESTS.reputationCaughtBp), atMs);
+  notify(world, atMs, 'cheat_caught', facility.id, fine, String(days));
+}
+
+/** The seal of an open facility lifts: it earns again from now on. */
+function unseal(world: World, due: PendingEvent): void {
+  const facility = world.facilities[due.id] as Facility;
+  setFacility(world, { ...facility, status: 'open', sealedUntilMs: null });
+  notify(world, due.atMs, 'facility_unsealed', facility.id, facility.monthlyIncome);
 }
 
 /** A tender contract is done: the bid is paid in. */
@@ -706,6 +882,7 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     ledger: new LedgerWriter(state.ledger, state.msPerGameDay),
     contracts: state.contracts,
     facilities: state.facilities,
+    sanctions: state.sanctions,
     premium: state.premium,
   };
   const queue = new EventQueue(events);
@@ -739,10 +916,16 @@ export function advance(state: GameState, elapsedMs: number): GameState {
         rivalBuys(world, next.id, queue, targetMs);
         break;
       case 'facility':
-        openFacility(world, next.id);
+        openFacility(world, next);
         break;
       case 'boostEnd':
         endBoost(world, next);
+        break;
+      case 'protest':
+        protestStep(world, next, queue, targetMs);
+        break;
+      case 'unseal':
+        unseal(world, next);
         break;
     }
   }
@@ -766,6 +949,7 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     ledger: world.ledger.result(),
     contracts: world.contracts,
     facilities: world.facilities,
+    sanctions: world.sanctions,
     premium: world.premium,
     nowMs: targetMs,
   };

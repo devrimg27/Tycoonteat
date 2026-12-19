@@ -9,7 +9,8 @@ import { GameError } from './errors';
 import { idNumber } from './ids';
 import { defaultPolicy } from './managers';
 import { SCHEMA_VERSION, districtOf, listDistrictPlots, rivalInterestFor } from './newGame';
-import { provinceDistricts } from './geo/provinces';
+import { provinceDistricts, starterDistrictId } from './geo/provinces';
+import { noSanctions } from './sanctionsState';
 import { createSeller } from './sellers';
 import { noHoldings } from './trading';
 import { emptyPremium } from './premiumState';
@@ -259,6 +260,29 @@ export function migrateV9ToV10(raw: Record<string, unknown>): Record<string, unk
   };
 }
 
+/**
+ * Version 10 → 11 (Part 16): facilities get a district (the start province's starter district,
+ * or the game's first district where that one is not open, as in a challenge game), no protest,
+ * halt or seal, and the company has a clean record.
+ */
+export function migrateV10ToV11(raw: Record<string, unknown>): Record<string, unknown> {
+  const districts = (raw['districts'] ?? {}) as Record<string, unknown>;
+  const start = (raw['provinces'] as { start?: unknown } | undefined)?.start;
+  const starter = typeof start === 'string' ? starterDistrictId(start) : '';
+  const home = districts[starter] === undefined ? (Object.keys(districts)[0] ?? '') : starter;
+  const facilities = (raw['facilities'] ?? {}) as Record<string, Record<string, unknown>>;
+  return {
+    ...raw,
+    facilities: Object.fromEntries(
+      Object.entries(facilities).map(([id, f]) => [
+        id,
+        { ...f, districtId: home, haltedAtMs: null, sealedUntilMs: null, protest: null },
+      ]),
+    ),
+    sanctions: noSanctions(),
+  };
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1ToV2,
@@ -270,6 +294,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   7: migrateV7ToV8,
   8: migrateV8ToV9,
   9: migrateV9ToV10,
+  10: migrateV10ToV11,
 };
 
 const BIGINT_TAG = '$bigint';
@@ -379,6 +404,7 @@ const RECORD_FIELDS = [
   'shares',
   'contracts',
   'facilities',
+  'sanctions',
   'premium',
   'ledger',
 ] as const;

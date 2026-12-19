@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { formatTL, formatTLFull, marginBp } from '@tycoon/economy';
-import { findDistrict, findProvince, idNumber } from '@tycoon/game-core';
+import { banLeftMs, findDistrict, findProvince, idNumber, isBanned } from '@tycoon/game-core';
 import { ApiError, type GameServer, type TenderView } from '../game/api';
 import { formatCountdown, useBoard, useNow } from '../game/boards';
 import { useGame } from '../game/GameContext';
@@ -97,6 +97,10 @@ function OpenTender({
         <p className="small good" data-testid="your-bid">
           {tr.tenders.yourBid}: <strong>{formatTLFull(tender.yourBid)}</strong> ·{' '}
           {tr.tenders.margin(formatChangeBp(marginBp(tender.yourBid, tender.estimate)))}
+        </p>
+      ) : isBanned(state) ? (
+        <p className="small bad" data-testid="tender-banned">
+          {tr.tenders.bannedShort}
         </p>
       ) : lowReputation ? (
         <p className="small bad">{tr.tenders.reputation(formatPercentBp(minReputationBp))}</p>
@@ -227,6 +231,7 @@ function Contracts() {
 const loadTenders = (server: GameServer, token: string) => server.tenders(token);
 
 export function TendersView() {
+  const { state } = useGame();
   const board = useBoard(loadTenders);
   const now = useNow();
   if (board.data === null) {
@@ -242,6 +247,12 @@ export function TendersView() {
   return (
     <>
       <p className="muted small">{tr.tenders.intro(board.data.intervalMs / 60_000)}</p>
+      {isBanned(state) && (
+        <p className="small bad ban-note" data-testid="tenders-ban">
+          <Icon name="alert" size={13} />{' '}
+          {tr.tenders.banned(Math.ceil(banLeftMs(state) / state.msPerGameDay))}
+        </p>
+      )}
       <div className="card-grid two">
         {open.length === 0 ? (
           <article className="card">

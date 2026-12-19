@@ -38,6 +38,8 @@ export const CASH_FLOWS = [
   'expansion',
   'facility_build',
   'facility_income',
+  'protests',
+  'fines',
   'boost_bonus',
   'ad_reward',
 ] as const;

@@ -2,7 +2,7 @@
  * Public tenders. One opens every TENDERS.intervalMs with sealed bids from a few rivals; players
  * bid until it closes. At the close the lowest valid bid wins: a rival books its margin, a player's
  * game is awarded the contract (game-core awardContract pays the building cost). A player who
- * cannot pay loses the tender to the next bidder.
+ * cannot pay, or was banned from state work after bidding, loses the tender to the next bidder.
  */
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, lte } from 'drizzle-orm';
@@ -22,6 +22,7 @@ import {
   POPULATION_WEIGHT,
   awardContract,
   districtAtPopulation,
+  isBanned,
 } from '@tycoon/game-core';
 import type { Db } from './db/client';
 import { games, rivals, tenderBids, tenders } from './db/schema';
@@ -172,7 +173,8 @@ export type BidResult =
         | 'BID_OUT_OF_RANGE'
         | 'LOW_REPUTATION'
         | 'ALREADY_BID'
-        | 'PROVINCE_CLOSED';
+        | 'PROVINCE_CLOSED'
+        | 'CONTRACTING_BANNED';
     };
 
 /** A player's sealed bid: one per tender, inside the accepted range, with enough reputation. */
@@ -212,6 +214,8 @@ export async function placeBid(
     if (state.reputationBp < TENDERS.minReputationBp) {
       return { kind: 'refused', code: 'LOW_REPUTATION' };
     }
+    // A company caught cheating may not bid for state work while its ban runs.
+    if (isBanned(state)) return { kind: 'refused', code: 'CONTRACTING_BANNED' };
     // A company can only build where it has opened the province.
     if (state.districts[tender.districtId] === undefined) {
       return { kind: 'refused', code: 'PROVINCE_CLOSED' };

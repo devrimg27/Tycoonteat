@@ -8,6 +8,7 @@ import { daysToMs } from './clock';
 import { GameError } from './errors';
 import { allocateId } from './ids';
 import { withEntries } from './ledger';
+import { isBanned } from './sanctionsState';
 import type { Contract, GameState } from './types';
 
 export interface ContractAward {
@@ -20,7 +21,10 @@ export interface ContractAward {
   cost: bigint;
 }
 
-/** Awards a won tender: the cost is paid now; it fails with INSUFFICIENT_CASH if cash is short. */
+/**
+ * Awards a won tender: the cost is paid now. It fails with CONTRACTING_BANNED while the company is
+ * banned from state work, and with INSUFFICIENT_CASH if cash is short.
+ */
 export function awardContract(state: GameState, award: ContractAward): GameState {
   if (
     !isTenderKind(award.kind) ||
@@ -34,6 +38,9 @@ export function awardContract(state: GameState, award: ContractAward): GameState
   }
   if (Object.values(state.contracts).some((c) => c.tenderId === award.tenderId)) {
     throw new GameError('INVALID_INPUT', `tender ${award.tenderId} already awarded`);
+  }
+  if (isBanned(state)) {
+    throw new GameError('CONTRACTING_BANNED', 'a banned company may not take state work');
   }
   if (state.cash < award.cost) {
     throw new GameError('INSUFFICIENT_CASH', `the contract costs ${award.cost}`);

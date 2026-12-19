@@ -25,10 +25,13 @@ describe('investment catalogue', () => {
     expect(isInvestmentKind(3)).toBe(false);
   });
 
-  it('has five tiers of two kinds each, in catalogue order', () => {
+  it('has five tiers, in catalogue order, with energy and heavy industry from tier 2', () => {
     expect(INVESTMENT_TIERS).toBe(5);
     expect(tierKinds(1)).toEqual(['park', 'nursery']);
-    expect(tierKinds(5)).toEqual(['military_base', 'defence_plant']);
+    expect(tierKinds(2)).toEqual(['private_school', 'sports_center', 'quarry']);
+    expect(tierKinds(3)).toEqual(['hospital', 'mall', 'cement_plant', 'solar_farm']);
+    expect(tierKinds(4)).toEqual(['rnd_center', 'technopark', 'wind_farm', 'hydro_plant']);
+    expect(tierKinds(5)).toEqual(['military_base', 'defence_plant', 'thermal_plant']);
     for (let tier = 1; tier <= INVESTMENT_TIERS; tier++) {
       for (const k of tierKinds(tier)) expect(investmentTier(k)).toBe(tier);
     }

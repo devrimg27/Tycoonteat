@@ -561,6 +561,8 @@ export const tr = {
       boost_bonus: 'Patron ve Satış Uzmanı bonusları',
       ad_reward: 'Reklam ödülleri',
       expansion: 'İl açılışları',
+      protests: 'Protesto giderleri (uzlaşma, dava)',
+      fines: 'Devlet cezaları ve yasak giderleri',
     } satisfies Record<CashFlow, string>,
     expenses: {
       agents: 'Satış danışmanları',
@@ -571,14 +573,23 @@ export const tr = {
       compensation: 'Alıcı tazminatları',
       licences: 'Yatırım lisansları',
       expansion: 'İl açılışları',
+      protests: 'Protesto giderleri',
+      fines: 'Devlet cezaları',
     } satisfies Partial<Record<Flow, string>>,
   },
   investments: {
     title: 'Büyük yatırımlar',
     intro:
-      'Konutun ötesine geç: park, okul, hastane, Ar-Ge ve savunma sanayi. Her tesis açıldıktan sonra her ay gelir getirir. Üst kademeler daha pahalı ama daha kârlıdır.',
+      'Konutun ötesine geç: park, okul, hastane, Ar-Ge, enerji, sanayi ve savunma. Her tesis açıldıktan sonra her ay gelir getirir. Üst kademeler daha pahalı ama daha kârlıdır. Her tesis gerçekteki gibi ancak uygun illerde ve ilçelerde kurulur.',
     tier: (n: number) => `Kademe ${n}`,
-    tierNames: ['', 'Mahalle', 'Eğitim ve spor', 'Sağlık ve ticaret', 'Teknoloji', 'Savunma'],
+    tierNames: [
+      '',
+      'Mahalle',
+      'Eğitim, spor ve maden',
+      'Sağlık, ticaret ve sanayi',
+      'Teknoloji ve yenilenebilir enerji',
+      'Savunma ve termik enerji',
+    ],
     locked: 'Kilitli',
     open: 'Açık',
     kinds: {
@@ -592,7 +603,63 @@ export const tr = {
       technopark: 'Teknopark',
       military_base: 'Askerî lojistik üssü',
       defence_plant: 'Savunma sanayi fabrikası',
+      quarry: 'Taş ocağı',
+      cement_plant: 'Çimento fabrikası',
+      solar_farm: 'Güneş santrali (GES)',
+      wind_farm: 'Rüzgâr santrali (RES)',
+      hydro_plant: 'Hidroelektrik santrali (HES)',
+      thermal_plant: 'Termik santral',
     } satisfies Record<InvestmentKind, string>,
+    site: 'Yer',
+    rule: {
+      anywhere: 'Her ilçede kurulabilir.',
+      provinces: (names: string) => `Yalnızca şu illerde: ${names}.`,
+      sizes: 'Yalnızca orta ve büyük illerde.',
+      population: (people: string) => `En az ${people} nüfuslu ilçelerde.`,
+      density: (perKm2: string) => `km² başına ${perKm2} kişiden seyrek ilçelerde.`,
+    },
+    noSite: 'Açık illerinde uygun ilçe yok. Kurallara uyan bir il aç.',
+    risk: (pct: string, who: string) => `Protesto riski: ${pct} (${who})`,
+    noRisk: 'Protesto riski yok',
+    who: { villagers: 'köylüler', residents: 'mahalle sakinleri' },
+    bannedKind: 'Yasak sürerken başlatılamaz.',
+    halted: (name: string, district: string) => `${name} · ${district} · protesto nedeniyle durdu`,
+    sealed: (name: string, district: string, days: number) =>
+      `${name} · ${district} · mühürlü, ${days} gün`,
+    buildingAt: (name: string, district: string, days: number) =>
+      `${name} · ${district} · açılışa ${days} gün`,
+    runningAt: (name: string, district: string, monthly: string) =>
+      `${name} · ${district} · aylık ${monthly}`,
+    protests: {
+      title: 'Protestolar ve davalar',
+      open: (who: string, name: string, district: string) =>
+        `${district}: ${who} ${name} şantiyesini protesto ediyor`,
+      openText: (days: number, settle: string) =>
+        `İnşaat durdu. Taleplerinin karşılığı ${settle}. Cevap için ${days} gün var; cevap vermezsen dava kendiliğinden açılır.`,
+      settle: 'Uzlaş',
+      settleText: 'Bedeli öde, inşaat hemen devam eder.',
+      legal: 'Hukuki süreç',
+      legalText: (days: number, win: string) =>
+        `Avukat ücreti. Dava ${days} gün sürer, inşaat bekler. Kazanma şansı ${win}; kaybedersen uzlaşma bedelinin 1,5 katı tazminat ve itibar kaybı.`,
+      cheat: 'Hile',
+      cheatText: (caught: string) =>
+        `Sahte ÇED raporu ve masa altı ödeme. İnşaat hemen sürer ama 20–60 gün içinde denetim gelir. Yakalanma şansı ${caught}: ağır ceza, mühür ve ihale yasağı.`,
+      court: (name: string, district: string, days: number) =>
+        `${name} · ${district}: dava sürüyor, karar ${days} gün sonra.`,
+      inspection: (name: string, district: string) => `${name} · ${district}: denetim bekleniyor.`,
+    },
+    ban: {
+      title: 'İhale ve ağır sanayi yasağı',
+      left: (days: number) => `${days} gün kaldı`,
+      text: 'Kamu ihalelerine giremez; enerji, sanayi, askerî ve savunma tesisi başlatamazsın. Konut, satış, kira ve piyasalar devam ediyor.',
+      record: (n: number) => `Sicil: ${n} ihlal`,
+      appeal: 'İtiraz et',
+      appealText: (win: string) => `Kazanma şansı ${win}; kazanırsan kalan süre yarıya iner.`,
+      compensate: 'Telafi programı',
+      compensateText: (rep: string) =>
+        `Yöre halkına tazminat: kalan süre üçte bir kısalır, itibar ${rep} artar.`,
+      used: 'Bu yasakta kullanıldı',
+    },
     cost: 'Yatırım',
     monthly: 'Aylık gelir',
     payback: 'Geri dönüş',
@@ -602,8 +669,6 @@ export const tr = {
     owned: (n: number) => (n === 0 ? 'Henüz yok' : `${n} adet`),
     nextCopy: 'Her yeni kopya %35 daha pahalı, geliri %15 daha yüksek.',
     buildButton: 'Yatırım yap',
-    building: (name: string, days: number) => `${name} · açılışa ${days} gün`,
-    running: (name: string, monthly: string) => `${name} · aylık ${monthly}`,
     yours: 'Tesislerin',
     none: 'Henüz tesisin yok. İlk kademeden başla.',
     totalMonthly: 'Toplam aylık tesis geliri',
@@ -700,6 +765,8 @@ export const tr = {
     margin: (m: string) => `Kâr marjın: ${m}`,
     cost: (c: string) => `İhale kazanılırsa maliyet şimdi ödenir: ${c}`,
     reputation: (r: string) => `Teklif için en az ${r} itibar gerekir.`,
+    banned: (days: number) => `Hile cezası nedeniyle ${days} gün daha kamu ihalesine giremezsin.`,
+    bannedShort: 'Yasak sürerken teklif veremezsin.',
     recent: 'Son ihaleler',
     noRecent: 'Henüz sonuçlanan ihale yok.',
     winner: 'Kazanan',
@@ -758,6 +825,29 @@ export const tr = {
     tierOpened: (tier: number, fee: string) => `Kademe ${tier} yatırım lisansı alındı: ${fee}.`,
     facilityStarted: (name: string, cost: string) => `${name} inşaatı başladı: ${cost}.`,
     facilityOpened: (name: string, monthly: string) => `${name} açıldı! Aylık geliri: ${monthly}.`,
+    protestStarted: (who: string, name: string, settle: string) =>
+      `${who} ${name} şantiyesini protesto ediyor! İnşaat durdu; talepleri ${settle}. Yatırımlar ekranından cevap ver.`,
+    protestSettled: (name: string, paid: string) =>
+      `${name} için protestocularla uzlaşıldı (${paid}). İnşaat devam ediyor.`,
+    protestCourt: (name: string, fee: string, auto: boolean) =>
+      auto
+        ? `${name} protestosuna cevap verilmedi; dava açıldı. Avukat ücreti: ${fee}.`
+        : `${name} protestosu mahkemeye taşındı. Avukat ücreti: ${fee}.`,
+    protestCheated: (name: string, paid: string) =>
+      `${name} için sahte ÇED raporu hazırlandı (${paid}). İnşaat sürüyor; denetim gelebilir.`,
+    courtWon: (name: string) => `${name} davası kazanıldı. İnşaat devam ediyor.`,
+    courtLost: (name: string, paid: string) =>
+      `${name} davası kaybedildi: ${paid} tazminat ödendi. İnşaat devam ediyor.`,
+    inspectionClean: (name: string) => `${name} denetiminden temiz çıkıldı.`,
+    cheatCaught: (name: string, fine: string, days: number) =>
+      `${name} denetiminde hile ortaya çıktı! Ceza: ${fine}. Tesis 60 gün mühürlendi; ${days} gün ihale ve ağır sanayi yasağı.`,
+    facilityUnsealed: (name: string) => `${name} mührü kaldırıldı; yeniden gelir getiriyor.`,
+    banAppeal: (won: boolean, fee: string) =>
+      won
+        ? `Yasak itirazı kabul edildi (${fee}): kalan süre yarıya indi.`
+        : `Yasak itirazı reddedildi (${fee}).`,
+    banCompensation: (paid: string) =>
+      `Telafi programı başladı (${paid}): yasak kısaldı, itibarın arttı.`,
     purchase: (product: string) => `Satın alma tamamlandı: ${product}. Teşekkürler!`,
     provinceOpened: (province: string, paid: string | null) =>
       paid === null
@@ -1164,6 +1254,11 @@ export const tr = {
     INSUFFICIENT_GOLD: 'Yeterli altının yok.',
     AD_LIMIT: 'Bu reklam hakkın doldu; yarın (Patron reklamında haftaya) yenilenir.',
     ALREADY_OWNED: 'Buna zaten sahipsin; satın alma iade edilecek.',
+    SITE_NOT_ALLOWED: 'Bu tesis bu ilçede kurulamaz.',
+    CONTRACTING_BANNED: 'Yasak sürerken kamu ihalesine ve ağır sanayi yatırımına giremezsin.',
+    NO_PROTEST: 'Bu tesiste cevap bekleyen bir protesto yok.',
+    NOT_BANNED: 'Şirketin yasaklı değil.',
+    ALREADY_USED: 'Bu hak bu yasakta zaten kullanıldı.',
     PURCHASE_INVALID: 'Mağaza bu satın almayı doğrulamadı; ücret alınmadıysa tekrar dene.',
     PURCHASE_PENDING: 'Ödeme henüz tamamlanmadı. Tamamlanınca ürün hesabına geçer.',
     PURCHASE_USED: 'Bu satın alma daha önce kullanılmış.',

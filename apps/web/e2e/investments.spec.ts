@@ -18,7 +18,7 @@ function size(name: string): string {
 /** A rich company whose first park has opened. */
 function parkOwner(): GameState {
   let s = withCash(newGame({ seed: 77, companyName: 'Yatırım Holding' }), 50_000_000_000_00n);
-  s = buildFacility({ ...s, reputationBp: 6_000 }, 'park');
+  s = buildFacility({ ...s, reputationBp: 6_000 }, 'park', 'istanbul-kadikoy');
   s = advance(s, 21 * DAY);
   return milestonesSeen(s);
 }
@@ -29,7 +29,7 @@ test('Yatırımlar: opens tier 2 and starts a private school', async ({ page }, 
   await openWithSave(page, parkOwner(), undefined, '#/sirketim/yatirimlar');
   const next = page.getByTestId('next-tier');
   await expect(next).toContainText('Kademe 2 lisansı');
-  await expect(page.getByTestId('your-facilities')).toContainText('Şehir parkı · aylık');
+  await expect(page.getByTestId('your-facilities')).toContainText(/Şehir parkı · Kadıköy · aylık/);
   await page.waitForTimeout(150);
   await page.screenshot({ path: `${OUT}/yatirimlar-${size(info.project.name)}.png` });
 
@@ -37,7 +37,7 @@ test('Yatırımlar: opens tier 2 and starts a private school', async ({ page }, 
   await expect(page.getByTestId('tier-2')).toContainText('Açık');
   await expect(next).toContainText('Kademe 3 lisansı');
   await page.getByTestId('facility-private_school').getByRole('button').click();
-  await expect(page.getByTestId('your-facilities')).toContainText('Özel okul · açılışa 35 gün');
+  await expect(page.getByTestId('your-facilities')).toContainText(/Özel okul · .+ · açılışa 35 gün/);
 
   const state = await savedState(page);
   expect(state.investmentTier).toBe(2);

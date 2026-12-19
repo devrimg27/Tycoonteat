@@ -81,6 +81,8 @@ const OPERATING: readonly CashFlow[] = [
   'compensation',
   'licences',
   'expansion',
+  'protests',
+  'fines',
 ];
 const INVESTING: readonly CashFlow[] = [
   'facility_build',
@@ -194,6 +196,8 @@ const EXPENSES: readonly Flow[] = [
   'compensation',
   'licences',
   'expansion',
+  'protests',
+  'fines',
 ];
 
 /** Income statement of a period. */

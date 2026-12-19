@@ -33,6 +33,16 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   boost_ended: 'boost',
   ad_reward: 'cash',
   province_opened: 'plots',
+  protest_started: 'alert',
+  protest_settled: 'handshake',
+  protest_court: 'title',
+  protest_cheated: 'alert',
+  court_verdict: 'title',
+  inspection_clean: 'title',
+  cheat_caught: 'alert',
+  facility_unsealed: 'building',
+  ban_appeal: 'title',
+  ban_compensation: 'heart',
 };
 
 /** Docked side panel with every notification, newest first. Never covers the screen. */

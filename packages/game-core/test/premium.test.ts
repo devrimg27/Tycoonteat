@@ -22,7 +22,6 @@ import {
   applyIntent,
   boostActive,
   unitCostBasis,
-  buildFacility,
   buyPlot,
   collectIncome,
   dismissMilestone,
@@ -49,7 +48,7 @@ import {
   type StartProjectInput,
   SCHEMA_VERSION,
 } from '../src/index';
-import { DAY, bigPlot, calm, noRivals, richGame } from './helpers';
+import { DAY, bigPlot, calm, noRivals, richGame, build } from './helpers';
 
 function code(fn: () => unknown): GameErrorCode | 'none' {
   try {
@@ -87,7 +86,7 @@ function site(state: GameState, overrides: Partial<StartProjectInput> = {}) {
 
 /** A rich game whose park has opened and earns income. */
 function parkGame(): GameState {
-  const built = buildFacility(noRivals(richGame()), 'park');
+  const built = build(noRivals(richGame()), 'park');
   const park = Object.values(built.facilities)[0]!;
   return passTime(built, park.opensAtMs - built.nowMs);
 }

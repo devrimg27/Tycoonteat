@@ -166,5 +166,41 @@ export function messageText(state: GameState, message: InboxMessage): string {
         findProvince(ref)?.name ?? ref,
         message.amount === null ? null : formatTL(message.amount),
       );
+    case 'protest_started': {
+      const who = tr.investments.who[message.detail === 'villagers' ? 'villagers' : 'residents'];
+      return tr.messages.protestStarted(
+        who.charAt(0).toLocaleUpperCase('tr') + who.slice(1),
+        facilityName(state, ref),
+        formatTL(message.amount ?? 0n),
+      );
+    }
+    case 'protest_settled':
+      return tr.messages.protestSettled(facilityName(state, ref), formatTL(message.amount ?? 0n));
+    case 'protest_court':
+      return tr.messages.protestCourt(
+        facilityName(state, ref),
+        formatTL(message.amount ?? 0n),
+        message.detail === 'auto',
+      );
+    case 'protest_cheated':
+      return tr.messages.protestCheated(facilityName(state, ref), formatTL(message.amount ?? 0n));
+    case 'court_verdict':
+      return message.detail === 'won'
+        ? tr.messages.courtWon(facilityName(state, ref))
+        : tr.messages.courtLost(facilityName(state, ref), formatTL(message.amount ?? 0n));
+    case 'inspection_clean':
+      return tr.messages.inspectionClean(facilityName(state, ref));
+    case 'cheat_caught':
+      return tr.messages.cheatCaught(
+        facilityName(state, ref),
+        formatTL(message.amount ?? 0n),
+        Number(message.detail ?? 0),
+      );
+    case 'facility_unsealed':
+      return tr.messages.facilityUnsealed(facilityName(state, ref));
+    case 'ban_appeal':
+      return tr.messages.banAppeal(message.detail === 'won', formatTL(message.amount ?? 0n));
+    case 'ban_compensation':
+      return tr.messages.banCompensation(formatTL(message.amount ?? 0n));
   }
 }

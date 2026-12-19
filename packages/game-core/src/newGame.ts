@@ -38,9 +38,10 @@ import { noMilestones } from './milestones';
 import { createSeller } from './sellers';
 import { noHoldings } from './trading';
 import { emptyPremium } from './premiumState';
+import { noSanctions } from './sanctionsState';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 export interface NewGameOptions {
   seed: number;
@@ -267,6 +268,7 @@ export function newGame(options: NewGameOptions): GameState {
     contracts: {},
     investmentTier: 1,
     facilities: {},
+    sanctions: noSanctions(),
     premium: emptyPremium(),
     ledger: openLedger(startCash),
     challenge: null,

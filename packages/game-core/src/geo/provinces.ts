@@ -52,6 +52,7 @@ function buildGeo(): {
         provinceId: id,
         name: districtName,
         population: people,
+        areaKm2,
         plots,
       });
     }

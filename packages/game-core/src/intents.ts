@@ -29,6 +29,7 @@ import { bulkBuild, runManagers, type BulkTemplate } from './automation';
 import { repayLoan, takeLoan } from './bank';
 import { GameError } from './errors';
 import { buildFacility, openTier } from './investments';
+import { PROTEST_ANSWERS, answerProtest, appealBan, compensateBan } from './protests';
 import { unlockProvince } from './provinces';
 import { checkMilestones, dismissMilestone } from './milestones';
 import {
@@ -62,7 +63,7 @@ import {
 } from './reducers';
 import { speedUpAll, speedUpProject } from './speedUp';
 import { goldSpeedUp } from './premium';
-import type { DistrictPolicy, GameState, SubcontractorTier, UnitMix } from './types';
+import type { DistrictPolicy, GameState, ProtestAnswer, SubcontractorTier, UnitMix } from './types';
 
 export const SURVEY_KINDS = ['cheap', 'detailed'] as const satisfies readonly SurveyKind[];
 
@@ -104,7 +105,10 @@ export type Intent =
   | { type: 'setPolicy'; districtId: string; policy: DistrictPolicy }
   | { type: 'setPolicyForAll'; policy: DistrictPolicy }
   | { type: 'openTier'; tier: number }
-  | { type: 'buildFacility'; kind: InvestmentKind }
+  | { type: 'buildFacility'; kind: InvestmentKind; districtId: string }
+  | { type: 'answerProtest'; facilityId: string; answer: ProtestAnswer }
+  | { type: 'appealBan' }
+  | { type: 'compensateBan' }
   | { type: 'unlockProvince'; provinceId: string }
   | { type: 'goldSpeedUp'; projectId: string; days: number };
 
@@ -313,6 +317,8 @@ export function parseIntent(raw: unknown): Intent {
     case 'speedUpAll':
     case 'markAllRead':
     case 'searchCandidates':
+    case 'appealBan':
+    case 'compensateBan':
       shape();
       return { type };
     case 'setPricing': {
@@ -387,11 +393,22 @@ export function parseIntent(raw: unknown): Intent {
       return { type, policy: policy(shape('policy')['policy']) };
     case 'openTier':
       return { type, tier: int(shape('tier')['tier'], 'tier', 2, INVESTMENT_TIERS) };
-    case 'buildFacility':
+    case 'buildFacility': {
+      const f = shape('kind', 'districtId');
       return {
         type,
-        kind: oneOf<InvestmentKind>(shape('kind')['kind'], INVESTMENT_KINDS, 'kind'),
+        kind: oneOf<InvestmentKind>(f['kind'], INVESTMENT_KINDS, 'kind'),
+        districtId: id(f['districtId'], 'districtId'),
       };
+    }
+    case 'answerProtest': {
+      const f = shape('facilityId', 'answer');
+      return {
+        type,
+        facilityId: id(f['facilityId'], 'facilityId'),
+        answer: oneOf<ProtestAnswer>(f['answer'], PROTEST_ANSWERS, 'answer'),
+      };
+    }
     case 'unlockProvince':
       return { type, provinceId: id(shape('provinceId')['provinceId'], 'provinceId') };
     case 'goldSpeedUp': {
@@ -484,7 +501,13 @@ function reduce(state: GameState, intent: Intent): GameState {
     case 'openTier':
       return openTier(state, intent.tier);
     case 'buildFacility':
-      return buildFacility(state, intent.kind);
+      return buildFacility(state, intent.kind, intent.districtId);
+    case 'answerProtest':
+      return answerProtest(state, intent.facilityId, intent.answer);
+    case 'appealBan':
+      return appealBan(state);
+    case 'compensateBan':
+      return compensateBan(state);
     case 'unlockProvince':
       return unlockProvince(state, intent.provinceId);
     case 'goldSpeedUp':

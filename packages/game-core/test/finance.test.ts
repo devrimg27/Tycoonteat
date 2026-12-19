@@ -167,6 +167,10 @@ describe('tender contracts', () => {
     }
     expectCode(() => awardContract(awardContract(s, award), award), 'INVALID_INPUT');
     expectCode(() => awardContract({ ...s, cash: award.cost - 1n }, award), 'INSUFFICIENT_CASH');
+    expectCode(
+      () => awardContract({ ...s, sanctions: { ...s.sanctions, banUntilMs: s.nowMs + 1 } }, award),
+      'CONTRACTING_BANNED',
+    );
   });
 });
 

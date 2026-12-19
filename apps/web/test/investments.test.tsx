@@ -63,6 +63,7 @@ function facility(over: Partial<Facility>): Facility {
   return {
     id: 'f1',
     kind: 'park',
+    districtId: 'istanbul-kadikoy',
     ordinal: 0,
     cost: 25_000_000_00n,
     monthlyIncome: 2_500_000_00n,
@@ -70,6 +71,9 @@ function facility(over: Partial<Facility>): Facility {
     opensAtMs: 20 * DAY,
     status: 'building',
     collected: 0n,
+    haltedAtMs: null,
+    sealedUntilMs: null,
+    protest: null,
     ...over,
   };
 }
@@ -146,8 +150,8 @@ describe('Şirketim → Yatırımlar', () => {
     expect(screen.getByTestId('your-facilities').textContent).toContain('Henüz tesisin yok');
     fireEvent.click(within(park).getByRole('button'));
     await waitFor(() =>
-      expect(screen.getByTestId('your-facilities').textContent).toContain(
-        'Şehir parkı · açılışa 20 gün',
+      expect(screen.getByTestId('your-facilities').textContent).toMatch(
+        /Şehir parkı · .+ · açılışa 20 gün/,
       ),
     );
     expect(park.textContent).toContain('1 adet');
@@ -165,7 +169,9 @@ describe('Şirketim → Yatırımlar', () => {
     await go('#/sirketim/yatirimlar');
     const next = await screen.findByTestId('next-tier');
     expect(screen.getByTestId('facilities-monthly').textContent).toBe(formatTL(2_500_000_00n));
-    expect(screen.getByTestId('your-facilities').textContent).toContain('Şehir parkı · aylık');
+    expect(screen.getByTestId('your-facilities').textContent).toContain(
+      'Şehir parkı · Kadıköy · aylık',
+    );
     const button = within(next).getByRole('button');
     expect(button.textContent).toContain(formatTL(tierLicenceFee(2)));
     fireEvent.click(button);

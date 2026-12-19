@@ -33,7 +33,12 @@ export type GameErrorCode =
   | 'TIER_REQUIREMENTS'
   | 'INSUFFICIENT_GOLD'
   | 'AD_LIMIT'
-  | 'ALREADY_OWNED';
+  | 'ALREADY_OWNED'
+  | 'SITE_NOT_ALLOWED'
+  | 'CONTRACTING_BANNED'
+  | 'NO_PROTEST'
+  | 'NOT_BANNED'
+  | 'ALREADY_USED';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

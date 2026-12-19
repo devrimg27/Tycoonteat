@@ -1223,3 +1223,90 @@ pnpm --filter @tycoon/web e2e
 node packages/game-core/scripts/build-geo.mjs   # rebuild the geography data
 cd apps/web && pnpm android:debug
 ```
+
+## Part 16 — Location rules, energy and heavy industry, village protests and the partial ban
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Six new kinds** (`packages/economy/src/economy.config.ts`): quarry (tier 2), cement plant and
+  solar farm (tier 3), wind and hydro plants (tier 4), thermal power plant (tier 5). They pay back
+  faster than the other kinds of their tier; the tier ladder (each tier's cheapest kind > 3 × the
+  tier below's dearest) still holds.
+- **Location rules** (`SITES`, `packages/economy/src/sites.ts`): by province list, province size,
+  district population and people per km². Province lists follow where such facilities are in
+  Türkiye (garrisons, defence industry cities, sunny plateaus, windy coasts, dammed rivers, lignite
+  basins); they are game design, not an official register.
+- **Protest and sanction formulas** (`sites.ts`, all pure and tested): protest chance (impact ×
+  rural factor), start day, settlement (10 % city to 16 % countryside), lawyers' fee, court
+  compensation (1,5 × settlement), cheating cost, inspection day, detection chance (40 % +15 % per
+  earlier offence, cap 85 %), fine (40 %, at least ₺10 M), ban days (30 / 60 / 90), appeal fee and
+  compensation programme.
+- **Game-core** (`src/investments.ts`, `src/protests.ts`, `src/sanctionsState.ts`, `src/advance.ts`):
+  - `buildFacility(state, kind, districtId)` checks the district's rule (`SITE_NOT_ALLOWED`) and the
+    ban (`CONTRACTING_BANNED`), and rolls the protest at the start; `siteCheck`, `allowedDistricts`;
+  - new events in the analytic queue: a protest starts (the build halts), goes to court on its own
+    after 10 days without an answer, gets its verdict, or its inspection; a seal lifts. Splitting a
+    window still gives the same result (tested);
+  - `answerProtest` (uzlaş / hukuki süreç / hile), `appealBan`, `compensateBan`, and their intents;
+  - caught cheating: fine, reputation −10 %, the facility sealed 60 days (an open one's income is
+    settled at the seal and stops; a building one opens 60 days later), offences +1 and the ban;
+  - `awardContract` refuses a banned company; new ledger flows `protests` and `fines` (expenses in
+    the income statement); ten inbox kinds; save schema 11 (old facilities go to the start
+    province's starter district, clean record).
+- **Server:** a banned company's tender bid is refused (`CONTRACTING_BANNED`); a company banned
+  after bidding loses the tender to the next bidder.
+- **Web:**
+  - Yatırımlar: each kind says its rule, offers the allowed districts (lowest risk first) and shows
+    the protest risk and who would protest (köylüler / mahalle sakinleri);
+  - a "Protestolar ve davalar" card with the three answers, their costs and odds, and the court
+    cases and inspections under way; the facility list shows halted and sealed facilities;
+  - a ban card (days left, record, appeal and compensation programme), and the ban notice in
+    İhaleler;
+  - Turkish texts for every new message, error and ledger flow.
+
+**Tests**
+
+| Suite              | Result                              |
+| ------------------ | ----------------------------------- |
+| packages/economy   | 305 passed                          |
+| packages/game-core | 329 passed                          |
+| apps/server        | 99 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 168 passed                          |
+| Playwright e2e     | 96 passed (48 tests × 2 sizes)      |
+
+- New test files: `economy/test/sites.test.ts`, `game-core/test/protests.test.ts`,
+  `web/test/protests.test.tsx`, `e2e/protests.spec.ts`; a server test for banned bidders.
+- The city frame-rate check that failed in Part 15's full run passed in this full run.
+
+**Coverage:** packages/economy 100 % statements, branches, functions and lines. packages/game-core
+100 % statements, functions and lines, and 99.38 % branches.
+
+**Screenshots** (`reports/part-16/`, `1280x720` and `844x390`, checked visually):
+
+- `yatirimlar-yer-*`: the quarry's rule, district picker and protest risk; no site for a thermal
+  plant in İstanbul.
+- `yatirimlar-protesto-*`: villagers stop the quarry in Şile; the three answers.
+- `yatirimlar-yasak-*`: the ban card with the appeal and the compensation programme.
+- `piyasa-ihale-yasak-*`: İhaleler for a banned company.
+
+**Known limits**
+
+- A facility earns the same in every allowed district; district development, population growth,
+  luxury demand and player-set rents come in Part 17.
+- The player answers protests; managers do not (only the automatic court case after 10 days).
+- Rival holdings meet no protests and are never banned.
+- The settlement uses the district's density, not its village count (metropolitan provinces have
+  no villages in the data).
+- When the inspection comes is hidden from the player on purpose ("denetim bekleniyor").
+- Facilities from older saves are placed in the start province's starter district.
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+cd apps/web && pnpm android:debug
+```
