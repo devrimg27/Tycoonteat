@@ -1226,7 +1226,7 @@ cd apps/web && pnpm android:debug
 
 ## Part 16 — Location rules, energy and heavy industry, village protests and the partial ban
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
