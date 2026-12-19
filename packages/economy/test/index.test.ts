@@ -26,6 +26,7 @@ describe('@tycoon/economy entry', () => {
       'respondToAsk',
       'managerSalary',
       'speedUpCost',
+      'investmentCost',
     ]) {
       expect(entry).toHaveProperty(name);
     }

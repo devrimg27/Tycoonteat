@@ -3,6 +3,7 @@ import { BP_ONE, loanInterest } from '@tycoon/economy';
 import { unitValue } from './market';
 import { receivables } from './selectors';
 import { contractsInProgress } from './contracts';
+import { facilitiesValue } from './investments';
 import { sharesValue } from './stocks';
 import { holdingsValue, toUsdCents } from './trading';
 import type { GameState, Loan } from './types';
@@ -39,6 +40,8 @@ export interface NetWorth {
   shares: bigint;
   /** Cost spent on public tender contracts still being built. */
   contracts: bigint;
+  /** Big investments (built or being built) at what they cost to build. */
+  facilities: bigint;
   /** Bank loans with the interest accrued so far. */
   debt: bigint;
   total: bigint;
@@ -46,7 +49,7 @@ export interface NetWorth {
 
 /**
  * Net worth: cash + receivables + land + work in progress + finished stock + market holdings +
- * shares + tender work in progress − debt. A listed or sold unit
+ * shares + tender work in progress + facilities − debt. A listed or sold unit
  * is counted only through its payments, never twice.
  */
 export function netWorth(state: GameState): NetWorth {
@@ -77,6 +80,7 @@ export function netWorth(state: GameState): NetWorth {
   const held = holdingsValue(state);
   const stock = sharesValue(state);
   const work = contractsInProgress(state);
+  const facilities = facilitiesValue(state);
   return {
     cash: state.cash,
     receivables: owed,
@@ -86,8 +90,10 @@ export function netWorth(state: GameState): NetWorth {
     holdings: held,
     shares: stock,
     contracts: work,
+    facilities,
     debt,
-    total: state.cash + owed + land + construction + units + held + stock + work - debt,
+    total:
+      state.cash + owed + land + construction + units + held + stock + work + facilities - debt,
   };
 }
 

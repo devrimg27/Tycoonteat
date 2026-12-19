@@ -993,3 +993,77 @@ export const TENDERS = {
 
 /** What a public tender builds (the Turkish title comes from the strings file). */
 export const TENDER_KINDS = ['social_housing', 'school', 'hospital', 'urban_renewal'] as const;
+
+// ---------------------------------------------------------------------------
+// Investments (investments.ts)
+// ---------------------------------------------------------------------------
+
+/**
+ * Big investments beyond housing that the company builds, owns and runs for a monthly income.
+ * They come in five tiers; each tier opens with a licence fee once the company runs a facility of
+ * the tier below and has the reputation the tier asks for. The Turkish titles come from the
+ * strings file.
+ */
+export const INVESTMENT_KINDS = [
+  'park',
+  'nursery',
+  'private_school',
+  'sports_center',
+  'hospital',
+  'mall',
+  'rnd_center',
+  'technopark',
+  'military_base',
+  'defence_plant',
+] as const;
+
+export interface InvestmentSpec {
+  /** Tier 1 (neighbourhood) to 5 (state and defence). */
+  tier: number;
+  /** Cost of the first facility of this kind at a construction cost index of 10,000, kuruş. */
+  baseCost: bigint;
+  /** Game days the first facility takes to pay its base cost back from its income. */
+  paybackDays: number;
+  /** Game days from the start of construction to opening. */
+  buildDays: number;
+}
+
+export const INVESTMENTS = {
+  kinds: {
+    /** Park with paid parking and a café (₺25 Mn). */
+    park: { tier: 1, baseCost: 2_500_000_000n, paybackDays: 300, buildDays: 20 },
+    /** Private nursery (₺35 Mn). */
+    nursery: { tier: 1, baseCost: 3_500_000_000n, paybackDays: 300, buildDays: 25 },
+    /** Private school (₺120 Mn). */
+    private_school: { tier: 2, baseCost: 12_000_000_000n, paybackDays: 270, buildDays: 35 },
+    /** Sports centre with pools and courts (₺150 Mn). */
+    sports_center: { tier: 2, baseCost: 15_000_000_000n, paybackDays: 270, buildDays: 40 },
+    /** Private hospital (₺500 Mn). */
+    hospital: { tier: 3, baseCost: 50_000_000_000n, paybackDays: 240, buildDays: 50 },
+    /** Shopping mall (₺650 Mn). */
+    mall: { tier: 3, baseCost: 65_000_000_000n, paybackDays: 240, buildDays: 60 },
+    /** R&D centre (₺2 Mr). */
+    rnd_center: { tier: 4, baseCost: 200_000_000_000n, paybackDays: 210, buildDays: 70 },
+    /** Technology park leased to tech companies (₺2,6 Mr). */
+    technopark: { tier: 4, baseCost: 260_000_000_000n, paybackDays: 210, buildDays: 80 },
+    /** Military base built and run under a state lease (₺8 Mr). */
+    military_base: { tier: 5, baseCost: 800_000_000_000n, paybackDays: 180, buildDays: 90 },
+    /** Defence industry plant (₺11 Mr). */
+    defence_plant: { tier: 5, baseCost: 1_100_000_000_000n, paybackDays: 180, buildDays: 120 },
+  } satisfies Record<(typeof INVESTMENT_KINDS)[number], InvestmentSpec>,
+  /**
+   * Per tier (index 0 = tier 1): the licence fee that opens it and the lowest reputation that may
+   * open it. Tier 1 is open from the start.
+   */
+  tiers: [
+    { licenceFee: 0n, minReputationBp: 0 },
+    { licenceFee: 2_000_000_000n, minReputationBp: 5_000 },
+    { licenceFee: 8_000_000_000n, minReputationBp: 5_500 },
+    { licenceFee: 30_000_000_000n, minReputationBp: 6_000 },
+    { licenceFee: 120_000_000_000n, minReputationBp: 6_500 },
+  ],
+  /** Each facility the company already has of a kind makes the next one cost this much more. */
+  copyCostGrowthBp: 13_500,
+  /** ...and earn this much more: less than the cost, so copies pay back slower than a new tier. */
+  copyIncomeGrowthBp: 11_500,
+} as const;

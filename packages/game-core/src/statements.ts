@@ -6,7 +6,9 @@
  * - Income statement: a unit sale is revenue when it closes (net of VAT, the seller's title deed
  *   fee and commission) and carries its share of the project's land and building cost by net m²;
  *   land and construction spending is not an expense until then. A tender contract counts when it
- *   is completed. Trading shows the gain realised on lots and shares sold.
+ *   is completed. Facility income counts as it accrues and a tier's licence fee as an expense;
+ *   building a facility is an investment, kept at cost on the balance sheet (no depreciation).
+ *   Trading shows the gain realised on lots and shares sold.
  */
 import { DAYS_PER_MONTH } from '@tycoon/economy';
 import {
@@ -62,6 +64,7 @@ const OPERATING: readonly CashFlow[] = [
   'unit_sales',
   'rent',
   'contract_income',
+  'facility_income',
   'land',
   'survey',
   'construction',
@@ -74,8 +77,10 @@ const OPERATING: readonly CashFlow[] = [
   'managers',
   'recruiting',
   'compensation',
+  'licences',
 ];
 const INVESTING: readonly CashFlow[] = [
+  'facility_build',
   'market_buy',
   'market_sell',
   'stock_buy',
@@ -158,6 +163,8 @@ export interface IncomeStatement {
   salesRevenue: bigint;
   costOfSales: bigint;
   rent: bigint;
+  /** Income of the big investments (parks, schools, hospitals ...). */
+  facilityIncome: bigint;
   contractRevenue: bigint;
   contractCost: bigint;
   grossProfit: bigint;
@@ -180,6 +187,7 @@ const EXPENSES: readonly Flow[] = [
   'recruiting',
   'repairs',
   'compensation',
+  'licences',
 ];
 
 /** Income statement of a period. */
@@ -206,7 +214,9 @@ export function incomeStatement(state: GameState, period: Period): IncomeStateme
     }
   }
   const rent = flowOf(flows, 'rent');
-  const grossProfit = salesRevenue - costOfSales + rent + contractRevenue - contractCost;
+  const facilityIncome = flowOf(flows, 'facility_income');
+  const grossProfit =
+    salesRevenue - costOfSales + rent + facilityIncome + contractRevenue - contractCost;
   const expenses = EXPENSES.map((flow) => ({ flow, amount: flowOf(flows, flow) })).filter(
     (e) => e.amount !== 0n,
   );
@@ -220,6 +230,7 @@ export function incomeStatement(state: GameState, period: Period): IncomeStateme
     salesRevenue,
     costOfSales,
     rent,
+    facilityIncome,
     contractRevenue,
     contractCost,
     grossProfit,
@@ -240,6 +251,7 @@ export interface BalanceSheet {
     land: bigint;
     construction: bigint;
     contracts: bigint;
+    facilities: bigint;
     units: bigint;
     holdings: bigint;
     shares: bigint;
@@ -259,6 +271,7 @@ export function balanceSheet(state: GameState): BalanceSheet {
     land: w.land,
     construction: w.construction,
     contracts: w.contracts,
+    facilities: w.facilities,
     units: w.units,
     holdings: w.holdings,
     shares: w.shares,

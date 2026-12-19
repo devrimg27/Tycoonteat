@@ -6,6 +6,7 @@ import type {
   Amenity,
   MilestoneKind,
   DistrictDemand,
+  InvestmentKind,
   MarketAsset,
   MarketPrices,
   ManagerRole,
@@ -280,7 +281,10 @@ export type InboxKind =
   | 'rival_bought'
   | 'contract_won'
   | 'contract_done'
-  | 'dividend';
+  | 'dividend'
+  | 'tier_opened'
+  | 'facility_started'
+  | 'facility_opened';
 
 export interface InboxMessage {
   id: Id;
@@ -428,6 +432,10 @@ export interface GameState {
   shares: Record<StockSymbol, Holding>;
   /** Public tender contracts won. */
   contracts: Record<Id, Contract>;
+  /** Highest investment tier opened (1-5; tier 1 is open from the start). */
+  investmentTier: number;
+  /** Big investments (park, school, hospital ...) built or being built. */
+  facilities: Record<Id, Facility>;
   /** The company's books (every cash flow by month, project and plot). */
   ledger: Ledger;
   /** Set in a weekly challenge game: the week and when the challenge ends. */
@@ -446,6 +454,25 @@ export interface Contract {
   startedAtMs: number;
   finishAtMs: number;
   status: 'running' | 'completed';
+}
+
+/**
+ * A big investment the company owns and runs. It earns `monthlyIncome` from `opensAtMs` on, as a
+ * rate settled with rent (see accounts.ts).
+ */
+export interface Facility {
+  id: Id;
+  kind: InvestmentKind;
+  /** Which facility of its kind this was for the company (0 for the first): sets its income. */
+  ordinal: number;
+  /** What it cost to build (paid when construction started). */
+  cost: bigint;
+  monthlyIncome: bigint;
+  startedAtMs: number;
+  opensAtMs: number;
+  status: 'building' | 'open';
+  /** Income moved to cash so far. */
+  collected: bigint;
 }
 
 /** A weekly challenge game: same scenario and cash for everyone, scored at `endsAtMs`. */

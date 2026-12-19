@@ -34,6 +34,9 @@ export const CASH_FLOWS = [
   'dividends',
   'contract_cost',
   'contract_income',
+  'licences',
+  'facility_build',
+  'facility_income',
 ] as const;
 
 /**

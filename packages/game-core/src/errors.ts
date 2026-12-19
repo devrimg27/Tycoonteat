@@ -28,7 +28,9 @@ export type GameErrorCode =
   | 'SPEED_UP_LIMIT'
   | 'POSITION_LIMIT'
   | 'NOT_ENOUGH_HOLDINGS'
-  | 'CHALLENGE_OVER';
+  | 'CHALLENGE_OVER'
+  | 'TIER_LOCKED'
+  | 'TIER_REQUIREMENTS';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

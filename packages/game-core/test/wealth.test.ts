@@ -43,6 +43,7 @@ describe('netWorth', () => {
       holdings: 0n,
       shares: 0n,
       contracts: 0n,
+      facilities: 0n,
       debt: 0n,
       total: START_CASH,
     });

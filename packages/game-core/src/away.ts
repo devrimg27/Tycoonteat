@@ -3,8 +3,10 @@
  * two states the server sent (the one on screen before the app went to the background and the one
  * fetched on resume); nothing here changes the game.
  */
+import type { InvestmentKind } from '@tycoon/economy';
+import { facilityIncomeDue } from './accounts';
 import { gameDay } from './clock';
-import type { GameState, Id, InboxKind } from './types';
+import type { Facility, GameState, Id, InboxKind } from './types';
 import { netWorth } from './wealth';
 
 /** The "sen yokken" summary: changes between two states of the same game. */
@@ -20,6 +22,10 @@ export interface AwaySummary {
   rentTotal: bigint;
   /** Dividends received while away. */
   dividendTotal: bigint;
+  /** Income the big investments earned while away. */
+  facilityIncome: bigint;
+  /** Facilities that opened while away. */
+  facilitiesOpened: number;
   /** Projects whose construction finished while away. */
   finishedProjects: Id[];
   /** Plots that rival holdings bought before the player did. */
@@ -50,6 +56,8 @@ export function awaySummary(before: GameState, after: GameState): AwaySummary {
     salesTotal: 0n,
     rentTotal: 0n,
     dividendTotal: 0n,
+    facilityIncome: facilityIncomeBetween(before, after),
+    facilitiesOpened: 0,
     finishedProjects: [],
     rivalPurchases: 0,
     contractsDone: 0,
@@ -79,6 +87,9 @@ export function awaySummary(before: GameState, after: GameState): AwaySummary {
       case 'contract_done':
         summary.contractsDone += 1;
         break;
+      case 'facility_opened':
+        summary.facilitiesOpened += 1;
+        break;
       case 'site_event':
         summary.siteEvents += 1;
         break;
@@ -89,6 +100,21 @@ export function awaySummary(before: GameState, after: GameState): AwaySummary {
   return summary;
 }
 
+/** What a facility has earned in all up to the state's clock (collected or not). */
+function earned(facility: Facility, state: GameState): bigint {
+  return facility.collected + facilityIncomeDue(facility, state.nowMs, state.msPerGameDay);
+}
+
+/** Income all facilities earned between the two states' clocks. */
+function facilityIncomeBetween(before: GameState, after: GameState): bigint {
+  let total = 0n;
+  for (const facility of Object.values(after.facilities)) {
+    const old = before.facilities[facility.id];
+    total += earned(facility, after) - (old === undefined ? 0n : earned(old, before));
+  }
+  return total;
+}
+
 /** True when the summary has anything worth a card: a game day passed or something happened. */
 export function awayWorthShowing(summary: AwaySummary): boolean {
   return (
@@ -96,6 +122,8 @@ export function awayWorthShowing(summary: AwaySummary): boolean {
     summary.unitsSold > 0 ||
     summary.rentTotal > 0n ||
     summary.dividendTotal > 0n ||
+    summary.facilityIncome > 0n ||
+    summary.facilitiesOpened > 0 ||
     summary.finishedProjects.length > 0 ||
     summary.rivalPurchases > 0 ||
     summary.contractsDone > 0 ||
@@ -127,4 +155,19 @@ export function constructionAlerts(state: GameState): ConstructionAlert[] {
       inMs: p.finishAtMs - state.nowMs,
     }))
     .sort((a, b) => a.inMs - b.inMs || a.projectId.localeCompare(b.projectId));
+}
+
+/** A facility that will open: when, in real milliseconds from the state's clock. */
+export interface FacilityAlert {
+  facilityId: Id;
+  kind: InvestmentKind;
+  inMs: number;
+}
+
+/** Facilities still being built, soonest first, with the time until each opens. */
+export function facilityAlerts(state: GameState): FacilityAlert[] {
+  return Object.values(state.facilities)
+    .filter((f) => f.status === 'building' && f.opensAtMs > state.nowMs)
+    .map((f) => ({ facilityId: f.id, kind: f.kind, inMs: f.opensAtMs - state.nowMs }))
+    .sort((a, b) => a.inMs - b.inMs || a.facilityId.localeCompare(b.facilityId));
 }

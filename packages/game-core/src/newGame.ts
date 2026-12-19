@@ -39,7 +39,7 @@ import { createSeller } from './sellers';
 import { noHoldings } from './trading';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export interface NewGameOptions {
   seed: number;
@@ -216,6 +216,8 @@ export function newGame(options: NewGameOptions): GameState {
     stocks: listingPrices(),
     shares: noShares(),
     contracts: {},
+    investmentTier: 1,
+    facilities: {},
     ledger: openLedger(startCash),
     challenge: null,
   };

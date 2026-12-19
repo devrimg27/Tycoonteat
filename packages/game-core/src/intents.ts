@@ -6,6 +6,8 @@
 import { assertChallengeOpen, clampElapsed } from './challenge';
 import {
   AMENITIES,
+  INVESTMENT_KINDS,
+  INVESTMENT_TIERS,
   MILESTONE_KINDS,
   QUALITY_LEVELS,
   SALE_MODES,
@@ -13,6 +15,7 @@ import {
   TARGET_BUYERS,
   UNIT_TYPES,
   type Amenity,
+  type InvestmentKind,
   type MilestoneKind,
   type Quality,
   type SaleMode,
@@ -25,6 +28,7 @@ import { collectIncome } from './accounts';
 import { bulkBuild, runManagers, type BulkTemplate } from './automation';
 import { repayLoan, takeLoan } from './bank';
 import { GameError } from './errors';
+import { buildFacility, openTier } from './investments';
 import { checkMilestones, dismissMilestone } from './milestones';
 import {
   assignManager,
@@ -96,7 +100,9 @@ export type Intent =
   | { type: 'fireManager'; managerId: string }
   | { type: 'assignManager'; managerId: string; districtId: string | null }
   | { type: 'setPolicy'; districtId: string; policy: DistrictPolicy }
-  | { type: 'setPolicyForAll'; policy: DistrictPolicy };
+  | { type: 'setPolicyForAll'; policy: DistrictPolicy }
+  | { type: 'openTier'; tier: number }
+  | { type: 'buildFacility'; kind: InvestmentKind };
 
 export type IntentType = Intent['type'];
 
@@ -375,6 +381,13 @@ export function parseIntent(raw: unknown): Intent {
     }
     case 'setPolicyForAll':
       return { type, policy: policy(shape('policy')['policy']) };
+    case 'openTier':
+      return { type, tier: int(shape('tier')['tier'], 'tier', 2, INVESTMENT_TIERS) };
+    case 'buildFacility':
+      return {
+        type,
+        kind: oneOf<InvestmentKind>(shape('kind')['kind'], INVESTMENT_KINDS, 'kind'),
+      };
     default:
       return invalid(`unknown intent type ${String(type)}`);
   }
@@ -454,6 +467,10 @@ function reduce(state: GameState, intent: Intent): GameState {
       return setPolicy(state, intent.districtId, intent.policy);
     case 'setPolicyForAll':
       return setPolicyForAll(state, intent.policy);
+    case 'openTier':
+      return openTier(state, intent.tier);
+    case 'buildFacility':
+      return buildFacility(state, intent.kind);
   }
 }
 
@@ -467,7 +484,7 @@ export function applyIntent(state: GameState, intent: Intent): GameState {
 }
 
 /**
- * Lets game time pass: events from advance(), then rent in and payroll out (analytic, so how often
+ * Lets game time pass: events from advance(), then rent and facility income in and payroll out (analytic, so how often
  * this runs never changes the totals), then the milestone check.
  */
 export function passTime(state: GameState, elapsedMs: number): GameState {

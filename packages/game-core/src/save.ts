@@ -178,6 +178,11 @@ export function migrateV6ToV7(raw: Record<string, unknown>): Record<string, unkn
   return { ...raw, plots, ...added };
 }
 
+/** Version 7 → 8 (Part 13): investments start at tier 1 with no facilities. */
+export function migrateV7ToV8(raw: Record<string, unknown>): Record<string, unknown> {
+  return { ...raw, investmentTier: 1, facilities: {} };
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1ToV2,
@@ -186,6 +191,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   4: migrateV4ToV5,
   5: migrateV5ToV6,
   6: migrateV6ToV7,
+  7: migrateV7ToV8,
 };
 
 const BIGINT_TAG = '$bigint';
@@ -277,6 +283,7 @@ const NUMBER_FIELDS = [
   'nowMs',
   'nextId',
   'reputationBp',
+  'investmentTier',
 ] as const;
 const RECORD_FIELDS = [
   'company',
@@ -292,6 +299,7 @@ const RECORD_FIELDS = [
   'stocks',
   'shares',
   'contracts',
+  'facilities',
   'ledger',
 ] as const;
 

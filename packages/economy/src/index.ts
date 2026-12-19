@@ -23,3 +23,4 @@ export * from './exchange';
 export * from './rivals';
 export * from './stocks';
 export * from './tenders';
+export * from './investments';

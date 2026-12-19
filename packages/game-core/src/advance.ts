@@ -1,12 +1,12 @@
 /**
  * Applies elapsed time analytically. Nothing is simulated day by day: every pending event
  * (survey result, site event, construction finish, sale closing, payment, buyer complaint, loan
- * maturity) has a
- * fixed time stored in the state, and advance() applies exactly those that fall inside the window
- * in a total order. Applying an event may schedule new ones (a finished building lists its units
- * in completion-sale mode); they join the same time-ordered queue. Rent and payroll are rates: they
- * accrue from a start time and are settled on collection, when an office closes and before a loan
- * falls due (the bank sees the cash the company really has).
+ * maturity, facility opening) has a fixed time stored in the state, and advance() applies exactly
+ * those that fall inside the window in a total order. Applying an event may schedule new ones (a
+ * finished building lists its units in completion-sale mode); they join the same time-ordered
+ * queue. Rent, facility income and payroll are rates: they accrue from a start time and are
+ * settled on collection, when an office closes and before a loan falls due (the bank sees the
+ * cash the company really has).
  *
  * Because every event time is fixed when the event is scheduled and events apply in a total order,
  * splitting a window never changes the result: advance(s, a + b) equals advance(advance(s, a), b).
@@ -37,6 +37,7 @@ import type {
   Complaint,
   Contract,
   CreditHistory,
+  Facility,
   Loan,
   Manager,
   ManagerDecision,
@@ -64,6 +65,7 @@ const RANK = {
   loanDue: 6,
   contract: 7,
   rivalBuy: 8,
+  facility: 9,
 } as const;
 
 type EventKind = keyof typeof RANK;
@@ -105,6 +107,7 @@ interface World {
   listed: Map<string, number> | null;
   ledger: LedgerWriter;
   contracts: Record<string, Contract>;
+  facilities: Record<string, Facility>;
 }
 
 function event(kind: EventKind, atMs: number, id: string, index = 0): PendingEvent {
@@ -177,6 +180,11 @@ export function dueEvents(state: GameState, targetMs: number): PendingEvent[] {
   }
   for (const plot of Object.values(state.plots)) {
     rivalEvent(plot, targetMs, events);
+  }
+  for (const facility of Object.values(state.facilities)) {
+    if (facility.status === 'building' && facility.opensAtMs <= targetMs) {
+      events.push(event('facility', facility.opensAtMs, facility.id));
+    }
   }
   return events.sort(compareEvents);
 }
@@ -291,6 +299,7 @@ function snapshot(world: World, atMs: number): GameState {
     decisions: world.decisions,
     ledger: world.ledger.result(),
     contracts: world.contracts,
+    facilities: world.facilities,
     nowMs: atMs,
   };
 }
@@ -523,16 +532,11 @@ function setReputation(world: World, reputationBp: number, atMs: number): void {
  */
 function loanDue(world: World, loanId: string): void {
   const loan = world.loans.find((l) => l.id === loanId) as Loan;
-  const settled = settle(
-    world.units,
-    world.projects,
-    world.managers,
-    loan.dueAtMs,
-    world.msPerGameDay,
-  );
+  const settled = settle(world, loan.dueAtMs, world.msPerGameDay);
   world.units = settled.units;
   world.projects = settled.projects;
   world.managers = settled.managers;
+  world.facilities = settled.facilities;
   world.cash += settled.rent - settled.payroll;
   for (const entry of settled.entries) world.ledger.add(loan.dueAtMs, entry);
   const due = loanDueAtMaturity(loan);
@@ -589,6 +593,13 @@ function fileComplaint(world: World, unitId: string): void {
   setReputation(world, reputationAfterComplaint(world.reputationBp), complaint.atMs);
   world.units[unitId] = { ...unit, sale: { ...sale, complaint: { ...complaint, done: true } } };
   notify(world, complaint.atMs, 'complaint', unitId, complaint.amount);
+}
+
+/** A facility opens: its income has accrued from this instant (see accounts.ts). */
+function openFacility(world: World, facilityId: string): void {
+  const facility = world.facilities[facilityId] as Facility;
+  world.facilities = { ...world.facilities, [facilityId]: { ...facility, status: 'open' } };
+  notify(world, facility.opensAtMs, 'facility_opened', facilityId, facility.monthlyIncome);
 }
 
 /** A tender contract is done: the bid is paid in. */
@@ -661,6 +672,7 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     listed: null,
     ledger: new LedgerWriter(state.ledger, state.msPerGameDay),
     contracts: state.contracts,
+    facilities: state.facilities,
   };
   const queue = new EventQueue(events);
   for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
@@ -692,6 +704,9 @@ export function advance(state: GameState, elapsedMs: number): GameState {
       case 'rivalBuy':
         rivalBuys(world, next.id, queue, targetMs);
         break;
+      case 'facility':
+        openFacility(world, next.id);
+        break;
     }
   }
   world.ledger.trim(targetMs);
@@ -713,6 +728,7 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     decisions: world.decisions,
     ledger: world.ledger.result(),
     contracts: world.contracts,
+    facilities: world.facilities,
     nowMs: targetMs,
   };
 }

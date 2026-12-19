@@ -5,7 +5,7 @@
  */
 import { DAYS_PER_MONTH, officeMonthlyPayroll, rentForDays } from '@tycoon/economy';
 import { LEDGER_MONTHS, monthIndex, withEntries, type Entry, type Flow } from './ledger';
-import type { GameState, Manager, Project, SalesOffice, Unit } from './types';
+import type { Facility, GameState, Manager, Project, SalesOffice, Unit } from './types';
 
 function wholeDays(fromMs: number, toMs: number, msPerGameDay: number): number {
   return Math.max(0, Math.floor((toMs - fromMs) / msPerGameDay));
@@ -63,6 +63,12 @@ export function leaseDue(unit: Unit, nowMs: number, msPerGameDay: number): bigin
   }
   const days = wholeDays(unit.lease.startMs, nowMs, msPerGameDay);
   return rentForDays(unit.lease.monthlyRent, days) - unit.lease.collected;
+}
+
+/** Income a facility has earned up to `nowMs` and not yet moved to cash (0 before it opens). */
+export function facilityIncomeDue(facility: Facility, nowMs: number, msPerGameDay: number): bigint {
+  const days = wholeDays(facility.opensAtMs, nowMs, msPerGameDay);
+  return rentForDays(facility.monthlyIncome, days) - facility.collected;
 }
 
 /** Payroll an office owes its agents up to `nowMs` and has not yet paid. */
@@ -147,10 +153,15 @@ export function restartSalary(
   };
 }
 
+/** What settle() works on: the state's income sources and payrolls. */
+export type Accounts = Pick<GameState, 'units' | 'projects' | 'managers' | 'facilities'>;
+
 export interface Settlement {
   units: Record<string, Unit>;
   projects: Record<string, Project>;
   managers: Record<string, Manager>;
+  facilities: Record<string, Facility>;
+  /** Rent and facility income. */
   rent: bigint;
   /** Sales agents' and managers' pay. */
   payroll: bigint;
@@ -158,14 +169,12 @@ export interface Settlement {
   entries: Entry[];
 }
 
-/** Moves all accrued rent in and all accrued payroll and salaries out, as of `nowMs`. */
-export function settle(
-  units: Record<string, Unit>,
-  projects: Record<string, Project>,
-  managers: Record<string, Manager>,
-  nowMs: number,
-  msPerGameDay: number,
-): Settlement {
+/**
+ * Moves all accrued rent and facility income in and all accrued payroll and salaries out, as of
+ * `nowMs`.
+ */
+export function settle(accounts: Accounts, nowMs: number, msPerGameDay: number): Settlement {
+  const { units, projects, managers, facilities } = accounts;
   let rent = 0n;
   let payroll = 0n;
   const entries: Entry[] = [];
@@ -214,10 +223,28 @@ export function settle(
     }
   }
   payroll += salaries;
+  let nextFacilities = facilities;
+  for (const facility of Object.values(facilities)) {
+    const due = facilityIncomeDue(facility, nowMs, msPerGameDay);
+    if (due > 0n) {
+      if (nextFacilities === facilities) nextFacilities = { ...facilities };
+      rent += due;
+      const accrual = {
+        monthly: facility.monthlyIncome,
+        sinceMs: facility.opensAtMs,
+        settled: facility.collected,
+      };
+      entries.push(
+        ...accrualEntries(accrual, nowMs, msPerGameDay, 'facility_income', 1n, facility.id),
+      );
+      nextFacilities[facility.id] = { ...facility, collected: facility.collected + due };
+    }
+  }
   return {
     units: nextUnits,
     projects: nextProjects,
     managers: nextManagers,
+    facilities: nextFacilities,
     rent,
     payroll,
     entries,
@@ -225,17 +252,11 @@ export function settle(
 }
 
 /**
- * Settles rent and payroll into cash as of the current clock. Payroll is paid even if cash goes
- * negative (wages are owed). Returns the same state when nothing is due.
+ * Settles rent, facility income and payroll into cash as of the current clock. Payroll is paid
+ * even if cash goes negative (wages are owed). Returns the same state when nothing is due.
  */
 export function collectIncome(state: GameState): GameState {
-  const result = settle(
-    state.units,
-    state.projects,
-    state.managers,
-    state.nowMs,
-    state.msPerGameDay,
-  );
+  const result = settle(state, state.nowMs, state.msPerGameDay);
   if (result.rent === 0n && result.payroll === 0n) {
     return state;
   }
@@ -244,6 +265,7 @@ export function collectIncome(state: GameState): GameState {
     units: result.units,
     projects: result.projects,
     managers: result.managers,
+    facilities: result.facilities,
   };
 }
 

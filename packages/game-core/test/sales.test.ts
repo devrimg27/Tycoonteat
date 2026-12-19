@@ -656,7 +656,7 @@ describe('schema v4 migration', () => {
     delete json.milestones;
     json.schemaVersion = 3;
     const loaded = loadGame(JSON.stringify(json));
-    expect(loaded.schemaVersion).toBe(7);
+    expect(loaded.schemaVersion).toBe(8);
     expect(loaded.projects[project.id]!.pricing).toEqual(mix({}));
     expect(loaded.projects[project.id]!.salesOffice).toBeNull();
     expect(loaded.units[project.unitIds[0]!]!.sale!.channel).toBe('broker');
