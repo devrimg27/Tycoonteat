@@ -3,6 +3,7 @@ import { RIVALS, UNIT_TYPES, applyBp } from '@tycoon/economy';
 import {
   currentSeller,
   isRefusing,
+  marketDistrictAt,
   type GameState,
   type Plot,
   type Seller,
@@ -34,7 +35,8 @@ export function mapDistricts(state: GameState): MapDistrict[] {
 export function districtMonthlyDemand(state: GameState, districtId: string): number {
   const district = state.districts[districtId];
   if (district === undefined) return 0;
-  return UNIT_TYPES.reduce((sum, t) => sum + district.demand[t].monthlyDemand, 0);
+  const market = marketDistrictAt(district, state.nowMs, state.msPerGameDay);
+  return UNIT_TYPES.reduce((sum, t) => sum + market.demand[t].monthlyDemand, 0);
 }
 
 /** Seller as seen now (refusal window applied), or null for an owned plot. */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { rentForDays } from '@tycoon/economy';
 import {
   advance,
   buyPlot,
@@ -41,9 +42,13 @@ describe('selectors', () => {
     expect(rate).toBe(
       rented.units[ids[0]!]!.lease!.monthlyRent + rented.units[ids[1]!]!.lease!.monthlyRent,
     );
-    expect(pendingIncome(advance(rented, 30 * DAY))).toBe(
-      rented.units[ids[0]!]!.lease!.monthlyRent + rented.units[ids[1]!]!.lease!.monthlyRent,
-    );
+    // Each lease runs from the day its tenant moved in.
+    const later = advance(rented, 60 * DAY);
+    const due = (id: string) => {
+      const lease = rented.units[id]!.lease!;
+      return rentForDays(lease.monthlyRent, Math.floor((later.nowMs - lease.startMs) / DAY));
+    };
+    expect(pendingIncome(later)).toBe(due(ids[0]!) + due(ids[1]!));
   });
   it('receivables count unpaid sale payments', () => {
     const { s, ids } = finishedProject();

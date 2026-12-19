@@ -1,7 +1,7 @@
 /**
  * Applies elapsed time analytically. Nothing is simulated day by day: every pending event
  * (survey result, site event, construction finish, sale closing, payment, buyer complaint, loan
- * maturity, facility opening, protest step, seal lifted) has a fixed time stored in the state, and advance() applies exactly
+ * maturity, facility opening, protest step, seal lifted, neighbourhood project finished) has a fixed time stored in the state, and advance() applies exactly
  * those that fall inside the window in a total order. Applying an event may schedule new ones (a
  * finished building lists its units in completion-sale mode); they join the same time-ordered
  * queue. Rent, facility income and payroll are rates: they accrue from a start time and are
@@ -13,7 +13,11 @@
  */
 import {
   BOOST_KINDS,
+  IMPROVEMENT_KINDS,
   PROTESTS,
+  buildingPoints,
+  developedLandPrice,
+  facilityPoints,
   banDays,
   cheatFine,
   clampReputation,
@@ -29,6 +33,13 @@ import {
   type UnitType,
 } from '@tycoon/economy';
 import { settle } from './accounts';
+import {
+  districtLevel as districtLevelAt,
+  improvementsDue,
+  levelRoseAt,
+  marketDistrictAt,
+  withDevSource,
+} from './development';
 import type { DistrictSeed } from './game.config';
 import { findDistrict } from './geo/provinces';
 import { LedgerWriter, trimLedger } from './ledger';
@@ -83,6 +94,7 @@ const RANK = {
   boostEnd: 10,
   protest: 11,
   unseal: 12,
+  improvement: 13,
 } as const;
 
 type EventKind = keyof typeof RANK;
@@ -178,6 +190,15 @@ function facilityEvents(facility: Facility, targetMs: number, out: PendingEvent[
   }
 }
 
+/** A stable number for an id without digits (a district), as an event tie-breaker (FNV-1a). */
+export function stableNumber(id: string): number {
+  let hash = 2_166_136_261;
+  for (let i = 0; i < id.length; i++) {
+    hash = Math.imul(hash ^ id.charCodeAt(i), 16_777_619) >>> 0;
+  }
+  return hash;
+}
+
 /** Collects every event stored in the state that is due at or before `targetMs`, in order. */
 export function dueEvents(state: GameState, targetMs: number): PendingEvent[] {
   const events: PendingEvent[] = [];
@@ -220,6 +241,16 @@ export function dueEvents(state: GameState, targetMs: number): PendingEvent[] {
   }
   for (const facility of Object.values(state.facilities)) {
     facilityEvents(facility, targetMs, events);
+  }
+  for (const due of improvementsDue(state.districts, state.nowMs, targetMs)) {
+    events.push({
+      kind: 'improvement',
+      atMs: due.atMs,
+      rank: RANK.improvement,
+      id: due.districtId,
+      entity: stableNumber(due.districtId),
+      index: IMPROVEMENT_KINDS.indexOf(due.kind),
+    });
   }
   BOOST_KINDS.forEach((kind, index) => {
     const until = state.premium.boosts[kind]?.untilMs ?? null;
@@ -473,6 +504,13 @@ function finishProject(world: World, project: Project, queue: EventQueue, target
   };
   const completed: Project = { ...project, status: 'completed', buildingId };
   world.projects[projectId] = completed;
+  addDevSource(
+    world,
+    project.districtId,
+    `b:${buildingId}`,
+    project.finishAtMs,
+    buildingPoints(project.quality),
+  );
   let defects = 0;
   for (const unitId of project.unitIds) {
     const unit = world.units[unitId] as Unit;
@@ -501,7 +539,11 @@ function finishProject(world: World, project: Project, queue: EventQueue, target
     return;
   }
   // Completion-sale mode: list every unsold unit without an open defect, in unit order.
-  const district = world.districts[project.districtId] as District;
+  const district = marketDistrictAt(
+    world.districts[project.districtId] as District,
+    project.finishAtMs,
+    world.msPerGameDay,
+  );
   const counts = listedCounts(world);
   for (const unitId of project.unitIds) {
     const unit = world.units[unitId] as Unit;
@@ -672,6 +714,39 @@ function openFacility(world: World, due: PendingEvent): void {
   }
   setFacility(world, { ...facility, status: 'open', sealedUntilMs: null });
   notify(world, facility.opensAtMs, 'facility_opened', facility.id, facility.monthlyIncome);
+  addDevSource(
+    world,
+    facility.districtId,
+    `f:${facility.id}`,
+    facility.opensAtMs,
+    facilityPoints(facility.kind),
+  );
+}
+
+/**
+ * Adds a development source to a district (none for zero points) and tells the player when the
+ * district's level rises with it.
+ */
+function addDevSource(world: World, districtId: string, ref: string, atMs: number, points: number) {
+  const district = world.districts[districtId];
+  if (district === undefined || points === 0) return;
+  const next = withDevSource(district, { ref, atMs, points });
+  world.districts = { ...world.districts, [districtId]: next };
+  levelNews(world, next, atMs);
+}
+
+function levelNews(world: World, district: District, atMs: number): void {
+  if (levelRoseAt(district, atMs)) {
+    const level = districtLevelAt(district, atMs);
+    notify(world, atMs, 'district_level', district.id, null, String(level));
+  }
+}
+
+/** A neighbourhood project finished: it already counts from its time; tell the player. */
+function finishImprovement(world: World, due: PendingEvent): void {
+  const district = world.districts[due.id] as District;
+  notify(world, due.atMs, 'improvement_done', district.id, null, IMPROVEMENT_KINDS[due.index]);
+  levelNews(world, district, due.atMs);
 }
 
 function setFacility(world: World, facility: Facility): void {
@@ -834,9 +909,16 @@ function rivalBuys(world: World, plotId: string, queue: EventQueue, targetMs: nu
   world.plots[plotId] = { ...plot, owner: 'rival', seller: null };
   notify(world, rival.atMs, 'rival_bought', plotId, plot.askingPrice, rival.rivalId);
   const seed = findDistrict(plot.districtId) as DistrictSeed;
+  // Land of a developed district is listed dearer (see development.ts).
+  const district = world.districts[plot.districtId] as District;
+  const level = districtLevelAt(district, rival.atMs);
+  const priced = {
+    ...seed,
+    landBasePricePerM2: developedLandPrice(seed.landBasePricePerM2, level),
+  };
   const rng = createRng(world.rngState);
   const id = newId(world, 'p');
-  const fresh = generatePlot(rng, seed, id, rival.atMs);
+  const fresh = generatePlot(rng, priced, id, rival.atMs);
   world.rngState = rng.state();
   world.plots[id] = {
     ...fresh,
@@ -927,6 +1009,9 @@ export function advance(state: GameState, elapsedMs: number): GameState {
       case 'unseal':
         unseal(world, next);
         break;
+      case 'improvement':
+        finishImprovement(world, next);
+        break;
     }
   }
   world.ledger.trim(targetMs);
@@ -951,6 +1036,7 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     facilities: world.facilities,
     sanctions: world.sanctions,
     premium: world.premium,
+    districts: world.districts,
     nowMs: targetMs,
   };
 }

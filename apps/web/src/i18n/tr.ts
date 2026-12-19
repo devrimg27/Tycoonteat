@@ -10,7 +10,7 @@ import type {
   TitleStatus,
   UnitType,
 } from '@tycoon/economy';
-import type { BoostKind, ProvinceSize, Region } from '@tycoon/economy';
+import type { BoostKind, ImprovementKind, ProvinceSize, Region } from '@tycoon/economy';
 import type { CashFlow, DecisionKind, Flow, Period, SubcontractorTier } from '@tycoon/game-core';
 import type {
   InvestmentKind,
@@ -96,6 +96,31 @@ export const tr = {
     rivalBuilding: (plot: string) => `Rakip holdingin binası · ${plot}`,
     openRich: 'Zenginler listesi',
     forSale: (ask: string) => `Satılık arsa · istenen ${ask}`,
+  },
+  development: {
+    title: 'İlçe gelişimi',
+    level: (n: number) => `Seviye ${n}/5`,
+    points: (points: number, next: number | null) =>
+      next === null ? `${points} puan · en üst seviye` : `${points} / ${next} puan`,
+    population: 'Nüfus',
+    longRun: (n: string) => `hedef ${n}`,
+    luxury: 'Lüks talebi',
+    luxuryPerMonth: (n: number) => `${n} daire/ay`,
+    priceBonus: 'Fiyat etkisi',
+    bonus: (normal: number, luxury: number) => `+%${normal} konut · +%${luxury} lüks`,
+    intro:
+      'Lüks binalar, okul, hastane, park gibi tesisler ve çevre projeleri ilçeyi geliştirir: fiyatlar ve lüks talebi hemen artar, nüfus bir yılda yavaş yavaş artar. Maden, çimento ve termik santral insanları uzaklaştırır.',
+    projects: 'Çevre projeleri',
+    kinds: {
+      streets: 'Kaldırım ve aydınlatma',
+      square: 'Meydan ve yeşil alan',
+      culture: 'Kültür merkezi',
+      high_street: 'Yaya çarşısı',
+    } satisfies Record<ImprovementKind, string>,
+    meta: (points: number, days: number) => `+${points} puan · ${days} gün`,
+    build: (cost: string) => `Yaptır · ${cost}`,
+    building: (day: number) => `Yapılıyor · Gün ${day}`,
+    done: 'Tamamlandı',
   },
   plots: {
     title: 'Arsalar',
@@ -267,6 +292,16 @@ export const tr = {
     rent: 'Kirala',
     sellAll: 'Boştakileri sat',
     rentAll: 'Boştakileri kirala',
+    rentLevel: 'Kira',
+    rentLevels: (bp: number) =>
+      bp === 0 ? 'Piyasa' : `${bp > 0 ? '+' : '−'}%${Math.abs(bp) / 100}`,
+    rentPreview: (asked: string, occupancy: number, days: number) =>
+      `Örnek: ${asked}/ay · doluluk %${occupancy} · kiracı ${days} günde bulunur`,
+    rentHint:
+      'Piyasanın üstünde kira daha çok kazandırır ama daire daha sık boş kalır ve kiracı geç bulunur. Gelişmiş ilçeler yüksek kirayı daha iyi kaldırır.',
+    rentUpdate: (n: number) => `Kiraları güncelle (${n})`,
+    rentedAt: (asked: string, occupancy: number) => `${asked}/ay · %${occupancy} dolu`,
+    searching: (days: number) => `kiracı aranıyor · ${days} gün`,
     defect: 'Gizli kusur',
     repair: (cost: string) => `Onar (${cost})`,
     sellDisclosed: 'Açıklayarak sat',
@@ -563,6 +598,7 @@ export const tr = {
       expansion: 'İl açılışları',
       protests: 'Protesto giderleri (uzlaşma, dava)',
       fines: 'Devlet cezaları ve yasak giderleri',
+      development: 'Çevre projeleri (ilçe gelişimi)',
     } satisfies Record<CashFlow, string>,
     expenses: {
       agents: 'Satış danışmanları',
@@ -575,6 +611,7 @@ export const tr = {
       expansion: 'İl açılışları',
       protests: 'Protesto giderleri',
       fines: 'Devlet cezaları',
+      development: 'Çevre projeleri',
     } satisfies Partial<Record<Flow, string>>,
   },
   investments: {
@@ -848,6 +885,12 @@ export const tr = {
         : `Yasak itirazı reddedildi (${fee}).`,
     banCompensation: (paid: string) =>
       `Telafi programı başladı (${paid}): yasak kısaldı, itibarın arttı.`,
+    improvementStarted: (district: string, project: string, cost: string) =>
+      `${district}: ${project} başladı (${cost}).`,
+    improvementDone: (district: string, project: string) =>
+      `${district}: ${project} tamamlandı. İlçe daha çekici oldu.`,
+    districtLevel: (district: string, level: number) =>
+      `${district} gelişti: seviye ${level}. Konut fiyatları ve lüks talebi arttı, nüfus artacak.`,
     purchase: (product: string) => `Satın alma tamamlandı: ${product}. Teşekkürler!`,
     provinceOpened: (province: string, paid: string | null) =>
       paid === null

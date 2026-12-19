@@ -1,5 +1,12 @@
 /** Turkish text of inbox messages, built from structured game-core messages. */
-import { ADS, RIVALS, formatTL, isBoostKind, type SiteEventKind } from '@tycoon/economy';
+import {
+  ADS,
+  RIVALS,
+  formatTL,
+  isBoostKind,
+  isImprovementKind,
+  type SiteEventKind,
+} from '@tycoon/economy';
 import {
   DECISION_KINDS,
   digestCounts,
@@ -19,6 +26,10 @@ function districtName(state: GameState, districtId: string | undefined): string 
 function facilityName(state: GameState, facilityId: string): string {
   const facility = state.facilities[facilityId];
   return facility === undefined ? '' : tr.investments.kinds[facility.kind];
+}
+
+function improvementName(kind: string | undefined): string {
+  return isImprovementKind(kind) ? tr.development.kinds[kind] : '';
 }
 
 /** Human-readable text of one inbox message. */
@@ -202,5 +213,15 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return tr.messages.banAppeal(message.detail === 'won', formatTL(message.amount ?? 0n));
     case 'ban_compensation':
       return tr.messages.banCompensation(formatTL(message.amount ?? 0n));
+    case 'improvement_started':
+      return tr.messages.improvementStarted(
+        districtName(state, ref),
+        improvementName(message.detail),
+        formatTL(message.amount ?? 0n),
+      );
+    case 'improvement_done':
+      return tr.messages.improvementDone(districtName(state, ref), improvementName(message.detail));
+    case 'district_level':
+      return tr.messages.districtLevel(districtName(state, ref), Number(message.detail ?? 0));
   }
 }

@@ -11,6 +11,7 @@ import {
   expectedFinishAtMs,
   hasOpenDefect,
   idNumber,
+  rentQuote,
   repairCost,
   speedUpQuote,
   unitValue,
@@ -79,15 +80,91 @@ function defectText(unit: Unit): string {
   return tr.detail.defect;
 }
 
+/** Rent levels offered against the market rent, in bp. */
+export const RENT_LEVELS = [-2_000, -1_000, 0, 1_000, 2_000, 3_000, 5_000] as const;
+
+/** Let units of a project (whose rent can be changed). */
+export function letUnits(state: GameState, project: Project): string[] {
+  return project.unitIds.filter((id) => state.units[id]?.status === 'rented');
+}
+
+/** What a let unit shows: the search for a tenant, or its rent and occupancy. */
+export function leaseText(state: GameState, unit: Unit): string {
+  const lease = unit.lease;
+  if (lease === null) return '';
+  if (lease.startMs > state.nowMs) {
+    return tr.detail.searching(Math.ceil((lease.startMs - state.nowMs) / state.msPerGameDay));
+  }
+  return tr.detail.rentedAt(formatTL(lease.askedRent), Math.floor(lease.occupancyBp / 100));
+}
+
+/** The rent bar of a project's units: a rent level, an example quote and a bulk update. */
+function RentBar({
+  state,
+  project,
+  premiumBp,
+  onPremium,
+}: {
+  state: GameState;
+  project: Project;
+  premiumBp: number;
+  onPremium: (bp: number) => void;
+}) {
+  const { act } = useGame();
+  const leased = letUnits(state, project);
+  const sampleId = bulkRentable(state, project)[0] ?? leased[0];
+  const sample = sampleId === undefined ? undefined : state.units[sampleId];
+  const quote = sample === undefined ? null : rentQuote(state, sample, premiumBp);
+  return (
+    <div className="rent-bar" title={tr.detail.rentHint}>
+      <label>
+        <span>{tr.detail.rentLevel}</span>
+        <select
+          data-testid="rent-level"
+          value={premiumBp}
+          onChange={(e) => onPremium(Number(e.target.value))}
+        >
+          {RENT_LEVELS.map((bp) => (
+            <option key={bp} value={bp}>
+              {tr.detail.rentLevels(bp)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {quote !== null && (
+        <span className="small muted" data-testid="rent-preview">
+          {tr.detail.rentPreview(
+            formatTL(quote.askedRent),
+            Math.floor(quote.occupancyBp / 100),
+            quote.vacancyDays,
+          )}
+        </span>
+      )}
+      <button
+        type="button"
+        className="ghost"
+        data-testid="rent-update"
+        disabled={leased.length === 0}
+        onClick={() => act({ type: 'setRent', unitIds: leased, premiumBp })}
+      >
+        {tr.detail.rentUpdate(leased.length)}
+      </button>
+    </div>
+  );
+}
+
 function UnitRow({
   state,
   unit,
   canTalk,
+  rentPremiumBp,
 }: {
   state: GameState;
   unit: Unit;
   /** A buyer waits at the office and nobody is talking yet. */
   canTalk: boolean;
+  /** Rent level the rent button lets at. */
+  rentPremiumBp: number;
 }) {
   const { act } = useGame();
   const open = hasOpenDefect(unit);
@@ -106,6 +183,9 @@ function UnitRow({
             {' '}
             · {tr.detail.closes(dayNumber(state, sale.closesAtMs))}
           </span>
+        )}
+        {unit.status === 'rented' && (
+          <span className="muted small lease-text">{leaseText(state, unit)}</span>
         )}
         {sale?.channel === 'office' && (
           <span className="tag tag-blue">{tr.sales.channelOffice}</span>
@@ -146,7 +226,9 @@ function UnitRow({
                 <button
                   type="button"
                   className="ghost"
-                  onClick={() => act({ type: 'rentUnits', unitIds: [unit.id] })}
+                  onClick={() =>
+                    act({ type: 'rentUnits', unitIds: [unit.id], premiumBp: rentPremiumBp })
+                  }
                 >
                   {tr.detail.rent}
                 </button>
@@ -337,6 +419,7 @@ function GoldSpeedUp({ state, project }: { state: GameState; project: Project })
 export function ProjectDetail({ projectId }: { projectId: string }) {
   const { state, act } = useGame();
   const [page, setPage] = useState(0);
+  const [rentPremium, setRentPremium] = useState(0);
   const project = state.projects[projectId];
   if (project === undefined) {
     return (
@@ -468,12 +551,22 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
                   type="button"
                   className="ghost"
                   disabled={rentable.length === 0}
-                  onClick={() => act({ type: 'rentUnits', unitIds: rentable })}
+                  onClick={() =>
+                    act({ type: 'rentUnits', unitIds: rentable, premiumBp: rentPremium })
+                  }
                 >
                   {tr.detail.rentAll}
                 </button>
               </div>
             </div>
+            {project.status === 'completed' && (
+              <RentBar
+                state={state}
+                project={project}
+                premiumBp={rentPremium}
+                onPremium={setRentPremium}
+              />
+            )}
             {anyOpenDefect && (
               <p className="small defect-note">
                 <Icon name="alert" size={14} /> {tr.detail.defectNote}
@@ -493,7 +586,13 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
                 </thead>
                 <tbody>
                   {shown.map((unit) => (
-                    <UnitRow key={unit.id} state={state} unit={unit} canTalk={canTalk} />
+                    <UnitRow
+                      key={unit.id}
+                      state={state}
+                      unit={unit}
+                      canTalk={canTalk}
+                      rentPremiumBp={rentPremium}
+                    />
                   ))}
                 </tbody>
               </table>

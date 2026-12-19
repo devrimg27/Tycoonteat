@@ -21,6 +21,7 @@ import {
   type UnitType,
 } from '@tycoon/economy';
 import { restartPayroll } from './accounts';
+import { marketDistrict } from './development';
 import { GameError, mustFind } from './errors';
 import { OWNER_FIRST_NAMES, OWNER_LAST_NAMES, PRICING_RANGE_BP } from './game.config';
 import { allocateId } from './ids';
@@ -221,7 +222,7 @@ export function unitReferencePrice(state: GameState, unit: Unit): bigint {
     nowMs: state.nowMs,
     msPerGameDay: state.msPerGameDay,
     reputationBp: state.reputationBp,
-    district: mustFind(state.districts, unit.districtId, 'District'),
+    district: marketDistrict(state, unit.districtId),
     project,
     unit,
     listed: unitsOnSale(state, unit),

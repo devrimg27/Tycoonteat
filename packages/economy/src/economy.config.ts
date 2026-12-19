@@ -1517,3 +1517,100 @@ export const PROVINCE_PRICES = {
   province: { small: 499n, medium: 999n, large: 1_999n },
   region: 4_999n,
 } as const;
+
+// ---------------------------------------------------------------------------
+// District development and rents (development.ts)
+// ---------------------------------------------------------------------------
+
+/**
+ * Neighbourhood projects a company can pay for in a district, once each: street lighting and
+ * pavements, a square with green space, a culture centre and a pedestrian high street.
+ */
+export const IMPROVEMENT_KINDS = ['streets', 'square', 'culture', 'high_street'] as const;
+
+export interface ImprovementSpec {
+  /** Development points it adds once finished. */
+  points: number;
+  /** Cost as this many m² at the district's 2+1 price per m² (so it follows the local market). */
+  costM2: number;
+  /** Game days from payment to completion. */
+  buildDays: number;
+}
+
+/**
+ * District development: points from finished buildings, open facilities and neighbourhood
+ * projects set a level from 0 to 5. The level raises unit prices and luxury demand at once; the
+ * points move the population slowly, which moves the monthly demand. Game design numbers.
+ */
+export const DEVELOPMENT = {
+  /** Points from which a district reaches level 1, 2, 3, 4 and 5. */
+  levelFromPoints: [5, 12, 22, 35, 50] as const,
+  /** Points of a finished building by its quality. */
+  buildingPoints: { economy: 0, standard: 1, premium: 2, luxury: 4 },
+  /**
+   * Points of an open facility by kind: services and jobs attract people; mines, cement and a
+   * thermal plant push them away; military and the other energy kinds are neutral.
+   */
+  facilityPoints: {
+    park: 3,
+    nursery: 2,
+    private_school: 4,
+    sports_center: 4,
+    hospital: 6,
+    mall: 6,
+    rnd_center: 5,
+    technopark: 6,
+    military_base: 0,
+    defence_plant: 0,
+    quarry: -3,
+    cement_plant: -4,
+    solar_farm: 0,
+    wind_farm: 0,
+    hydro_plant: 0,
+    thermal_plant: -8,
+  },
+  /** Neighbourhood projects (see IMPROVEMENT_KINDS). */
+  improvements: {
+    streets: { points: 3, costM2: 400, buildDays: 20 },
+    square: { points: 5, costM2: 700, buildDays: 30 },
+    culture: { points: 7, costM2: 1_200, buildDays: 45 },
+    high_street: { points: 9, costM2: 2_000, buildDays: 60 },
+  } satisfies Record<(typeof IMPROVEMENT_KINDS)[number], ImprovementSpec>,
+  /** Price rise per level on every unit type (+4 %, so +20 % at level 5). */
+  priceBpPerLevel: 400,
+  /** Further rise per level on luxury units (+6 %, so luxury is +50 % at level 5). */
+  luxuryExtraBpPerLevel: 600,
+  /** Extra luxury buyers a month per level: this share of the district's base demand, ≥ 1. */
+  luxuryDemandBpPerLevel: 300,
+  /** Long-run population change of one point, as a share of the district's base (1,2 %). */
+  populationBpPerPoint: 120,
+  /** Game days over which a source's population change builds up, linearly (one game year). */
+  populationRampDays: 360,
+  /** The population never falls below this share of its base. */
+  minPopulationBp: 5_000,
+} as const;
+
+/** Rents a company sets on its units, against the market rent of the unit's value. */
+export const RENTS = {
+  /** Lowest and highest asking rent against the market rent (−30 % to +50 %). */
+  minPremiumBp: -3_000,
+  maxPremiumBp: 5_000,
+  /**
+   * Occupancy lost per unit of premium at level 0 (×2: +10 % rent loses 20 % occupancy), less
+   * this much per development level, never under the floor: developed districts take dear rents.
+   */
+  occupancyLossBp: 20_000,
+  occupancyLossCutBpPerLevel: 2_500,
+  minOccupancyLossBp: 7_500,
+  /** Occupancy never falls below this. A rent at or under the market is always full. */
+  minOccupancyBp: 2_000,
+  /** Game days to find a tenant at the market rent, by unit type. */
+  vacancyDays: { '1+1': 7, '2+1': 10, '3+1': 14, luxury: 30 },
+  /** Days off the luxury search per development level. */
+  luxuryVacancyCutPerLevel: 4,
+  /** Search stretch per unit of premium (×3: +10 % rent searches 30 % longer). */
+  vacancyElasticityBp: 30_000,
+  /** The search never shrinks below this share of the market search, nor under the minimum. */
+  minVacancyShareBp: 2_000,
+  minVacancyDays: 2,
+} as const;

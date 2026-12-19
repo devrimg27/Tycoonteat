@@ -118,8 +118,32 @@ The company works in all of Türkiye: 81 provinces and their 973 districts, with
   province open.
 - **Map:** Arsalar shows Türkiye (start province gold, open teal, closed brown); a province zooms
   into its districts. Şehrim, Yönetim and Piyasa → Konut pick districts of open provinces.
-- **Later parts:** district development, population growth, luxury demand and player-set rents
-  (Part 17).
+- **District development** (Part 17), see below.
+
+## District development and rents
+
+- **Points develop a district** (game design numbers, not statistics):
+  - a finished building by its quality: economy 0, standard 1, premium 2, luxury 4;
+  - an open facility by its kind: hospital, mall and technopark 6, R&D centre 5, school and sports
+    complex 4, park 3, nursery 2; quarry −3, cement plant −4, thermal plant −8 (they push people
+    away); military, defence, solar, wind and hydro 0;
+  - neighbourhood projects (Arsalar → a district → İlçe gelişimi), once each, paid at the district's
+    2+1 price per m² × 400 / 700 / 1.200 / 2.000 m²: Kaldırım ve aydınlatma (+3, 20 days), Meydan
+    ve yeşil alan (+5, 30 days), Kültür merkezi (+7, 45 days), Yaya çarşısı (+9, 60 days).
+- **Level** 1 to 5 from 5, 12, 22, 35 and 50 points. Each level lifts every unit price and land by
+  4 % and luxury by a further 6 % (+20 % and +50 % at level 5), and adds luxury buyers each month
+  (3 % of the district's base demand, at least one, per level). The level counts at once.
+- **Population** moves slowly: each point adds 1,2 % of the base population, built up evenly over
+  one game year from when its source started (negative points take people away, never below half
+  the base). Monthly demand follows the population. Computed from the sources and their start
+  times, never stepped day by day.
+- **Rents are set by the player** against the market rent of the unit's value (−30 % to +50 %):
+  - at or under the market every month is let; above it occupancy falls (×2 the premium at level
+    0, ×0,75 at level 5): a developed district carries dear rents;
+  - a tenant is found in 7 / 10 / 14 / 30 days (1+1 / 2+1 / 3+1 / luxury; luxury 4 days faster
+    per level), longer with a premium (×3), faster with a discount (at least 2 days);
+  - a new rent on a let unit: a lower one applies at once, a higher one makes the tenant leave and
+    a new one is searched for. What the lease earned is collected first.
 
 ## Fairness
 

@@ -591,9 +591,12 @@ describe('bank loans', () => {
     const loan = loaned.loans[0]!;
     const due = advance(loaned, loan.dueAtMs - loaned.nowMs);
     const lease = due.units[project.unitIds[0]!]!.lease!;
-    expect(lease.collected).toBe(rentForDays(lease.monthlyRent, 180));
+    // Rent runs from the day a tenant moved in.
+    const days = Math.floor((loan.dueAtMs - lease.startMs) / s.msPerGameDay);
+    expect(days).toBeLessThan(180);
+    expect(lease.collected).toBe(rentForDays(lease.monthlyRent, days));
     expect(due.cash).toBe(
-      loaned.cash + rentForDays(lease.monthlyRent, 180) - loanDueAtMaturity(loan),
+      loaned.cash + rentForDays(lease.monthlyRent, days) - loanDueAtMaturity(loan),
     );
   });
 });

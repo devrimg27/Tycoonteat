@@ -155,7 +155,7 @@ describe('applyIntent', () => {
     s = same(s, { type: 'sellUnits', unitIds: [u2, u3], disclose: true }, (x) =>
       sellUnit(sellUnit(x, u2, undefined, true), u3, undefined, true),
     );
-    s = same(s, { type: 'rentUnits', unitIds: [u4] }, (x) => rentUnit(x, u4));
+    s = same(s, { type: 'rentUnits', unitIds: [u4], premiumBp: 0 }, (x) => rentUnit(x, u4));
     s = same(s, { type: 'repairDefect', unitId: u1 }, (x) => repairDefect(x, u1));
     s = same(s, { type: 'takeLoan', principal: 100_000_000n, termMonths: 12 }, (x) =>
       takeLoan(x, 100_000_000n, 12),
@@ -261,12 +261,16 @@ describe('parseIntent', () => {
     ['int too small', { type: 'takeLoan', principal: '100', termMonths: 0 }],
     ['bad unit type', { type: 'setPricing', projectId: 'r1', unitType: '5+1', premiumBp: 0 }],
     ['bool as string', { type: 'sellUnits', unitIds: ['u1'], disclose: 'yes' }],
-    ['empty id list', { type: 'rentUnits', unitIds: [] }],
-    ['id list not an array', { type: 'rentUnits', unitIds: 'u1' }],
-    ['duplicate ids', { type: 'rentUnits', unitIds: ['u1', 'u1'] }],
+    ['empty id list', { type: 'rentUnits', unitIds: [], premiumBp: 0 }],
+    ['id list not an array', { type: 'rentUnits', unitIds: 'u1', premiumBp: 0 }],
+    ['duplicate ids', { type: 'rentUnits', unitIds: ['u1', 'u1'], premiumBp: 0 }],
     [
       'too many ids',
-      { type: 'rentUnits', unitIds: Array.from({ length: 5_001 }, (_, i) => `u${i}`) },
+      {
+        type: 'rentUnits',
+        unitIds: Array.from({ length: 5_001 }, (_, i) => `u${i}`),
+        premiumBp: 0,
+      },
     ],
     ['bad milestone', { type: 'dismissMilestone', kind: 'first_billion' }],
     ['bad district id', { type: 'hireManager', candidateId: 'c1', districtId: 5 }],

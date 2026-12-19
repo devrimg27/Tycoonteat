@@ -5,6 +5,11 @@
 import {
   BP_ONE,
   SALE_MODES,
+  askedRent,
+  leaseIncome,
+  occupancyBp,
+  vacancyDays,
+  validRentPremium,
   SUBCONTRACTOR_PROFILES,
   TARGET_BUYERS,
   UNIT_TYPES,
@@ -40,6 +45,8 @@ import {
   type UnitType,
 } from '@tycoon/economy';
 import { daysToMs } from './clock';
+import { collectIncome } from './accounts';
+import { districtLevel, marketDistrict } from './development';
 import { GameError, mustFind } from './errors';
 import { allocateId } from './ids';
 import { withEntries, type Flow } from './ledger';
@@ -52,6 +59,7 @@ import { baseCostPerM2 } from './trading';
 import type {
   GameState,
   InboxMessage,
+  Lease,
   Plot,
   Project,
   ProjectSiteEvent,
@@ -221,7 +229,7 @@ export function listedByType(state: GameState, districtId: string): Record<UnitT
  */
 export function previewProject(state: GameState, input: StartProjectInput): ProjectPreview {
   const plot = mustFind(state.plots, input.plotId, 'Plot');
-  const district = mustFind(state.districts, plot.districtId, 'District');
+  const district = marketDistrict(state, plot.districtId);
   return projectPreview({
     ...costInput(state, plot, input),
     landownerShareBp: plot.landShareBp,
@@ -266,7 +274,7 @@ function validateProject(state: GameState, input: StartProjectInput): Plot {
  */
 export function startProject(state: GameState, input: StartProjectInput): GameState {
   const plot = validateProject(state, input);
-  const district = mustFind(state.districts, plot.districtId, 'District');
+  const district = marketDistrict(state, plot.districtId);
   const subcontractor = SUBCONTRACTOR_PROFILES[input.subcontractor];
   const cost = economyProjectCost(costInput(state, plot, input));
   assertCash(state, cost.total, 'construction');
@@ -447,7 +455,7 @@ export function sellUnit(
     nowMs: state.nowMs,
     msPerGameDay: state.msPerGameDay,
     reputationBp: state.reputationBp,
-    district: mustFind(state.districts, unit.districtId, 'District'),
+    district: marketDistrict(state, unit.districtId),
     project,
     unit,
     listed: unitsOnSale(state, unit),
@@ -483,8 +491,52 @@ export function repairDefect(state: GameState, unitId: string): GameState {
   };
 }
 
-/** Rents out a finished, unsold unit at the default yield of its type on its market value. */
-export function rentUnit(state: GameState, unitId: string): GameState {
+/** What letting a unit at a premium over the market rent would bring, now. */
+export interface RentQuote {
+  /** Rent of the unit's market value at its type's yield. */
+  marketRent: bigint;
+  askedRent: bigint;
+  occupancyBp: number;
+  /** What the lease earns a month on average. */
+  income: bigint;
+  /** Game days to find a tenant. */
+  vacancyDays: number;
+}
+
+/** The terms of letting a finished unit at `premiumBp` against the market rent, now. */
+export function rentQuote(state: GameState, unit: Unit, premiumBp: number): RentQuote {
+  if (!validRentPremium(premiumBp)) {
+    throw new GameError('INVALID_INPUT', `rent premium ${premiumBp} is out of range`);
+  }
+  const level = districtLevel(mustFind(state.districts, unit.districtId, 'District'), state.nowMs);
+  const marketRent = monthlyRent(unitValue(state, unit, false), rentYieldBp(unit.type));
+  const asked = askedRent(marketRent, premiumBp);
+  const occupancy = occupancyBp(premiumBp, level);
+  return {
+    marketRent,
+    askedRent: asked,
+    occupancyBp: occupancy,
+    income: leaseIncome(asked, occupancy),
+    vacancyDays: vacancyDays(unit.type, premiumBp, level),
+  };
+}
+
+function leaseOf(quote: RentQuote, premiumBp: number, startMs: number): Lease {
+  return {
+    startMs,
+    monthlyRent: quote.income,
+    askedRent: quote.askedRent,
+    premiumBp,
+    occupancyBp: quote.occupancyBp,
+    collected: 0n,
+  };
+}
+
+/**
+ * Lets a finished, unsold unit at `premiumBp` against its market rent. The rent starts once a
+ * tenant is found; a dear rent searches longer and keeps the unit empty more of the time.
+ */
+export function rentUnit(state: GameState, unitId: string, premiumBp = 0): GameState {
   const unit = mustFind(state.units, unitId, 'Unit');
   if (!unit.built) {
     throw new GameError('UNIT_NOT_BUILT', `Unit ${unitId} is not finished yet`);
@@ -492,21 +544,50 @@ export function rentUnit(state: GameState, unitId: string): GameState {
   if (unit.status !== 'unsold') {
     throw new GameError('UNIT_NOT_AVAILABLE', `Unit ${unitId} is not available to rent`);
   }
-  const rent = monthlyRent(unitValue(state, unit, false), rentYieldBp(unit.type));
+  const quote = rentQuote(state, unit, premiumBp);
+  const startMs = state.nowMs + quote.vacancyDays * state.msPerGameDay;
   return afterUnitCommitted(
     {
       ...state,
       units: {
         ...state.units,
-        [unitId]: {
-          ...unit,
-          status: 'rented',
-          lease: { startMs: state.nowMs, monthlyRent: rent, collected: 0n },
-        },
+        [unitId]: { ...unit, status: 'rented', lease: leaseOf(quote, premiumBp, startMs) },
       },
     },
     unit,
   );
+}
+
+/**
+ * Sets a new rent on a let unit, against today's market rent. What the lease earned so far is
+ * collected first. A lower or equal rent applies at once; a higher one makes the tenant leave, and
+ * the rent starts when a new tenant is found.
+ */
+export function setRent(state: GameState, unitId: string, premiumBp: number): GameState {
+  const unit = mustFind(state.units, unitId, 'Unit');
+  if (unit.status !== 'rented' || unit.lease === null) {
+    throw new GameError('UNIT_NOT_AVAILABLE', `Unit ${unitId} is not let`);
+  }
+  const quote = rentQuote(state, unit, premiumBp);
+  const settled = collectIncome(state);
+  const lease = (settled.units[unitId] as Unit).lease as Lease;
+  let startMs: number;
+  if (quote.askedRent > lease.askedRent) {
+    startMs = state.nowMs + quote.vacancyDays * state.msPerGameDay;
+  } else if (lease.startMs > state.nowMs) {
+    startMs = lease.startMs;
+  } else {
+    // Restart at the last whole day: the part of a day already lived is kept, nothing is lost.
+    const days = Math.floor((state.nowMs - lease.startMs) / state.msPerGameDay);
+    startMs = lease.startMs + days * state.msPerGameDay;
+  }
+  return {
+    ...settled,
+    units: {
+      ...settled.units,
+      [unitId]: { ...unit, lease: leaseOf(quote, premiumBp, startMs) },
+    },
+  };
 }
 
 /** Marks an inbox message as read. */

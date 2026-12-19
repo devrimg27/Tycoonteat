@@ -11,6 +11,7 @@ import {
 } from '@tycoon/economy';
 import {
   listingDays,
+  marketDistrictAt,
   referencePrice,
   unitsOnSale,
   type GameState,
@@ -30,8 +31,9 @@ export interface TypeQuote {
 
 /** Quote for listing the next unsold unit of each unit type the project has. */
 export function typeQuotes(state: GameState, project: Project): TypeQuote[] {
-  const district = state.districts[project.districtId];
-  if (district === undefined) return [];
+  const raw = state.districts[project.districtId];
+  if (raw === undefined) return [];
+  const district = marketDistrictAt(raw, state.nowMs, state.msPerGameDay);
   const quotes: TypeQuote[] = [];
   for (const type of UNIT_TYPES) {
     if (project.mix[type] === 0) continue;

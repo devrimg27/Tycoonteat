@@ -2,19 +2,27 @@
  * Save/load as JSON with a schema version and a migration hook. Bigints are encoded as
  * {"$bigint": "<digits>"} so no money ever passes through a float.
  */
-import { BP_ONE, createRng, equilibriumPrices, listingPrices } from '@tycoon/economy';
+import {
+  BP_ONE,
+  buildingPoints,
+  createRng,
+  equilibriumPrices,
+  facilityPoints,
+  listingPrices,
+  type Quality,
+} from '@tycoon/economy';
 import { openLedger } from './ledger';
 import { noShares } from './stocks';
 import { GameError } from './errors';
 import { idNumber } from './ids';
 import { defaultPolicy } from './managers';
 import { SCHEMA_VERSION, districtOf, listDistrictPlots, rivalInterestFor } from './newGame';
-import { provinceDistricts, starterDistrictId } from './geo/provinces';
+import { findDistrict, provinceDistricts, starterDistrictId } from './geo/provinces';
 import { noSanctions } from './sanctionsState';
 import { createSeller } from './sellers';
 import { noHoldings } from './trading';
 import { emptyPremium } from './premiumState';
-import type { GameState } from './types';
+import type { Building, DevSource, Facility, GameState } from './types';
 
 /** A migration upgrades a raw save of version N to version N + 1. */
 export type Migration = (raw: Record<string, unknown>) => Record<string, unknown>;
@@ -283,6 +291,72 @@ export function migrateV10ToV11(raw: Record<string, unknown>): Record<string, un
   };
 }
 
+/**
+ * v11 → v12: districts learn their base population and what already develops them (finished
+ * buildings and opened facilities, from when they counted; a sealed facility from its opening or
+ * now, whichever is earlier). Existing leases keep their rent: asked at the market, always full.
+ */
+export function migrateV11ToV12(raw: Record<string, unknown>): Record<string, unknown> {
+  const nowMs = raw['nowMs'] as number;
+  const projects = (raw['projects'] ?? {}) as Record<string, { quality: Quality }>;
+  const buildings = (raw['buildings'] ?? {}) as Record<string, Building>;
+  const facilities = (raw['facilities'] ?? {}) as Record<string, Facility>;
+  const sources = new Map<string, DevSource[]>();
+  const add = (districtId: string, source: DevSource) => {
+    if (source.points === 0) return;
+    sources.set(districtId, [...(sources.get(districtId) ?? []), source]);
+  };
+  for (const building of Object.values(buildings)) {
+    const project = projects[building.projectId];
+    if (project !== undefined) {
+      add(building.districtId, {
+        ref: `b:${building.id}`,
+        atMs: building.completedAtMs,
+        points: buildingPoints(project.quality),
+      });
+    }
+  }
+  for (const facility of Object.values(facilities)) {
+    if (facility.status !== 'building') {
+      add(facility.districtId, {
+        ref: `f:${facility.id}`,
+        atMs: Math.min(facility.opensAtMs, nowMs),
+        points: facilityPoints(facility.kind),
+      });
+    }
+  }
+  const districts = (raw['districts'] ?? {}) as Record<string, Record<string, unknown>>;
+  const units = (raw['units'] ?? {}) as Record<string, Record<string, unknown>>;
+  return {
+    ...raw,
+    districts: Object.fromEntries(
+      Object.entries(districts).map(([id, d]) => [
+        id,
+        { ...d, basePopulation: findDistrict(id)?.population ?? 1, dev: sources.get(id) ?? [] },
+      ]),
+    ),
+    units: Object.fromEntries(
+      Object.entries(units).map(([id, u]) => {
+        const lease = u['lease'] as { monthlyRent: bigint } | null;
+        return [
+          id,
+          lease === null
+            ? u
+            : {
+                ...u,
+                lease: {
+                  ...lease,
+                  askedRent: lease.monthlyRent,
+                  premiumBp: 0,
+                  occupancyBp: 10_000,
+                },
+              },
+        ];
+      }),
+    ),
+  };
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1ToV2,
@@ -295,6 +369,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   8: migrateV8ToV9,
   9: migrateV9ToV10,
   10: migrateV10ToV11,
+  11: migrateV11ToV12,
 };
 
 const BIGINT_TAG = '$bigint';

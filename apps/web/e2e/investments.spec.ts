@@ -37,7 +37,9 @@ test('Yatırımlar: opens tier 2 and starts a private school', async ({ page }, 
   await expect(page.getByTestId('tier-2')).toContainText('Açık');
   await expect(next).toContainText('Kademe 3 lisansı');
   await page.getByTestId('facility-private_school').getByRole('button').click();
-  await expect(page.getByTestId('your-facilities')).toContainText(/Özel okul · .+ · açılışa 35 gün/);
+  await expect(page.getByTestId('your-facilities')).toContainText(
+    /Özel okul · .+ · açılışa 35 gün/,
+  );
 
   const state = await savedState(page);
   expect(state.investmentTier).toBe(2);

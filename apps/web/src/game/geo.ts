@@ -1,5 +1,11 @@
 /** Display helpers for Turkey's provinces and districts: map boxes, open provinces, pickers. */
-import { findProvince, PROVINCES, type GameState, type ProvinceInfo } from '@tycoon/game-core';
+import {
+  findProvince,
+  marketDistrictAt,
+  PROVINCES,
+  type GameState,
+  type ProvinceInfo,
+} from '@tycoon/game-core';
 import { DISTRICT_POINTS, PROVINCE_OUTLINES, TURKEY_VIEWBOX } from '../assets/map/turkey';
 
 export interface Box {
@@ -85,8 +91,11 @@ export function closedProvinces(state: GameState): ProvinceInfo[] {
 }
 
 /** Districts of a province that are in the game, in the game's order. */
+/** The districts of a province as their markets stand now (development included). */
 export function gameDistricts(state: GameState, provinceId: string) {
-  return Object.values(state.districts).filter((d) => d.provinceId === provinceId);
+  return Object.values(state.districts)
+    .filter((d) => d.provinceId === provinceId)
+    .map((d) => marketDistrictAt(d, state.nowMs, state.msPerGameDay));
 }
 
 /**

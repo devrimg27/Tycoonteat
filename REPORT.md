@@ -1310,3 +1310,86 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web e2e
 cd apps/web && pnpm android:debug
 ```
+
+## Part 17 — District development, population growth, luxury demand and player-set rents
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Economy** (`packages/economy/src/development.ts`, numbers in `DEVELOPMENT` and `RENTS` of
+  `economy.config.ts`):
+  - development points by building quality, by facility kind (negative for quarry, cement and
+    thermal plants) and by neighbourhood project; levels 1–5 at 5 / 12 / 22 / 35 / 50 points;
+  - level effects: +4 % on every unit price and land per level, +6 % more on luxury, extra luxury
+    buyers each month;
+  - population: each point adds 1,2 % of the base, built up linearly over one game year from its
+    start, never under half the base; monthly demand follows the population;
+  - neighbourhood projects priced at the district's 2+1 price per m² (400 to 2.000 m²);
+  - rents: asked rent against the market (−30 % to +50 %), occupancy (full at or under the market,
+    falling with the premium, less so in developed districts), the days to find a tenant.
+- **Game-core** (`packages/game-core/src/development.ts`):
+  - every district keeps its base population and its development sources (`b:` building, `f:`
+    facility, `i:` neighbourhood project) with the time they count from; level, population and the
+    market at any time follow from them analytically (O(sources), nothing simulated per day);
+  - `marketDistrict` is what sales, the sales office, project previews, rents and the UI read; a
+    rival's relisted plot uses the developed land price;
+  - a finished building and an opened facility add their source in `advance()`; a neighbourhood
+    project is paid with `startImprovement` (ledger flow `development`) and its completion is a new
+    queued event; the inbox tells of the start, the finish and a new level;
+  - `rentUnit(state, unit, premiumBp)` and `setRent` (lower rent at once, higher rent: the tenant
+    leaves), `rentQuote`; intents `rentUnits` (now with `premiumBp`), `setRent`,
+    `startImprovement`;
+  - save schema 12: districts get their base population and the sources they already had
+    (finished buildings, opened facilities); old leases keep their rent (market, full occupancy).
+- **Web:**
+  - Arsalar → a district: an "İlçe gelişimi" card with the level, points, population and where it
+    heads, luxury demand, the price effect and the four neighbourhood projects; the district card
+    and Piyasa → Konut show the developed prices and demand;
+  - Projeler → a finished project: a rent level (−%20 to +%50), an example quote (rent, occupancy,
+    days to find a tenant), "Kiraları güncelle" for let units; each let unit shows its rent and
+    occupancy or the tenant search;
+  - Turkish texts for the new messages and the ledger flow.
+
+**Tests**
+
+| Suite              | Result                              |
+| ------------------ | ----------------------------------- |
+| packages/economy   | 328 passed                          |
+| packages/game-core | 348 passed                          |
+| apps/server        | 99 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 175 passed                          |
+| Playwright e2e     | 100 passed (50 tests × 2 sizes)     |
+
+- New test files: `economy/test/development.test.ts`, `game-core/test/development.test.ts`,
+  `web/test/development.test.tsx`, `e2e/development.spec.ts`. The rent tests of reducers, sales
+  and selectors now include the tenant search.
+- `advance(s, a + b) = advance(advance(s, a), b)` holds with neighbourhood projects finishing in
+  the window; the 5.000-unit benchmark median is 22 ms (limit 50 ms).
+
+**Coverage:** packages/economy 100 % statements, branches, functions and lines. packages/game-core
+100 % statements, functions and lines, and 99.2 % branches.
+
+**Screenshots** (`reports/part-17/`, `1280x720` and `844x390`, checked visually):
+
+- `arsalar-gelisim-*`: Ağrı Merkez at level 2 after luxury flats, a park and two neighbourhood
+  projects: population 150.035 → 167.301 (heading for 177.040), prices +8 % and luxury +20 %.
+- `projeler-kira-*`: the flats let at +%20: example rent, %70 occupancy, tenants searched for.
+
+**Known limits**
+
+- Development numbers (points, level effects, growth) are game design, not statistics.
+- A sealed facility still counts for its district's development.
+- A lease's occupancy is fixed when the rent is set; a later rise in the market does not change it
+  until the player sets a new rent.
+- Rival holdings' buildings do not develop districts; only the player's do.
+- A district's base population is the 2025 figure; there is no natural growth without development.
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+cd apps/web && pnpm android:debug
+```

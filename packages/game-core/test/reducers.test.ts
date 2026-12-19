@@ -8,6 +8,7 @@ import {
   monthlyRent,
   presale,
   rentYieldBp,
+  vacancyDays,
   residentialVatRateBp,
   soilFoundationAdjustment,
   surveyCost,
@@ -297,15 +298,22 @@ describe('rentUnit / collectIncome', () => {
     const rented = rentUnit(done, unitId);
     const unit = done.units[unitId]!;
     const rent = monthlyRent(unitValue(done, unit, false), rentYieldBp(unit.type));
+    const search = vacancyDays(unit.type, 0, 0);
     expect(rented.units[unitId]!.lease).toEqual({
-      startMs: done.nowMs,
+      startMs: done.nowMs + search * DAY,
       monthlyRent: rent,
+      askedRent: rent,
+      premiumBp: 0,
+      occupancyBp: 10_000,
       collected: 0n,
     });
     expectCode(() => rentUnit(rented, unitId), 'UNIT_NOT_AVAILABLE');
     expectCode(() => sellUnit(rented, unitId), 'UNIT_NOT_AVAILABLE');
+    // Nothing accrues while a tenant is searched for.
+    const waiting = advance(rented, search * DAY - 1);
+    expect(accruedRent(waiting, waiting.units[unitId]!)).toBe(0n);
 
-    const later = advance(rented, 45 * DAY + 123);
+    const later = advance(rented, (search + 45) * DAY + 123);
     expect(accruedRent(later, later.units[unitId]!)).toBe((rent * 45n) / 30n);
     const collected = collectIncome(later);
     expect(collected.cash).toBe(later.cash + (rent * 45n) / 30n);

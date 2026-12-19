@@ -14,7 +14,7 @@ import {
   workProgressBp,
   type SaleProceeds,
 } from '@tycoon/economy';
-import { mustFind } from './errors';
+import { marketDistrict } from './development';
 import type { District, GameState, Payment, Project, Sale, Unit } from './types';
 
 /** Units of the same type currently listed for sale in the same district (excluding `exceptId`). */
@@ -40,7 +40,7 @@ export function unitValueWith(district: District, unit: Unit, listed: number): b
 
 /** Current market value of a unit, with or without the saturation from competing listings. */
 export function unitValue(state: GameState, unit: Unit, withSaturation: boolean): bigint {
-  const district = mustFind(state.districts, unit.districtId, 'District');
+  const district = marketDistrict(state, unit.districtId);
   return unitValueWith(district, unit, withSaturation ? unitsOnSale(state, unit) : 0);
 }
 

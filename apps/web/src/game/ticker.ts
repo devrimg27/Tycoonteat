@@ -1,6 +1,6 @@
 /** News ticker items built from the real game state. */
 import { formatTLFull } from '@tycoon/economy';
-import type { District, GameState } from '@tycoon/game-core';
+import { marketDistrict, type GameState } from '@tycoon/game-core';
 import { featuredDistricts } from './geo';
 import { tr } from '../i18n/tr';
 import { formatQuote, newsText } from './exchange';
@@ -29,7 +29,7 @@ export function tickerItems(state: GameState, marketNews: readonly MarketNews[] 
     .reverse()
     .map((m) => messageText(state, m));
   const districts = featuredDistricts(state)
-    .map((id) => state.districts[id] as District)
+    .map((id) => marketDistrict(state, id))
     .map((d) =>
       tr.ticker.district(
         d.name,

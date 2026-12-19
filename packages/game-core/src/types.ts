@@ -47,8 +47,25 @@ export interface District {
   id: Id;
   provinceId: Id;
   name: string;
+  /** Land price per m² at the reference emsal before development. */
   landBasePricePerM2: bigint;
+  /** Demand before development and population growth (see development.ts for the market). */
   demand: DistrictDemand;
+  /** Residents at the start (TÜİK, 2025); development moves the population from here. */
+  basePopulation: number;
+  /** What develops the district: finished buildings, open facilities, neighbourhood projects. */
+  dev: DevSource[];
+}
+
+/**
+ * One thing that develops a district, from the time it counts: `b:<building>` (a finished
+ * building), `f:<facility>` (an opened facility) or `i:<kind>` (a neighbourhood project, which
+ * counts from its completion and may still be under way).
+ */
+export interface DevSource {
+  ref: string;
+  atMs: number;
+  points: number;
 }
 
 export interface Survey {
@@ -243,8 +260,16 @@ export interface UnitDefect {
 }
 
 export interface Lease {
+  /** When the first tenant moves in (later than the letting while a tenant is searched for). */
   startMs: number;
+  /** What the lease earns a month on average: the asked rent at its occupancy. */
   monthlyRent: bigint;
+  /** Rent asked of a tenant. */
+  askedRent: bigint;
+  /** Asked rent against the market rent at the letting, bp. */
+  premiumBp: number;
+  /** Share of the time the unit is let at that rent, bp. */
+  occupancyBp: number;
   /** Rent already moved to cash. */
   collected: bigint;
 }
@@ -306,7 +331,10 @@ export type InboxKind =
   | 'cheat_caught'
   | 'facility_unsealed'
   | 'ban_appeal'
-  | 'ban_compensation';
+  | 'ban_compensation'
+  | 'improvement_started'
+  | 'improvement_done'
+  | 'district_level';
 
 export interface InboxMessage {
   id: Id;

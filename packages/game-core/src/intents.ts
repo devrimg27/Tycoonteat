@@ -6,7 +6,9 @@
 import { assertChallengeOpen, clampElapsed } from './challenge';
 import {
   AMENITIES,
+  IMPROVEMENT_KINDS,
   INVESTMENT_KINDS,
+  RENTS,
   INVESTMENT_TIERS,
   MILESTONE_KINDS,
   QUALITY_LEVELS,
@@ -15,6 +17,7 @@ import {
   TARGET_BUYERS,
   UNIT_TYPES,
   type Amenity,
+  type ImprovementKind,
   type InvestmentKind,
   type MilestoneKind,
   type Quality,
@@ -27,6 +30,7 @@ import { advance } from './advance';
 import { collectIncome } from './accounts';
 import { bulkBuild, runManagers, type BulkTemplate } from './automation';
 import { repayLoan, takeLoan } from './bank';
+import { startImprovement } from './development';
 import { GameError } from './errors';
 import { buildFacility, openTier } from './investments';
 import { PROTEST_ANSWERS, answerProtest, appealBan, compensateBan } from './protests';
@@ -57,6 +61,7 @@ import {
   markRead,
   rentUnit,
   repairDefect,
+  setRent,
   sellUnit,
   startProject,
   type StartProjectInput,
@@ -82,7 +87,9 @@ export type Intent =
   | { type: 'startProject'; input: StartProjectInput }
   | { type: 'bulkBuild'; plotIds: string[]; template: BulkTemplate }
   | { type: 'sellUnits'; unitIds: string[]; disclose: boolean }
-  | { type: 'rentUnits'; unitIds: string[] }
+  | { type: 'rentUnits'; unitIds: string[]; premiumBp: number }
+  | { type: 'setRent'; unitIds: string[]; premiumBp: number }
+  | { type: 'startImprovement'; districtId: string; kind: ImprovementKind }
   | { type: 'repairDefect'; unitId: string }
   | { type: 'speedUpProject'; projectId: string }
   | { type: 'speedUpAll' }
@@ -306,7 +313,22 @@ export function parseIntent(raw: unknown): Intent {
       };
     }
     case 'rentUnits':
-      return { type, unitIds: ids(shape('unitIds')['unitIds'], 'unitIds') };
+    case 'setRent': {
+      const f = shape('unitIds', 'premiumBp');
+      return {
+        type,
+        unitIds: ids(f['unitIds'], 'unitIds'),
+        premiumBp: int(f['premiumBp'], 'premiumBp', RENTS.minPremiumBp, RENTS.maxPremiumBp),
+      };
+    }
+    case 'startImprovement': {
+      const f = shape('districtId', 'kind');
+      return {
+        type,
+        districtId: id(f['districtId'], 'districtId'),
+        kind: oneOf<ImprovementKind>(f['kind'], IMPROVEMENT_KINDS, 'kind'),
+      };
+    }
     case 'repairDefect':
       return { type, unitId: id(shape('unitId')['unitId'], 'unitId') };
     case 'speedUpProject':
@@ -455,7 +477,11 @@ function reduce(state: GameState, intent: Intent): GameState {
         state,
       );
     case 'rentUnits':
-      return intent.unitIds.reduce((s, unitId) => rentUnit(s, unitId), state);
+      return intent.unitIds.reduce((s, unitId) => rentUnit(s, unitId, intent.premiumBp), state);
+    case 'setRent':
+      return intent.unitIds.reduce((s, unitId) => setRent(s, unitId, intent.premiumBp), state);
+    case 'startImprovement':
+      return startImprovement(state, intent.districtId, intent.kind);
     case 'repairDefect':
       return repairDefect(state, intent.unitId);
     case 'speedUpProject':

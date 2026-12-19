@@ -41,7 +41,7 @@ import { emptyPremium } from './premiumState';
 import { noSanctions } from './sanctionsState';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 export interface NewGameOptions {
   seed: number;
@@ -155,6 +155,8 @@ export function districtOf(seed: DistrictSeed): District {
     name: seed.name,
     landBasePricePerM2: seed.landBasePricePerM2,
     demand: districtDemand(seed),
+    basePopulation: seed.population,
+    dev: [],
   };
 }
 

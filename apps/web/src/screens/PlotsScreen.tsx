@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { formatTL, surveyCost, type SurveyKind } from '@tycoon/economy';
-import { PROVINCES, idNumber, type GameState, type Plot } from '@tycoon/game-core';
+import { PROVINCES, idNumber, marketDistrict, type GameState, type Plot } from '@tycoon/game-core';
 import { Icon, type IconName } from '../components/Icon';
+import { DevelopmentCard } from '../components/DevelopmentCard';
 import { DistrictPicker } from '../components/DistrictPicker';
 import { ProvinceCard } from '../components/ProvinceCard';
 import { TurkeyMap } from '../components/TurkeyMap';
@@ -195,9 +196,10 @@ function PlotCard({
 
 /** Summary of the selected district under the map. */
 function DistrictInfo({ state, districtId }: { state: GameState; districtId: string }) {
-  const district = state.districts[districtId];
+  const raw = state.districts[districtId];
   const map = mapDistricts(state).find((d) => d.id === districtId);
-  if (district === undefined || map === undefined) return null;
+  if (raw === undefined || map === undefined) return null;
+  const district = marketDistrict(state, districtId);
   return (
     <article
       className="card district-info"
@@ -363,6 +365,7 @@ export function PlotsScreen() {
           </div>
           {open ? (
             <div className="plot-list">
+              {district !== null && <DevelopmentCard districtId={district} />}
               <div className="plot-grid">
                 {plots.length === 0 && <p className="empty">{tr.plots.empty}</p>}
                 {shown.map((p) => (
