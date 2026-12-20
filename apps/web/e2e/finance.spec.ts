@@ -179,6 +179,10 @@ const TENDERS_KIND_TEXT = {
   school: 'okul',
   hospital: 'hastane',
   urban_renewal: 'kentsel dönüşüm',
+  city_hospital: 'şehir hastanesi',
+  stadium: 'stadyum',
+  airport_terminal: 'havalimanı terminali',
+  metro_station: 'metro istasyonu',
 } as const;
 
 test('Arsalar shows rival holdings after plots and the plots they bought', async ({

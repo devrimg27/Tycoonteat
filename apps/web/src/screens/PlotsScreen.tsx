@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { formatTL, surveyCost, type SurveyKind } from '@tycoon/economy';
-import { PROVINCES, idNumber, marketDistrict, type GameState, type Plot } from '@tycoon/game-core';
+import {
+  PROVINCES,
+  auctionTotal as auctionTotalOf,
+  idNumber,
+  marketDistrict,
+  type GameState,
+  type Plot,
+} from '@tycoon/game-core';
 import { Icon, type IconName } from '../components/Icon';
 import { DevelopmentCard } from '../components/DevelopmentCard';
 import { DistrictPicker } from '../components/DistrictPicker';
@@ -21,6 +28,7 @@ import {
   sellerNow,
 } from '../game/plots';
 import { projectHash } from '../game/projects';
+import { auctionView, liraInput, suggestedBid } from '../game/rivalry';
 import { traitName } from '../i18n/dialogue.tr';
 import { tr } from '../i18n/tr';
 
@@ -39,6 +47,87 @@ function Fact({ icon, label, value }: { icon: IconName; label: string; value: st
       <Icon name={icon} size={14} />
       <dt>{label}</dt>
       <dd>{value}</dd>
+    </div>
+  );
+}
+
+/** Game time left: "2 gün 6 sa", "5 sa". */
+export function gameTimeLeft(ms: number, msPerGameDay: number): string {
+  const days = Math.floor(ms / msPerGameDay);
+  const hours = Math.floor(((ms % msPerGameDay) * 24) / msPerGameDay);
+  return tr.auction.left(days, hours);
+}
+
+/** An open auction on a market plot: who leads, the time left, and a bid. */
+function AuctionBox({ state, plot }: { state: GameState; plot: Plot }) {
+  const { act } = useGame();
+  const view = auctionView(state, plot);
+  const [text, setText] = useState('');
+  if (view === null) return null;
+  const typed = liraInput(text);
+  const amount = typed ?? suggestedBid(view);
+  const tooLow = typed !== null && typed < view.minBid;
+  const total = auctionTotalOf(amount);
+  const noCash = total > state.cash;
+  const text_ = tr.auction;
+  return (
+    <div
+      className={`auction-box${view.leader === 'player' ? ' leading' : ''}`}
+      data-testid="auction"
+    >
+      <div className="auction-head">
+        <strong>
+          <Icon name="title" size={14} />{' '}
+          {view.kind === 'liquidation' ? text_.liquidation : text_.title}
+        </strong>
+        <span className={`tag ${view.lastDay ? 'tag-red' : 'tag-yellow'}`}>
+          {text_.ends(gameTimeLeft(view.leftMs, state.msPerGameDay))}
+        </span>
+      </div>
+      <p className="small auction-leader" data-testid="auction-leader">
+        {view.leader === 'player'
+          ? text_.you
+          : view.leader === 'rival'
+            ? `${text_.leader}: ${view.rivalName}`
+            : text_.nobody}
+        {' · '}
+        {view.leader === null ? text_.opening : text_.leading}{' '}
+        <strong data-testid="auction-leading">{formatTL(view.leading)}</strong>
+      </p>
+      {view.leader !== 'player' && (
+        <div className="auction-bid">
+          <input
+            inputMode="numeric"
+            aria-label={text_.amount}
+            placeholder={(suggestedBid(view) / 100n).toString()}
+            value={text}
+            onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, ''))}
+            data-testid="auction-amount"
+          />
+          <button
+            type="button"
+            className="primary"
+            disabled={tooLow || noCash}
+            onClick={() => {
+              void act({ type: 'bidPlot', plotId: plot.id, amount }).then((next) => {
+                if (next !== null) setText('');
+              });
+            }}
+            data-testid="auction-submit"
+          >
+            {typed === null ? text_.bidMin : text_.bid}
+          </button>
+        </div>
+      )}
+      <p className={`small ${tooLow || noCash ? 'bad' : 'muted'}`}>
+        {tooLow
+          ? text_.minBid(formatTL(view.minBid))
+          : noCash
+            ? text_.noCash
+            : view.lastDay
+              ? text_.endsSoon
+              : text_.total(formatTL(total))}
+      </p>
     </div>
   );
 }
@@ -89,26 +178,29 @@ function PlotCard({
           <span className="tag tag-yellow">{tr.plots.forSale}</span>
         )}
       </header>
-      {interest !== null && (
+      <AuctionBox state={state} plot={plot} />
+      {interest !== null && plot.auction === null && (
         <p className="rival-interest small" data-testid="rival-interest">
           <Icon name="alert" size={13} />
           {tr.plots.rivalWants(interest.name, interest.daysLeft)}
         </p>
       )}
-      <div className="plot-price">
-        <span className="muted small">
-          {mine ? tr.plots.paid : rivalOwned ? tr.plots.rivalPrice : tr.plots.ask}
-        </span>
-        <strong>
-          {formatTL(
-            mine
-              ? (plot.purchasePrice ?? 0n)
-              : rivalOwned
-                ? plot.askingPrice
-                : (seller?.negotiator.currentAsk ?? 0n),
-          )}
-        </strong>
-      </div>
+      {plot.auction === null && (
+        <div className="plot-price">
+          <span className="muted small">
+            {mine ? tr.plots.paid : rivalOwned ? tr.plots.rivalPrice : tr.plots.ask}
+          </span>
+          <strong>
+            {formatTL(
+              mine
+                ? (plot.purchasePrice ?? 0n)
+                : rivalOwned
+                  ? plot.askingPrice
+                  : (seller?.negotiator.currentAsk ?? 0n),
+            )}
+          </strong>
+        </div>
+      )}
       <dl className="facts">
         <Fact icon="area" label={tr.plots.area} value={formatArea(plot.spec.areaM2)} />
         <Fact icon="emsal" label={tr.plots.emsal} value={formatEmsal(plot.spec.emsalBp)} />
@@ -173,7 +265,7 @@ function PlotCard({
           </a>
         </footer>
       )}
-      {seller !== null && (
+      {seller !== null && plot.auction === null && (
         <footer className="owner-row">
           <OwnerAvatar
             name={seller.name}

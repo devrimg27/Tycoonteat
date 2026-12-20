@@ -54,6 +54,14 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   crisis: 'alert',
   quake: 'alert',
   insurance_paid: 'heart',
+  auction_open: 'plots',
+  auction_won: 'key',
+  auction_lost: 'plots',
+  rival_bankrupt: 'alert',
+  rival_refounded: 'company',
+  poach_offer: 'people',
+  manager_kept: 'handshake',
+  manager_poached: 'people',
 };
 
 /** Docked side panel with every notification, newest first. Never covers the screen. */

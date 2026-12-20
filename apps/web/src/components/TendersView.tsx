@@ -14,6 +14,7 @@ import { formatArea, formatPercentBp } from '../game/format';
 import { tr } from '../i18n/tr';
 import { errorText } from './ErrorNotice';
 import { Icon } from './Icon';
+import { ConsortiumView } from './ConsortiumView';
 
 /** "Kadıköy (İstanbul)": tenders come from all over Turkey. */
 export function districtName(id: string): string {
@@ -93,6 +94,11 @@ function OpenTender({
       <p className="muted small">
         <Icon name="people" size={13} /> {tr.tenders.bidders(tender.bidders)}
       </p>
+      {tender.targetedBy !== null && (
+        <p className="small bad" data-testid="tender-targeted">
+          <Icon name="alert" size={13} /> {tr.tenders.targeted(tender.targetedBy)}
+        </p>
+      )}
       {tender.yourBid !== null ? (
         <p className="small good" data-testid="your-bid">
           {tr.tenders.yourBid}: <strong>{formatTLFull(tender.yourBid)}</strong> ·{' '}
@@ -169,7 +175,9 @@ function RecentTenders({ tenders }: { tenders: TenderView[] }) {
                       <span className="muted">{tr.tenders.void}</span>
                     ) : (
                       <>
-                        {t.winner.name}
+                        {t.winner.consortium
+                          ? tr.tenders.consortiumWinner(t.winner.name)
+                          : t.winner.name}
                         {t.winner.you && <span className="tag tag-yellow">{tr.tenders.you}</span>}
                         {t.winningBid !== null && (
                           <span className="muted small"> · {formatTL(t.winningBid)}</span>
@@ -218,6 +226,7 @@ function Contracts() {
                 </div>
                 <span className="small">
                   {formatTL(c.bid)} · {tr.tenders.margin(formatChangeBp(marginBp(c.bid, c.cost)))}
+                  {c.shareBp < 10_000 && ` · ${tr.tenders.share(formatPercentBp(c.shareBp))}`}
                 </span>
               </li>
             );
@@ -273,6 +282,7 @@ export function TendersView() {
         <Contracts />
       </div>
       <RecentTenders tenders={closed} />
+      <ConsortiumView />
     </>
   );
 }

@@ -43,6 +43,7 @@ import {
 } from './rivalry';
 import { createSeller } from './sellers';
 import type {
+  District,
   GameState,
   Hazards,
   InboxMessage,
@@ -65,6 +66,8 @@ export interface RivalDue {
 
 /** The parts of advance()'s working copy rival events read and change. */
 export interface RivalWorld {
+  base: Pick<GameState, 'provinces'>;
+  districts: Record<string, District>;
   cash: bigint;
   nextId: number;
   msPerGameDay: number;
@@ -158,6 +161,18 @@ export function rivalryDue(state: GameState, targetMs: number): RivalDue[] {
 }
 
 /**
+ * Whether the company hears of rival moves on plots in this district: its start province and
+ * districts where it holds a plot. (A company open all over Turkey would hear of every move.)
+ */
+function watched(world: RivalWorld, districtId: string): boolean {
+  if (world.districts[districtId]?.provinceId === world.base.provinces.start) return true;
+  for (const p of Object.values(world.plots)) {
+    if (p.owner === 'player' && p.districtId === districtId) return true;
+  }
+  return false;
+}
+
+/**
  * A rival's interest in a market plot comes due: if its company is running and can carry the
  * plot, it opens an auction at the asking price; otherwise the interest lapses.
  */
@@ -185,7 +200,8 @@ export function rivalBids(world: RivalWorld, plotId: string, atMs: number): Riva
     endsAtMs: atMs + AUCTIONS.days * world.msPerGameDay,
   };
   world.plots[plotId] = { ...plot, auction };
-  notify(world, atMs, 'auction_open', plotId, opening, rivalId);
+  if (watched(world, plot.districtId))
+    notify(world, atMs, 'auction_open', plotId, opening, rivalId);
   return [{ kind: 'auctionEnd', atMs: auction.endsAtMs, id: plotId }];
 }
 
@@ -259,8 +275,11 @@ export function endAuction(
       const rate = armRateBp(world.hazards, atMs);
       if (armCanBuy(arm.cash, arm.debt, rate, armPersonality(rivalId), price)) {
         const due = armBuys(world, arm, plot, price, atMs);
-        const kind = auction.playerBid === null ? 'rival_bought' : 'auction_lost';
-        notify(world, atMs, kind, plotId, price, rivalId);
+        if (auction.playerBid !== null) {
+          notify(world, atMs, 'auction_lost', plotId, price, rivalId);
+        } else if (watched(world, plot.districtId)) {
+          notify(world, atMs, 'rival_bought', plotId, price, rivalId);
+        }
         return { due, relist: auction.kind === 'rival' };
       }
     }

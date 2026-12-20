@@ -25,7 +25,7 @@ import type {
   ManagerRole,
   ManagerTrait,
   StockConfig,
-  TenderKind,
+  ContractKind,
 } from '@tycoon/economy';
 
 export const tr = {
@@ -183,10 +183,64 @@ export const tr = {
     design: 'Proje tasarla',
     openProject: 'Projeye git',
     rivalWants: (rival: string, days: number) =>
-      days <= 0 ? `${rival} almak üzere` : `${rival} ilgileniyor · ${days} gün`,
+      days <= 0
+        ? `${rival} açık artırma başlatmak üzere`
+        : `${rival} göz dikti · ${days} gün sonra açık artırma`,
     rivalOwned: (rival: string) => `${rival} aldı`,
     rivalPrice: 'Satış fiyatı',
     rivalNote: 'Rakip holding bu arsayı satın aldı.',
+  },
+  auction: {
+    title: 'Açık artırma',
+    liquidation: 'İflas satışı',
+    leader: 'Önde',
+    you: 'Sen öndesin',
+    nobody: 'Henüz teklif yok',
+    leading: 'Önde giden teklif',
+    opening: 'Açılış',
+    ends: (time: string) => `Bitişe ${time}`,
+    left: (days: number, hours: number) => (days > 0 ? `${days} gün ${hours} sa` : `${hours} sa`),
+    endsSoon: 'Son gün: her teklif süreyi 1 gün uzatır',
+    minBid: (amount: string) => `En az ${amount}`,
+    bidMin: 'En az teklifi ver',
+    amount: 'Teklif (TL)',
+    bid: 'Teklif ver',
+    total: (total: string) => `Kazanırsan ödenecek (tapu harcı dahil): ${total}`,
+    noCash: 'Kazanırsan bu tutarı ödeyecek nakdin yok.',
+    hint: 'Rakip, gizli sınırına kadar teklifini otomatik yükseltir. Onu geçersen sana kin tutar.',
+    placed: 'Teklifin alındı.',
+  },
+  rivals: {
+    title: 'Rakip inşaat şirketleri',
+    intro:
+      'Rakip holdinglerin inşaat şirketleri arsa ve ihale için seninle yarışır. Borçla büyüyenler kriz vurunca batabilir; batanın arsaları ucuza açık artırmaya çıkar.',
+    active: 'Faal',
+    bankrupt: 'İflas etti',
+    refounds: (days: number) => `${days} gün sonra yeniden kuruluyor`,
+    cash: 'Nakit',
+    debt: 'Borç',
+    equity: 'Özkaynak',
+    plots: 'Arsa',
+    grudge: 'Husumet',
+    grudgeLevel: (bp: number) =>
+      bp >= 6_000 ? 'çok yüksek' : bp >= 3_000 ? 'yüksek' : bp >= 1_000 ? 'var' : 'yok',
+    targets: 'Seni ihalelerde hedef alıyor',
+    bankruptcies: (n: number) => `${n} kez iflas`,
+    personality: {
+      aggressive: 'Agresif',
+      opportunist: 'Fırsatçı',
+      cautious: 'Temkinli',
+    },
+  },
+  poach: {
+    title: 'Müdürüne transfer teklifi!',
+    body: (rival: string, name: string, salary: string, raise: string) =>
+      `${rival}, ${name} için ${salary}/ay teklif ediyor (%${raise} zam).`,
+    deadline: (days: number) =>
+      days <= 0 ? 'Bugün cevap vermelisin.' : `${days} gün içinde cevap vermezsen gider.`,
+    match: 'Maaşı eşitle',
+    decline: 'Bırak gitsin',
+    matchHint: 'Eşitlersen rakibin sana husumeti artar.',
   },
   deal: {
     back: 'Arsalara dön',
@@ -503,7 +557,7 @@ export const tr = {
     nextTarget: (name: string, gap: string) => `${name} şirketini geçmek için ${gap} daha.`,
     tied: (name: string) => `${name} ile başa baş gidiyorsun.`,
     top: 'Zirvedesin! Türkiye’nin en zengini sensin.',
-    tabs: { list: 'Zenginler listesi', challenge: 'Haftalık yarışma' },
+    tabs: { list: 'Zenginler listesi', challenge: 'Haftalık yarışma', rivals: 'Rakipler' },
     tl: 'Servet (TL)',
     usd: 'Servet (USD)',
     rival: 'Holding',
@@ -805,7 +859,44 @@ export const tr = {
       school: 'okul',
       hospital: 'hastane',
       urban_renewal: 'kentsel dönüşüm',
-    } satisfies Record<TenderKind, string>,
+      city_hospital: 'şehir hastanesi',
+      stadium: 'stadyum',
+      airport_terminal: 'havalimanı terminali',
+      metro_station: 'metro istasyonu',
+    } satisfies Record<ContractKind, string>,
+    targeted: (rival: string) =>
+      `${rival} sana kin besliyor: teklifine karşı çok sert bir teklif verdi.`,
+    consortiumWinner: (leader: string) => `${leader} konsorsiyumu`,
+    share: (pct: string) => `payın ${pct}`,
+    consortium: {
+      title: 'Konsorsiyum ihaleleri',
+      intro: (minutes: number, min: number, max: number) =>
+        `Her ${minutes} dakikada bir dev bir kamu projesi açılır. Tek başına teklif verilemez: ${min}–${max} gerçek oyuncu konsorsiyum kurar, maliyeti ve hakedişi paylarına göre böler.`,
+      none: 'Şu an açık konsorsiyum ihalesi yok.',
+      create: 'Konsorsiyum kur',
+      code: 'Davet kodu',
+      codeHint: 'Bu kodu ortaklarına ver; kodla katılıp paylarını seçerler.',
+      joinTitle: 'Bir konsorsiyuma katıl',
+      joinCode: 'Davet kodu',
+      joinShare: 'Payın (%)',
+      join: 'Katıl',
+      leave: 'Ayrıl',
+      dissolve: 'Konsorsiyumu dağıt',
+      members: (n: number, max: number) => `Ortaklar (${n}/${max})`,
+      leader: 'lider',
+      you: 'sen',
+      forming: 'Ortak bekleniyor',
+      bidDone: 'Teklif verildi',
+      needMembers: (min: number) => `Teklif için en az ${min} ortak gerekir.`,
+      leaderBids: 'Teklifi lider verir; paylar teklifle kesinleşir.',
+      yourCost: (cost: string) => `İhale kazanılırsa senin payına düşen maliyet: ${cost}`,
+      bidPlaced: 'Konsorsiyumun teklifi kapalı zarfta.',
+      created: 'Konsorsiyum kuruldu. Davet kodunu ortaklarına gönder.',
+      joined: 'Konsorsiyuma katıldın.',
+      left: 'Konsorsiyumdan ayrıldın.',
+      loading: 'Konsorsiyum ihaleleri yükleniyor…',
+      failed: 'Konsorsiyum verisi alınamadı.',
+    },
     open: 'Açık ihale',
     tender: 'İhale',
     none: 'Şu an açık ihale yok. Bir sonraki ihale birazdan açılacak.',
@@ -877,6 +968,24 @@ export const tr = {
       `${name} seviye ${level} oldu. Yeni maaş talebi: ${salary}/ay.`,
     rivalBought: (rival: string, plot: string, district: string, price: string) =>
       `${rival}, ${district} ilçesindeki ${plot} arsasını senden önce aldı (${price}).`,
+    auctionOpen: (rival: string, plot: string, district: string, price: string) =>
+      rival === ''
+        ? `${district} ilçesindeki ${plot} arsası iflas satışında: açık artırma ${price} ile açıldı.`
+        : `${rival}, ${district} ilçesindeki ${plot} arsası için açık artırma başlattı (${price}). Teklif ver, kapma!`,
+    auctionWon: (plot: string, district: string, total: string) =>
+      `Açık artırmayı kazandın: ${plot} (${district}) artık senin. Ödenen (harç dahil): ${total}.`,
+    auctionLost: (rival: string, plot: string, district: string, price: string) =>
+      `${rival} açık artırmada seni geçti: ${plot} (${district}) ${price} ile onun oldu.`,
+    rivalBankrupt: (rival: string, plots: number) =>
+      plots === 0
+        ? `${rival} inşaat şirketi iflas etti!`
+        : `${rival} inşaat şirketi iflas etti! ${plots} arsası ucuza açık artırmaya çıktı.`,
+    rivalRefounded: (rival: string, cash: string) =>
+      `${rival} yeni bir inşaat şirketi kurdu (${cash} sermaye). Rekabet yeniden başlıyor.`,
+    poachOffer: (rival: string, name: string, salary: string) =>
+      `${rival}, müdürün ${name} için ${salary}/ay teklif etti! Maaşı eşitlemezsen gidecek.`,
+    managerKept: (name: string, salary: string) => `${name} kalıyor: yeni maaşı ${salary}/ay.`,
+    managerPoached: (name: string, rival: string) => `${name}, ${rival} şirketine geçti.`,
     contractWon: (kind: string, district: string, bid: string) =>
       `İhaleyi kazandın: ${district} ${kind}. İş bitince ${bid} ödenecek.`,
     contractDone: (kind: string, district: string, bid: string) =>
@@ -1294,6 +1403,20 @@ export const tr = {
     speedUpButton: 'Hızlandır',
   },
   errors: {
+    IN_AUCTION: 'Bu arsa açık artırmada; pazarlık yapılamaz, teklif ver.',
+    NO_AUCTION: 'Bu arsada açık artırma yok.',
+    BID_TOO_LOW: 'Teklifin en düşük artırmanın altında.',
+    NO_POACH: 'Bekleyen bir transfer teklifi yok.',
+    CONSORTIUM_ONLY: 'Bu ihaleye yalnızca konsorsiyumlar teklif verebilir.',
+    NOT_CONSORTIUM_TENDER: 'Bu ihale konsorsiyum ihalesi değil.',
+    NO_CONSORTIUM: 'Bu davet koduyla bir konsorsiyum yok.',
+    ALREADY_MEMBER: 'Bu ihalede zaten bir konsorsiyumdasın.',
+    CONSORTIUM_FULL: 'Konsorsiyum dolu.',
+    CONSORTIUM_LOCKED: 'Konsorsiyum teklifini verdi; artık katılım ya da ayrılık yok.',
+    BAD_SHARE: 'Bu pay olmaz: her ortak en az %10 almalı, lidere de en az %10 kalmalı.',
+    NOT_LEADER: 'Teklifi yalnızca konsorsiyum lideri verebilir.',
+    NOT_MEMBER: 'Bu konsorsiyumda değilsin.',
+    TOO_FEW_MEMBERS: 'Teklif için en az 2 ortak gerekir.',
     TIER_LOCKED: 'Bu yatırımın kademesi henüz açılmadı.',
     TIER_REQUIREMENTS: 'Şartlar henüz sağlanmadı (itibar ya da kademe).',
     INSUFFICIENT_CASH: 'Yeterli nakit yok.',

@@ -11,6 +11,7 @@ import { formatCountdown, useBoard, useNow, type Board } from '../game/boards';
 import { useGame } from '../game/GameContext';
 import { formatCount } from '../game/format';
 import { tr } from '../i18n/tr';
+import { RivalsPanel } from '../components/RivalsPanel';
 import { SCREEN_META } from './routes';
 
 const AVATAR_COLORS = ['#1f6fb2', '#2e9e6b', '#7b5ea7', '#d9542b', '#e0a800', '#3f4b5b'] as const;
@@ -83,12 +84,14 @@ export function nextRival(
 export const RICH_TABS = {
   list: '#/zenginler',
   challenge: '#/zenginler/yarisma',
+  rivals: '#/zenginler/rakipler',
 } as const;
 
 export type RichTab = keyof typeof RICH_TABS;
 
 export function richTab(hash: string): RichTab {
-  return hash.startsWith(RICH_TABS.challenge) ? 'challenge' : 'list';
+  if (hash.startsWith(RICH_TABS.challenge)) return 'challenge';
+  return hash.startsWith(RICH_TABS.rivals) ? 'rivals' : 'list';
 }
 
 function useRichTab() {
@@ -115,7 +118,7 @@ export function RichListScreen() {
         <h1 id="rich-title">{tr.rich.title}</h1>
       </div>
       <nav className="chips tabs" aria-label={tr.rich.title}>
-        {(['list', 'challenge'] as const).map((id) => (
+        {(['list', 'challenge', 'rivals'] as const).map((id) => (
           <a
             key={id}
             href={RICH_TABS[id]}
@@ -126,7 +129,13 @@ export function RichListScreen() {
           </a>
         ))}
       </nav>
-      {tab === 'challenge' ? <ChallengeView /> : <RichListView />}
+      {tab === 'challenge' ? (
+        <ChallengeView />
+      ) : tab === 'rivals' ? (
+        <RivalsPanel />
+      ) : (
+        <RichListView />
+      )}
     </section>
   );
 }

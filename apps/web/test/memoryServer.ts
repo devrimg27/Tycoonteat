@@ -13,7 +13,9 @@ import {
   equilibriumPrices,
   fairPrice,
   founderShares,
+  generateMegaTender,
   generateTender,
+  MEGA_TENDERS,
   hasControl,
   kurusToUsdCents,
   listingPrices,
@@ -27,6 +29,7 @@ import {
   type MarketPrices,
   type StockPrices,
   type StockSymbol,
+  type ContractKind,
   type TenderSpec,
 } from '@tycoon/economy';
 import {
@@ -59,6 +62,7 @@ import {
   type Slot,
   type Snapshot,
   type StockBoard,
+  type ConsortiumBoard,
   type TenderBoard,
   type TokenStore,
 } from '../src/game/api';
@@ -76,10 +80,18 @@ interface Stored {
   challenge?: Stored;
 }
 
+/** A consortium of the memory server: members by account id with their shares. */
+export interface MemoryConsortium {
+  code: string;
+  leader: string;
+  members: Map<string, number>;
+  bid: bigint | null;
+}
+
 /** The open tender of the memory server. */
 export interface MemoryTender {
   id: number;
-  spec: TenderSpec;
+  spec: TenderSpec<ContractKind>;
   districtId: string;
   opensAtMs: number;
   closesAtMs: number;
@@ -95,6 +107,8 @@ export interface MemoryServer extends GameServer {
   positions: Map<string, Map<StockSymbol, bigint>>;
   payouts: Map<StockSymbol, number>;
   tender: MemoryTender;
+  /** The open consortium tender and its consortia. */
+  mega: MemoryTender & { consortia: Map<string, MemoryConsortium> };
   games: Map<string, Stored>;
   tokens: Map<string, string>;
   calls: string[];
@@ -130,6 +144,17 @@ export function memoryServer(
     closesAtMs: nowMs + TENDERS.biddingMs,
     bids: new Map(),
   };
+  const megaSpec = generateMegaTender(createRng(seed + 1), POPULATION_WEIGHT, 10_000);
+  const mega = {
+    id: MEGA_TENDERS.idBase + 1,
+    spec: megaSpec,
+    districtId: districtAtPopulation(megaSpec.districtIndex).id,
+    opensAtMs: nowMs,
+    closesAtMs: nowMs + MEGA_TENDERS.biddingMs,
+    bids: new Map<string, bigint>(),
+    consortia: new Map<string, MemoryConsortium>(),
+  };
+  let codes = 0;
   const games = new Map<string, Stored>();
   const tokens = new Map<string, string>();
   const calls: string[] = [];
@@ -195,6 +220,7 @@ export function memoryServer(
     positions,
     payouts,
     tender,
+    mega,
     games,
     tokens,
     calls,
@@ -483,6 +509,7 @@ export function memoryServer(
             status: clock.now < tender.closesAtMs ? 'open' : 'void',
             bidders: tender.bids.size + 2,
             yourBid: viewer === null ? null : (tender.bids.get(viewer) ?? null),
+            targetedBy: null,
             winner: null,
             winningBid: null,
           },
@@ -500,6 +527,108 @@ export function memoryServer(
       }
       if (tender.bids.has(id)) throw new ApiError(422, 'ALREADY_BID');
       tender.bids.set(id, amount);
+    },
+    consortium: async (token): Promise<ConsortiumBoard> => {
+      enter('consortium');
+      const viewer = viewerOf(token);
+      const mine = [...mega.consortia.values()].find(
+        (c) => viewer !== null && c.members.has(viewer),
+      );
+      return {
+        atMs: clock.now,
+        minReputationBp: TENDERS.minReputationBp,
+        intervalMs: MEGA_TENDERS.intervalMs,
+        members: MEGA_TENDERS.members,
+        minShareBp: MEGA_TENDERS.minShareBp,
+        tenders: [
+          {
+            id: mega.id,
+            kind: mega.spec.kind,
+            districtId: mega.districtId,
+            m2: mega.spec.m2,
+            durationDays: mega.spec.durationDays,
+            estimate: mega.spec.estimate,
+            ceiling: mega.spec.ceiling,
+            floor: mega.spec.floor,
+            opensAtMs: mega.opensAtMs,
+            closesAtMs: mega.closesAtMs,
+            status: clock.now < mega.closesAtMs ? 'open' : 'void',
+            bidders: 2 + [...mega.consortia.values()].filter((c) => c.bid !== null).length,
+            yourBid: null,
+            targetedBy: null,
+            winner: null,
+            winningBid: null,
+            consortium:
+              mine === undefined
+                ? null
+                : {
+                    code: mine.code,
+                    status: mine.bid === null ? 'forming' : 'bid',
+                    youLead: mine.leader === viewer,
+                    members: [...mine.members].map(([id, shareBp]) => ({
+                      name: games.get(id)?.state.company.name ?? '',
+                      shareBp,
+                      leader: id === mine.leader,
+                      you: id === viewer,
+                    })),
+                    bid: mine.bid,
+                  },
+          },
+        ],
+      };
+    },
+    createConsortium: async (token, tenderId) => {
+      enter('createConsortium');
+      const [id] = gameOf(token);
+      if (tenderId !== mega.id) throw new ApiError(422, 'NO_TENDER');
+      if ([...mega.consortia.values()].some((c) => c.members.has(id))) {
+        throw new ApiError(422, 'ALREADY_MEMBER');
+      }
+      const code = `KNS${String(++codes).padStart(3, '2')}`;
+      mega.consortia.set(code, { code, leader: id, members: new Map([[id, 10_000]]), bid: null });
+      return code;
+    },
+    joinConsortium: async (token, code, shareBp) => {
+      enter('joinConsortium');
+      const [id] = gameOf(token);
+      const c = mega.consortia.get(code);
+      if (c === undefined) throw new ApiError(422, 'NO_CONSORTIUM');
+      if (c.bid !== null) throw new ApiError(422, 'CONSORTIUM_LOCKED');
+      if ([...mega.consortia.values()].some((x) => x.members.has(id))) {
+        throw new ApiError(422, 'ALREADY_MEMBER');
+      }
+      if (c.members.size >= MEGA_TENDERS.members[1]) throw new ApiError(422, 'CONSORTIUM_FULL');
+      const leaderShare = c.members.get(c.leader) ?? 0;
+      if (shareBp < MEGA_TENDERS.minShareBp || leaderShare - shareBp < MEGA_TENDERS.minShareBp) {
+        throw new ApiError(422, 'BAD_SHARE');
+      }
+      c.members.set(id, shareBp);
+      c.members.set(c.leader, leaderShare - shareBp);
+    },
+    leaveConsortium: async (token, code) => {
+      enter('leaveConsortium');
+      const [id] = gameOf(token);
+      const c = mega.consortia.get(code);
+      if (c === undefined) throw new ApiError(422, 'NO_CONSORTIUM');
+      if (c.bid !== null) throw new ApiError(422, 'CONSORTIUM_LOCKED');
+      if (c.leader === id) {
+        mega.consortia.delete(code);
+        return;
+      }
+      const share = c.members.get(id);
+      if (share === undefined) throw new ApiError(422, 'NOT_MEMBER');
+      c.members.delete(id);
+      c.members.set(c.leader, (c.members.get(c.leader) ?? 0) + share);
+    },
+    bidConsortium: async (token, code, amount) => {
+      enter('bidConsortium');
+      const [id] = gameOf(token);
+      const c = mega.consortia.get(code);
+      if (c === undefined) throw new ApiError(422, 'NO_CONSORTIUM');
+      if (c.leader !== id) throw new ApiError(422, 'NOT_LEADER');
+      if (c.members.size < MEGA_TENDERS.members[0]) throw new ApiError(422, 'TOO_FEW_MEMBERS');
+      if (!validTenderBid(mega.spec, amount)) throw new ApiError(422, 'BID_OUT_OF_RANGE');
+      c.bid = amount;
     },
     challenge: async (token): Promise<ChallengeBoard> => {
       enter('challenge');

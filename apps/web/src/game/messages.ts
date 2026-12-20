@@ -34,6 +34,10 @@ function improvementName(kind: string | undefined): string {
   return isImprovementKind(kind) ? tr.development.kinds[kind] : '';
 }
 
+function rivalLabel(rivalId: string | null | undefined): string {
+  return RIVALS.find((r) => r.id === rivalId)?.name ?? '';
+}
+
 /** Human-readable text of one inbox message. */
 export function messageText(state: GameState, message: InboxMessage): string {
   const ref = message.refId ?? '';
@@ -134,7 +138,7 @@ export function messageText(state: GameState, message: InboxMessage): string {
     case 'rival_bought': {
       const plot = state.plots[ref];
       return tr.messages.rivalBought(
-        RIVALS.find((r) => r.id === message.detail)?.name ?? '',
+        rivalLabel(message.detail),
         tr.plots.number(idNumber(ref)),
         districtName(state, plot?.districtId),
         formatTL(message.amount ?? 0n),
@@ -266,5 +270,44 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return tr.messages.improvementDone(districtName(state, ref), improvementName(message.detail));
     case 'district_level':
       return tr.messages.districtLevel(districtName(state, ref), Number(message.detail ?? 0));
+    case 'auction_open':
+      return tr.messages.auctionOpen(
+        rivalLabel(message.detail),
+        tr.plots.number(idNumber(ref)),
+        districtName(state, state.plots[ref]?.districtId),
+        formatTL(message.amount ?? 0n),
+      );
+    case 'auction_won':
+      return tr.messages.auctionWon(
+        tr.plots.number(idNumber(ref)),
+        districtName(state, state.plots[ref]?.districtId),
+        formatTL(message.amount ?? 0n),
+      );
+    case 'auction_lost':
+      return tr.messages.auctionLost(
+        rivalLabel(message.detail),
+        tr.plots.number(idNumber(ref)),
+        districtName(state, state.plots[ref]?.districtId),
+        formatTL(message.amount ?? 0n),
+      );
+    case 'rival_bankrupt':
+      return tr.messages.rivalBankrupt(rivalLabel(ref), Number(message.amount ?? 0n));
+    case 'rival_refounded':
+      return tr.messages.rivalRefounded(rivalLabel(ref), formatTL(message.amount ?? 0n));
+    case 'poach_offer':
+      return tr.messages.poachOffer(
+        rivalLabel(message.detail),
+        state.managers[ref]?.name ?? '',
+        formatTL(message.amount ?? 0n),
+      );
+    case 'manager_kept':
+      return tr.messages.managerKept(
+        state.managers[ref]?.name ?? '',
+        formatTL(message.amount ?? 0n),
+      );
+    case 'manager_poached': {
+      const [rivalId, ...name] = (message.detail ?? '').split(':');
+      return tr.messages.managerPoached(name.join(':'), rivalLabel(rivalId));
+    }
   }
 }

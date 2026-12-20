@@ -7,7 +7,7 @@ import {
   type CosmeticId,
   type MarketAsset,
   type StockSymbol,
-  type TenderKind,
+  type ContractKind,
 } from '@tycoon/economy';
 import {
   applyPatch,
@@ -118,7 +118,7 @@ export interface StockBoard {
 
 export interface TenderView {
   id: number;
-  kind: TenderKind;
+  kind: ContractKind;
   districtId: string;
   m2: number;
   durationDays: number;
@@ -130,7 +130,10 @@ export interface TenderView {
   status: 'open' | 'awarded' | 'void';
   bidders: number;
   yourBid: bigint | null;
-  winner: { name: string; you: boolean; rival: boolean } | null;
+  /** The rival that answered the viewer's bid with a sharp one aimed at it (a grudge). */
+  targetedBy: string | null;
+  /** A consortium is named by its leader's company. */
+  winner: { name: string; you: boolean; rival: boolean; consortium: boolean } | null;
   winningBid: bigint | null;
 }
 
@@ -139,6 +142,26 @@ export interface TenderBoard {
   minReputationBp: number;
   intervalMs: number;
   tenders: TenderView[];
+}
+
+/** The viewer's consortium for one consortium tender. */
+export interface ConsortiumView {
+  code: string;
+  status: 'forming' | 'bid';
+  youLead: boolean;
+  members: { name: string; shareBp: number; leader: boolean; you: boolean }[];
+  bid: bigint | null;
+}
+
+export interface MegaTenderView extends TenderView {
+  consortium: ConsortiumView | null;
+}
+
+export interface ConsortiumBoard extends TenderBoard {
+  /** Members of a consortium, [min, max]. */
+  members: readonly [number, number];
+  minShareBp: number;
+  tenders: MegaTenderView[];
 }
 
 export interface ChallengeEntry {
@@ -218,6 +241,15 @@ export interface GameServer {
   tenders(token: string | null): Promise<TenderBoard>;
   /** A sealed bid on an open tender. */
   bid(token: string, tenderId: number, amount: bigint): Promise<void>;
+  /** Consortium tenders and the viewer's consortium for each. */
+  consortium(token: string | null): Promise<ConsortiumBoard>;
+  /** Opens a consortium for a consortium tender; returns its invite code. */
+  createConsortium(token: string, tenderId: number): Promise<string>;
+  joinConsortium(token: string, code: string, shareBp: number): Promise<void>;
+  /** Leaves a forming consortium (the leader leaving breaks it up). */
+  leaveConsortium(token: string, code: string): Promise<void>;
+  /** The leader's sealed bid for the whole consortium. */
+  bidConsortium(token: string, code: string, amount: bigint): Promise<void>;
   challenge(token: string | null): Promise<ChallengeBoard>;
   /** Joins this week's challenge (or returns the game already joined). */
   joinChallenge(token: string): Promise<Snapshot>;
@@ -295,29 +327,61 @@ export function parseStockBoard(raw: unknown): StockBoard {
   };
 }
 
+function parseTenderView(t: Raw): TenderView {
+  return {
+    id: t['id'] as number,
+    kind: t['kind'] as ContractKind,
+    districtId: t['districtId'] as string,
+    m2: t['m2'] as number,
+    durationDays: t['durationDays'] as number,
+    estimate: big(t['estimate']),
+    ceiling: big(t['ceiling']),
+    floor: big(t['floor']),
+    opensAtMs: t['opensAtMs'] as number,
+    closesAtMs: t['closesAtMs'] as number,
+    status: t['status'] as TenderView['status'],
+    bidders: t['bidders'] as number,
+    yourBid: bigOrNull(t['yourBid']),
+    targetedBy: (t['targetedBy'] as string | null | undefined) ?? null,
+    winner: t['winner'] as TenderView['winner'],
+    winningBid: bigOrNull(t['winningBid']),
+  };
+}
+
+export function parseConsortiumBoard(raw: unknown): ConsortiumBoard {
+  const r = raw as Raw;
+  return {
+    atMs: r['atMs'] as number,
+    minReputationBp: r['minReputationBp'] as number,
+    intervalMs: r['intervalMs'] as number,
+    members: r['members'] as [number, number],
+    minShareBp: r['minShareBp'] as number,
+    tenders: (r['tenders'] as Raw[]).map((t) => {
+      const c = t['consortium'] as Raw | null;
+      return {
+        ...parseTenderView(t),
+        consortium:
+          c === null
+            ? null
+            : {
+                code: c['code'] as string,
+                status: c['status'] as ConsortiumView['status'],
+                youLead: c['youLead'] as boolean,
+                members: c['members'] as ConsortiumView['members'],
+                bid: bigOrNull(c['bid']),
+              },
+      };
+    }),
+  };
+}
+
 export function parseTenderBoard(raw: unknown): TenderBoard {
   const r = raw as Raw;
   return {
     atMs: r['atMs'] as number,
     minReputationBp: r['minReputationBp'] as number,
     intervalMs: r['intervalMs'] as number,
-    tenders: (r['tenders'] as Raw[]).map((t) => ({
-      id: t['id'] as number,
-      kind: t['kind'] as TenderKind,
-      districtId: t['districtId'] as string,
-      m2: t['m2'] as number,
-      durationDays: t['durationDays'] as number,
-      estimate: big(t['estimate']),
-      ceiling: big(t['ceiling']),
-      floor: big(t['floor']),
-      opensAtMs: t['opensAtMs'] as number,
-      closesAtMs: t['closesAtMs'] as number,
-      status: t['status'] as TenderView['status'],
-      bidders: t['bidders'] as number,
-      yourBid: bigOrNull(t['yourBid']),
-      winner: t['winner'] as TenderView['winner'],
-      winningBid: bigOrNull(t['winningBid']),
-    })),
+    tenders: (r['tenders'] as Raw[]).map(parseTenderView),
   };
 }
 
@@ -577,6 +641,26 @@ export function httpServer(
       await call('POST', '/tenders/bids', {
         token,
         body: JSON.stringify({ tenderId, amount: amount.toString() }),
+      });
+    },
+    consortium: async (token) =>
+      parseConsortiumBoard(await json(call('GET', '/consortium', { token }))),
+    createConsortium: async (token, tenderId) => {
+      const body = (await json(
+        call('POST', '/consortium/create', { token, body: JSON.stringify({ tenderId }) }),
+      )) as { code: string };
+      return body.code;
+    },
+    joinConsortium: async (token, code, shareBp) => {
+      await call('POST', '/consortium/join', { token, body: JSON.stringify({ code, shareBp }) });
+    },
+    leaveConsortium: async (token, code) => {
+      await call('POST', '/consortium/leave', { token, body: JSON.stringify({ code }) });
+    },
+    bidConsortium: async (token, code, amount) => {
+      await call('POST', '/consortium/bid', {
+        token,
+        body: JSON.stringify({ code, amount: amount.toString() }),
       });
     },
     challenge: async (token) =>

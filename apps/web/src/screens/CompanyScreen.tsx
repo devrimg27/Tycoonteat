@@ -14,6 +14,7 @@ import { AccountPanel } from '../components/AccountPanel';
 import { FinancePanel } from '../components/FinancePanel';
 import { InvestmentsPanel } from '../components/InvestmentsPanel';
 import { Management } from '../components/Management';
+import { PoachCard } from '../components/PoachCard';
 import { ResearchPanel } from '../components/ResearchPanel';
 import { RiskPanel } from '../components/RiskPanel';
 import { rateText, speedFactorText } from '../game/sales';
@@ -112,6 +113,7 @@ export function CompanyScreen() {
         <h1 id="company-title">{state.company.name}</h1>
         <p className="muted">{tr.company.title}</p>
       </div>
+      <PoachCard />
       <nav className="chips tabs" aria-label={tr.company.title}>
         {(
           [

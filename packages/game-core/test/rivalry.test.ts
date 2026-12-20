@@ -14,7 +14,9 @@ import {
 } from '@tycoon/economy';
 import {
   GameError,
+  PROVINCES,
   advance,
+  grantProvince,
   applyIntent,
   armDefaultAtMs,
   armEquity,
@@ -338,6 +340,32 @@ describe('rival interest in a plot', () => {
     });
     expect(auction.rivalMax).toBeGreaterThanOrEqual(plot.askingPrice);
     expect(opened.inbox.at(-1)).toMatchObject({ kind: 'auction_open', detail: AGGRESSIVE });
+  });
+
+  it('tells the company only of moves in its start province or where it holds a plot', () => {
+    const other = PROVINCES.find((p) => p.id !== 'istanbul')!;
+    const s0 = grantProvince(quiet(), other.size, other.id);
+    expect(s0.provinces.start).toBe('istanbul');
+    const far = Object.values(s0.plots).filter(
+      (p) => p.owner === 'market' && s0.districts[p.districtId]?.provinceId === other.id,
+    );
+    const [plot, neighbour] = [
+      far[0]!,
+      far.find((p, i) => i > 0 && p.districtId === far[0]!.districtId)!,
+    ];
+    const s = withPlot(s0, { ...plot, rival: { rivalId: AGGRESSIVE, atMs: s0.nowMs + DAY } });
+    const quietly = advance(s, DAY);
+    expect(quietly.plots[plot.id]!.auction).not.toBeNull();
+    expect(quietly.inbox.some((m) => m.kind === 'auction_open')).toBe(false);
+    // Nobody bid: the rival buys it, and the company hears nothing of it either.
+    const bought = advance(quietly, AUCTIONS.days * DAY);
+    expect(bought.plots[plot.id]!.owner).toBe('rival');
+    expect(bought.inbox.some((m) => m.kind === 'rival_bought')).toBe(false);
+    // Once the company holds a plot there, it hears of both.
+    const owns = buyPlot(s, neighbour.id);
+    const told = advance(advance(owns, DAY), AUCTIONS.days * DAY);
+    expect(told.inbox.filter((m) => m.kind === 'auction_open')).toHaveLength(1);
+    expect(told.inbox.at(-1)).toMatchObject({ kind: 'rival_bought', refId: plot.id });
   });
 
   it('lapses when the rival is bankrupt or cannot carry the plot', () => {

@@ -429,6 +429,7 @@ describe('İhaleler', () => {
             kind: 'hospital',
             districtId: 'istanbul-kadikoy',
             m2: 4000,
+            shareBp: 10_000,
             bid: 1_100_000_000n,
             cost: 1_000_000_000n,
             startedAtMs: 0,
