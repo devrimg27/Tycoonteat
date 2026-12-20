@@ -2,6 +2,7 @@
  * Creates the initial state of a new game: company, cash and the five districts with their
  * market plots, generated deterministically from the seed.
  */
+import { newHazards, noInsurance } from './hazards';
 import {
   UNIT_TYPES,
   applyBp,
@@ -50,7 +51,7 @@ import { noSanctions } from './sanctionsState';
 import { noHolding, noResearchState } from './research';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 export interface NewGameOptions {
   seed: number;
@@ -290,5 +291,7 @@ export function newGame(options: NewGameOptions): GameState {
     cosmetics: noCosmetics(),
     research: noResearchState(),
     holding: noHolding(),
+    hazards: newHazards(options.seed, 0, msPerGameDay),
+    insurance: noInsurance(),
   });
 }

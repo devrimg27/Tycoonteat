@@ -56,6 +56,8 @@ import { assertElapsed } from './clock';
 import { adCashOf, calendarBoundaries, refreshCalendar, type AdCash } from './seasons';
 import { idNumber } from './ids';
 import { listingSale } from './market';
+import { siteClaim, strikeCrisis } from './hazards';
+import { moodAt } from './mood';
 import type {
   Building,
   Complaint,
@@ -99,6 +101,7 @@ const RANK = {
   improvement: 13,
   calendar: 14,
   research: 15,
+  crisis: 16,
 } as const;
 
 type EventKind = keyof typeof RANK;
@@ -146,6 +149,8 @@ interface World {
   /** Task counters (copied on creation; advance() changes them in place). */
   stats: GameState['stats'];
   research: GameState['research'];
+  hazards: GameState['hazards'];
+  insurance: GameState['insurance'];
   tasks: GameState['tasks'];
   season: GameState['season'];
   cosmetics: GameState['cosmetics'];
@@ -265,6 +270,9 @@ export function dueEvents(state: GameState, targetMs: number): PendingEvent[] {
   const research = state.research.active;
   if (research !== null && research.finishAtMs <= targetMs) {
     events.push(event('research', research.finishAtMs, 'research'));
+  }
+  if (state.hazards.nextCrisisAtMs <= targetMs) {
+    events.push(event('crisis', state.hazards.nextCrisisAtMs, 'crisis'));
   }
   BOOST_KINDS.forEach((kind, index) => {
     const until = state.premium.boosts[kind]?.untilMs ?? null;
@@ -389,6 +397,9 @@ function snapshot(world: World, atMs: number): GameState {
     sanctions: world.sanctions,
     premium: world.premium,
     research: world.research,
+    hazards: world.hazards,
+    insurance: world.insurance,
+    districts: world.districts,
     nowMs: atMs,
   };
 }
@@ -413,6 +424,8 @@ function load(world: World, state: GameState): void {
   world.listed = null;
   world.ledger = new LedgerWriter(state.ledger, world.msPerGameDay);
   world.premium = state.premium;
+  world.hazards = state.hazards;
+  world.insurance = state.insurance;
 }
 
 /** Queues the site events and the finish of a project under construction that fall in the window. */
@@ -491,6 +504,18 @@ function revealSiteEvent(
   const siteEvents = project.siteEvents.map((e, i) => (i === index ? { ...e, revealed: true } : e));
   world.projects[projectId] = { ...project, siteEvents };
   notify(world, site.atMs, 'site_event', projectId, site.extraCost, site.kind);
+  // Şantiye all-risk pays physical losses less its deductible.
+  const claim = siteClaim(world.insurance, projectId, site);
+  if (claim.payout > 0n) {
+    world.cash += claim.payout;
+    world.insurance = claim.insurance;
+    world.ledger.add(site.atMs, {
+      flow: 'insurance_payout',
+      amount: claim.payout,
+      project: projectId,
+    });
+    notify(world, site.atMs, 'insurance_paid', projectId, claim.payout);
+  }
   if (site.delayDays > 0) {
     decide(world, site.atMs, targetMs, queue, (state) => chiefOnDelay(state, projectId));
   }
@@ -559,6 +584,7 @@ function finishProject(world: World, project: Project, queue: EventQueue, target
     world.districts[project.districtId] as District,
     project.finishAtMs,
     world.msPerGameDay,
+    moodAt(world.hazards, project.finishAtMs, world.msPerGameDay),
   );
   const counts = listedCounts(world);
   for (const unitId of project.unitIds) {
@@ -963,6 +989,34 @@ function rivalBuys(world: World, plotId: string, queue: EventQueue, targetMs: nu
 }
 
 /**
+ * A crisis strikes (see hazards.ts) and applies to the world, sites it delayed are queued again, and the next crisis is queued if it falls in the window.
+ */
+function crisisStrikes(world: World, due: PendingEvent, queue: EventQueue, targetMs: number) {
+  // The crisis sees an empty inbox and its messages are added to the world's (no copying). It pays
+  // the rent of the tenants it sends away itself; everything else accrues on as before.
+  const state: GameState = { ...stateOf(world, due.atMs), inbox: [] };
+  const next = strikeCrisis(state);
+  // Changed records are fresh copies made by the crisis, so the world can own them.
+  world.units = next.units;
+  world.premium = next.premium;
+  world.cash = next.cash;
+  world.ledger = new LedgerWriter(next.ledger, world.msPerGameDay);
+  world.inbox.push(...next.inbox);
+  world.nextId = next.nextId;
+  world.hazards = next.hazards;
+  world.insurance = next.insurance;
+  if (next.projects !== state.projects) {
+    world.projects = next.projects;
+    for (const project of Object.values(world.projects)) {
+      if (state.projects[project.id] !== project) queueSite(project, targetMs, queue);
+    }
+  }
+  if (world.hazards.nextCrisisAtMs <= targetMs) {
+    queue.push(event('crisis', world.hazards.nextCrisisAtMs, 'crisis'));
+  }
+}
+
+/**
  * Advances the game clock by `elapsedMs`, applying every event that falls in the window. Tasks
  * close at the first calendar day that starts in the window and open again at the last one (see
  * seasons.ts): at most two calendar events, whatever the window's length.
@@ -1010,6 +1064,8 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     premium: state.premium,
     stats: { ...state.stats },
     research: state.research,
+    hazards: state.hazards,
+    insurance: state.insurance,
     tasks: state.tasks,
     season: state.season,
     cosmetics: state.cosmetics,
@@ -1068,6 +1124,9 @@ export function advance(state: GameState, elapsedMs: number): GameState {
       case 'research':
         researchDone(world);
         break;
+      case 'crisis':
+        crisisStrikes(world, next, queue, targetMs);
+        break;
     }
   }
   world.ledger.trim(targetMs);
@@ -1100,6 +1159,8 @@ function stateOf(world: World, nowMs: number): GameState {
     districts: world.districts,
     stats: world.stats,
     research: world.research,
+    hazards: world.hazards,
+    insurance: world.insurance,
     tasks: world.tasks,
     season: world.season,
     cosmetics: world.cosmetics,

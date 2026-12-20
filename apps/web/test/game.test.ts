@@ -113,7 +113,7 @@ describe('ticker', () => {
     expect(items[3]).toBe('USD/TRY ₺42,5000');
     expect(items[4]).toBe('EUR/TRY ₺49,5000');
     expect(items[5]).toMatch(
-      /^Ataşehir: 2\+1 ₺[\d.]+\/m² · aylık talep \d+ daire · satışta \d+ ilan$/,
+      /^Ataşehir: 2\+1 ₺[\d.,]+\/m² · aylık talep \d+ daire · satışta \d+ ilan$/,
     );
   });
   it('counts listings per district', () => {

@@ -43,7 +43,7 @@ import {
   type GameState,
   type Unit,
 } from '../src/index';
-import { DAY, bigPlot, build, calm, noRivals, richGame } from './helpers';
+import { DAY, bigPlot, build, calm, flatMarket, noRivals, richGame } from './helpers';
 
 const KADIKOY = 'istanbul-kadikoy';
 
@@ -57,7 +57,7 @@ function code(fn: () => unknown): string {
 }
 
 function game(): GameState {
-  return noRivals(richGame());
+  return flatMarket(noRivals(richGame()));
 }
 
 /** The game with extra development sources in a district. */

@@ -7,6 +7,9 @@ import type {
   CosmeticId,
   ResearchId,
   ResearchLevels,
+  PropertyCycle,
+  QuakeDamage,
+  TimedCrisisKind,
   EventKind,
   StatKind,
   BoostKind,
@@ -344,7 +347,10 @@ export type InboxKind =
   | 'season_tier'
   | 'season_pass'
   | 'research_done'
-  | 'holding_founded';
+  | 'holding_founded'
+  | 'crisis'
+  | 'quake'
+  | 'insurance_paid';
 
 export interface InboxMessage {
   id: Id;
@@ -521,6 +527,10 @@ export interface GameState {
   cosmetics: Cosmetics;
   /** The Ar-Ge tree: levels done and the research running (kept through a holding reset). */
   research: Research;
+  /** The company's property cycle, crises to come and those that struck (see hazards.ts). */
+  hazards: Hazards;
+  /** Earthquake (DASK) and site (all-risk) policies, and quake damage not yet repaired. */
+  insurance: Insurance;
   /** Holding stars earned by starting the company over (see foundHolding). */
   holding: HoldingState;
 }
@@ -709,4 +719,77 @@ export interface Challenge {
 export interface Holding {
   quantity: bigint;
   cost: bigint;
+}
+
+/** A crisis that lasts a while (materials or interest rates). */
+export interface ActiveCrisis {
+  kind: TimedCrisisKind;
+  startMs: number;
+  untilMs: number;
+  /** Extra construction and big-investment cost (materials). */
+  costBp: number;
+  /** Extra interest on new loans (rates). */
+  loanRateBp: number;
+  /** Fewer buyers and tenants (rates). */
+  demandCutBp: number;
+}
+
+/** An earthquake that struck the company. */
+export interface QuakeRecord {
+  atMs: number;
+  provinceId: string;
+  /** Magnitude × 10. */
+  magnitude: number;
+  /** Buildings and sites damaged. */
+  damaged: number;
+  /** Value lost (repairs owed or paid, and site losses). */
+  loss: bigint;
+  /** What insurance paid. */
+  paid: bigint;
+}
+
+export interface Hazards {
+  /** Own generator: crises never shift the game's other rolls. */
+  rngState: number;
+  cycle: PropertyCycle;
+  /** When the next crisis strikes (no warning is given to the player). */
+  nextCrisisAtMs: number;
+  /** Crises that last, newest last (ended ones are dropped when the next crisis strikes). */
+  active: ActiveCrisis[];
+  /** The latest earthquakes, newest last (see HAZARDS_QUAKES_KEPT). */
+  quakes: QuakeRecord[];
+}
+
+/**
+ * Quake damage on a building, not yet repaired: its company-held units cannot be sold or let until
+ * it is. The repair cost is the value its company-held units lost.
+ */
+export interface BuildingDamage {
+  level: Exclude<QuakeDamage, 'none'>;
+  repairCost: bigint;
+  atMs: number;
+}
+
+/** A year of DASK on a building's company-held units. */
+export interface DaskPolicy {
+  startMs: number;
+  untilMs: number;
+  premium: bigint;
+  /** Value insured when bought; one earthquake pays at most this. */
+  insuredValue: bigint;
+}
+
+/** Şantiye all-risk on a project under construction, from when it was bought to completion. */
+export interface SitePolicy {
+  startMs: number;
+  premium: bigint;
+  /** What it has paid so far. */
+  paid: bigint;
+}
+
+export interface Insurance {
+  dask: Record<Id, DaskPolicy>;
+  site: Record<Id, SitePolicy>;
+  /** By building. */
+  damage: Record<Id, BuildingDamage>;
 }

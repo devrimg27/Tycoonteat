@@ -58,6 +58,18 @@ export function noRivals(state: GameState): GameState {
   return { ...state, plots };
 }
 
+/**
+ * The game with a flat property cycle and no crisis ever: for tests that measure something else
+ * against fixed prices.
+ */
+export function flatMarket(state: GameState): GameState {
+  const cycle = { ...state.hazards.cycle, priceAmpBp: 0, demandAmpBp: 0 };
+  return {
+    ...state,
+    hazards: { ...state.hazards, cycle, nextCrisisAtMs: Number.MAX_SAFE_INTEGER },
+  };
+}
+
 /** Starts a facility of `kind` in the first opened district its location rule allows. */
 export function build(state: GameState, kind: InvestmentKind): GameState {
   const districtId = allowedDistricts(state, kind)[0];

@@ -6,7 +6,16 @@
 import { DAYS_PER_MONTH, officeMonthlyPayroll, rentForDays } from '@tycoon/economy';
 import { LEDGER_MONTHS, monthIndex, withEntries, type Entry, type Flow } from './ledger';
 import { patronOnIncome } from './premium';
-import type { Facility, GameState, Manager, Premium, Project, SalesOffice, Unit } from './types';
+import type {
+  Facility,
+  GameState,
+  Lease,
+  Manager,
+  Premium,
+  Project,
+  SalesOffice,
+  Unit,
+} from './types';
 
 function wholeDays(fromMs: number, toMs: number, msPerGameDay: number): number {
   return Math.max(0, Math.floor((toMs - fromMs) / msPerGameDay));
@@ -264,6 +273,46 @@ export function settle(accounts: Accounts, nowMs: number, msPerGameDay: number):
     payroll,
     entries,
   };
+}
+
+/**
+ * Rent of leases that end at `nowMs`, settled up to it with any Patron bonus. Leases that are
+ * alike (same start, rent, collected share and project) are booked once and counted, so ending
+ * many tenancies at once costs one booking per kind of lease.
+ */
+export function settleLeases(
+  units: readonly Unit[],
+  premium: Premium,
+  nowMs: number,
+  msPerGameDay: number,
+): { rent: bigint; premium: Premium; entries: Entry[] } {
+  const groups = new Map<string, { unit: Unit; lease: Lease; count: bigint }>();
+  for (const unit of units) {
+    const lease = unit.lease;
+    if (lease === null) continue;
+    const key = `${lease.startMs}|${lease.monthlyRent}|${lease.collected}|${unit.projectId}`;
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, { unit, lease, count: 1n });
+    else group.count += 1n;
+  }
+  let rent = 0n;
+  const entries: Entry[] = [];
+  for (const { unit, lease, count } of groups.values()) {
+    const due = leaseDue(unit, nowMs, msPerGameDay);
+    if (due <= 0n) continue;
+    rent += due * count;
+    const accrual = {
+      monthly: lease.monthlyRent,
+      sinceMs: lease.startMs,
+      settled: lease.collected,
+    };
+    for (const e of accrualEntries(accrual, nowMs, msPerGameDay, 'rent', 1n, unit.projectId)) {
+      entries.push({ ...e, amount: e.amount * count });
+    }
+  }
+  const patron = patronOnIncome(premium, rent, nowMs);
+  if (patron.bonus > 0n) entries.push({ flow: 'boost_bonus', amount: patron.bonus });
+  return { rent, premium: patron.premium, entries };
 }
 
 /**

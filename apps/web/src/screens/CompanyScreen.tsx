@@ -15,6 +15,7 @@ import { FinancePanel } from '../components/FinancePanel';
 import { InvestmentsPanel } from '../components/InvestmentsPanel';
 import { Management } from '../components/Management';
 import { ResearchPanel } from '../components/ResearchPanel';
+import { RiskPanel } from '../components/RiskPanel';
 import { rateText, speedFactorText } from '../game/sales';
 import office from '../assets/placeholder/container-office.svg';
 import { Donut, type DonutPart } from '../components/Donut';
@@ -75,6 +76,7 @@ export const COMPANY_TABS = {
   management: '#/sirketim/yonetim',
   account: '#/sirketim/hesap',
   research: '#/sirketim/arge',
+  risk: '#/sirketim/sigorta',
 } as const;
 
 export type CompanyTab = keyof typeof COMPANY_TABS;
@@ -86,6 +88,7 @@ export function companyTab(hash: string): CompanyTab {
   if (hash.startsWith(COMPANY_TABS.management)) return 'management';
   if (hash.startsWith(COMPANY_TABS.account)) return 'account';
   if (hash.startsWith(COMPANY_TABS.research)) return 'research';
+  if (hash.startsWith(COMPANY_TABS.risk)) return 'risk';
   return 'overview';
 }
 
@@ -110,18 +113,26 @@ export function CompanyScreen() {
         <p className="muted">{tr.company.title}</p>
       </div>
       <nav className="chips tabs" aria-label={tr.company.title}>
-        {(['overview', 'investments', 'research', 'finance', 'management', 'account'] as const).map(
-          (id) => (
-            <a
-              key={id}
-              href={COMPANY_TABS[id]}
-              className={`chip${tab === id ? ' active' : ''}`}
-              aria-current={tab === id ? 'page' : undefined}
-            >
-              {tr.management.tabs[id]}
-            </a>
-          ),
-        )}
+        {(
+          [
+            'overview',
+            'investments',
+            'research',
+            'risk',
+            'finance',
+            'management',
+            'account',
+          ] as const
+        ).map((id) => (
+          <a
+            key={id}
+            href={COMPANY_TABS[id]}
+            className={`chip${tab === id ? ' active' : ''}`}
+            aria-current={tab === id ? 'page' : undefined}
+          >
+            {tr.management.tabs[id]}
+          </a>
+        ))}
       </nav>
       {tab === 'investments' ? (
         <InvestmentsPanel />
@@ -131,6 +142,8 @@ export function CompanyScreen() {
         <AccountPanel />
       ) : tab === 'research' ? (
         <ResearchPanel />
+      ) : tab === 'risk' ? (
+        <RiskPanel />
       ) : tab === 'finance' ? (
         <FinancePanel />
       ) : (

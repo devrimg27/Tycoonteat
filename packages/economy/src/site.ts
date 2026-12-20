@@ -12,7 +12,8 @@ import { soilFoundationAdjustment, type SoilType, type SurveyKind } from './surv
 import { assertInt, assertNonNegativeMoney } from './validate';
 
 export type Phase = (typeof PHASES)[number];
-export type SiteEventKind = 'rebar_jump' | 'rain' | 'rock' | 'boulder' | 'walk_off';
+export type SiteEventKind =
+  'rebar_jump' | 'rain' | 'rock' | 'boulder' | 'walk_off' | 'accident' | 'quake';
 
 /** Work day (from the start) on which a phase begins. */
 export function phaseStartDay(phase: Phase, plannedDays: number): number {

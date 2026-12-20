@@ -184,6 +184,24 @@ export function messageText(state: GameState, message: InboxMessage): string {
       const name = isResearchId(branch) ? tr.research.branches[branch].name : '';
       return tr.messages.researchDone(name, Number(level ?? 0));
     }
+    case 'crisis': {
+      const [kind, strength, days] = (message.detail ?? '').split(':');
+      const pct = formatPercentBp(Number(strength ?? 0));
+      return kind === 'rates'
+        ? tr.messages.crisisRates(pct, Number(days ?? 0))
+        : tr.messages.crisisMaterials(pct, Number(days ?? 0));
+    }
+    case 'quake': {
+      const [province, magnitude, damaged] = (message.detail ?? '').split(':');
+      return tr.messages.quake(
+        findProvince(province ?? '')?.name ?? province ?? '',
+        (Number(magnitude ?? 0) / 10).toLocaleString('tr-TR', { minimumFractionDigits: 1 }),
+        Number(damaged ?? 0),
+        formatTL(message.amount ?? 0n),
+      );
+    }
+    case 'insurance_paid':
+      return tr.messages.insurancePaid(formatTL(message.amount ?? 0n));
     case 'holding_founded':
       return tr.messages.holdingFounded(
         Number(message.detail ?? 0),

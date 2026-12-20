@@ -39,6 +39,7 @@ import { repayLoan, takeLoan } from './bank';
 import { startImprovement } from './development';
 import { buyCosmetic, claimTask, wearCosmetic } from './seasons';
 import { foundHolding, speedUpResearch, startResearch } from './research';
+import { insureBuilding, insureSite, repairDamage } from './hazards';
 import { GameError } from './errors';
 import { buildFacility, openTier } from './investments';
 import { PROTEST_ANSWERS, answerProtest, appealBan, compensateBan } from './protests';
@@ -104,6 +105,9 @@ export type Intent =
   | { type: 'startResearch'; id: ResearchId }
   | { type: 'speedUpResearch' }
   | { type: 'foundHolding' }
+  | { type: 'insureBuilding'; buildingId: string }
+  | { type: 'insureSite'; projectId: string }
+  | { type: 'repairDamage'; buildingId: string }
   | { type: 'repairDefect'; unitId: string }
   | { type: 'speedUpProject'; projectId: string }
   | { type: 'speedUpAll' }
@@ -348,6 +352,11 @@ export function parseIntent(raw: unknown): Intent {
     }
     case 'repairDefect':
       return { type, unitId: id(shape('unitId')['unitId'], 'unitId') };
+    case 'insureBuilding':
+    case 'repairDamage':
+      return { type, buildingId: id(shape('buildingId')['buildingId'], 'buildingId') };
+    case 'insureSite':
+      return { type, projectId: id(shape('projectId')['projectId'], 'projectId') };
     case 'speedUpProject':
     case 'openSalesOffice':
     case 'closeSalesOffice':
@@ -533,6 +542,12 @@ function reduce(state: GameState, intent: Intent): GameState {
       return speedUpResearch(state);
     case 'foundHolding':
       return foundHolding(state);
+    case 'insureBuilding':
+      return insureBuilding(state, intent.buildingId);
+    case 'insureSite':
+      return insureSite(state, intent.projectId);
+    case 'repairDamage':
+      return repairDamage(state, intent.buildingId);
     case 'repairDefect':
       return repairDefect(state, intent.unitId);
     case 'speedUpProject':

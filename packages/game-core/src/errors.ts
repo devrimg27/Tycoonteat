@@ -41,7 +41,11 @@ export type GameErrorCode =
   | 'ALREADY_USED'
   | 'RESEARCH_BUSY'
   | 'NOT_RESEARCHING'
-  | 'HOLDING_NOT_READY';
+  | 'HOLDING_NOT_READY'
+  | 'UNIT_DAMAGED'
+  | 'NOT_DAMAGED'
+  | 'ALREADY_INSURED'
+  | 'NOTHING_TO_INSURE';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

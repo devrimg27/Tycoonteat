@@ -6,8 +6,11 @@ import { useState } from 'react';
 import { BP_ONE, SPEED_UP, formatTL, goldSpeedUpCost, type SiteEventKind } from '@tycoon/economy';
 import {
   goldSpeedUpMaxDays,
+  buildingDamage,
   buyersWaiting,
   canSpeedUp,
+  inDamagedBuilding,
+  siteQuote,
   expectedFinishAtMs,
   hasOpenDefect,
   idNumber,
@@ -41,6 +44,8 @@ const EVENT_ICON: Record<SiteEventKind, IconName> = {
   rock: 'soil',
   boulder: 'soil',
   walk_off: 'alert',
+  accident: 'wrench',
+  quake: 'alert',
 };
 
 export const STATUS_TEXT: Record<Unit['status'], string> = {
@@ -61,6 +66,8 @@ export function pageCount(rows: number): number {
 
 /** Units of a project that can be listed in bulk: unsold and without an open defect. */
 export function bulkSellable(state: GameState, project: Project): string[] {
+  // A building with quake damage sells and lets nothing until it is repaired.
+  if (project.buildingId !== null && buildingDamage(state, project.buildingId) !== null) return [];
   return project.unitIds.filter((id) => {
     const unit = state.units[id];
     return unit !== undefined && unit.status === 'unsold' && !hasOpenDefect(unit);
@@ -172,6 +179,7 @@ function UnitRow({
   const amount =
     sale?.price ?? (unit.status === 'landowner' ? null : unitValue(state, unit, false));
   const flag = defectText(unit);
+  const damaged = inDamagedBuilding(state, unit);
   return (
     <tr data-testid={`unit-${unit.id}`}>
       <td>#{idNumber(unit.id)}</td>
@@ -200,7 +208,10 @@ function UnitRow({
       </td>
       <td>
         <div className="unit-actions">
-          {unit.status === 'unsold' && !open && (
+          {unit.status === 'unsold' && damaged && (
+            <span className="tag tag-red">{tr.detail.damaged}</span>
+          )}
+          {unit.status === 'unsold' && !open && !damaged && (
             <>
               {canTalk && (
                 <button
@@ -235,7 +246,7 @@ function UnitRow({
               )}
             </>
           )}
-          {unit.status === 'unsold' && open && (
+          {unit.status === 'unsold' && open && !damaged && (
             <>
               <button
                 type="button"
@@ -330,6 +341,60 @@ function Timeline({ state, project }: { state: GameState; project: Project }) {
         </dd>
       </div>
     </dl>
+  );
+}
+
+/** Şantiye all-risk of a site under construction: buy it, or what it has paid. */
+function SiteInsurance({ state, project }: { state: GameState; project: Project }) {
+  const { act } = useGame();
+  if (project.status !== 'under_construction') return null;
+  const policy = state.insurance.site[project.id];
+  if (policy !== undefined) {
+    return (
+      <p className="small good" data-testid="site-insured">
+        <Icon name="heart" size={13} /> {tr.risk.site.insured(formatTL(policy.paid))}
+      </p>
+    );
+  }
+  const premium = siteQuote(state, project.id);
+  return (
+    <div className="speed-up">
+      <button
+        type="button"
+        className="ghost"
+        disabled={state.cash < premium}
+        onClick={() => act({ type: 'insureSite', projectId: project.id })}
+        data-testid="site-insure"
+      >
+        <Icon name="heart" size={14} />
+        {tr.risk.site.buy(formatTL(premium))}
+      </button>
+      <p className="muted small">{tr.detail.siteInsuranceHint}</p>
+    </div>
+  );
+}
+
+/** Quake damage on the finished building: nothing sells or lets until it is repaired. */
+function DamageNotice({ state, project }: { state: GameState; project: Project }) {
+  const { act } = useGame();
+  const damage = project.buildingId === null ? null : buildingDamage(state, project.buildingId);
+  if (damage === null || project.buildingId === null) return null;
+  const buildingId = project.buildingId;
+  return (
+    <div className="damage-notice" data-testid="damage-notice">
+      <p className="small warn">
+        <Icon name="alert" size={14} /> {tr.detail.damageNotice(tr.risk.dask.damaged[damage.level])}
+      </p>
+      <button
+        type="button"
+        className="primary"
+        disabled={state.cash < damage.repairCost}
+        onClick={() => act({ type: 'repairDamage', buildingId })}
+        data-testid="damage-repair"
+      >
+        {tr.risk.dask.repair(formatTL(damage.repairCost))}
+      </button>
+    </div>
   );
 }
 
@@ -505,6 +570,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
             <Timeline state={state} project={project} />
             <SpeedUp state={state} project={project} />
             <GoldSpeedUp state={state} project={project} />
+            <SiteInsurance state={state} project={project} />
           </article>
           <article className="card">
             <h2>{tr.detail.events}</h2>
@@ -559,6 +625,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
                 </button>
               </div>
             </div>
+            <DamageNotice state={state} project={project} />
             {project.status === 'completed' && (
               <RentBar
                 state={state}

@@ -3,6 +3,7 @@
  * {"$bigint": "<digits>"} so no money ever passes through a float.
  */
 import { noHolding, noResearchState } from './research';
+import { newHazards, noInsurance } from './hazards';
 import {
   BP_ONE,
   buildingPoints,
@@ -380,6 +381,23 @@ export function migrateV13ToV14(raw: Record<string, unknown>): Record<string, un
   return { ...raw, research: noResearchState(), holding: noHolding() };
 }
 
+/**
+ * Version 14 → 15: the property cycle and crises (rolled from the seed, the first crisis counted
+ * from the saved clock) and insurance (none bought yet).
+ */
+export function migrateV14ToV15(raw: Record<string, unknown>): Record<string, unknown> {
+  const { seed, nowMs, msPerGameDay } = raw;
+  const valid =
+    Number.isSafeInteger(seed) &&
+    Number.isSafeInteger(nowMs) &&
+    Number.isSafeInteger(msPerGameDay) &&
+    (msPerGameDay as number) > 0;
+  // A broken save gets no hazards, so the shape check refuses it.
+  if (!valid) return { ...raw, insurance: noInsurance() };
+  const hazards = newHazards(seed as number, nowMs as number, msPerGameDay as number);
+  return { ...raw, hazards, insurance: noInsurance() };
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1ToV2,
@@ -395,6 +413,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   11: migrateV11ToV12,
   12: migrateV12ToV13,
   13: migrateV13ToV14,
+  14: migrateV14ToV15,
 };
 
 const BIGINT_TAG = '$bigint';

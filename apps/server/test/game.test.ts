@@ -371,6 +371,25 @@ describe('importing a local save', () => {
     expect(holding.stars).toBe(0);
   });
 
+  it('cannot put crises off or bring in insurance', async () => {
+    const token = await guest(h);
+    const local = localSave();
+    const forged: GameState = {
+      ...local.state,
+      hazards: { ...local.state.hazards, nextCrisisAtMs: Number.MAX_SAFE_INTEGER, active: [] },
+      insurance: {
+        dask: { b1: { startMs: 0, untilMs: 10 ** 12, premium: 1n, insuredValue: 10n ** 15n } },
+        site: {},
+        damage: {},
+      },
+    };
+    const res = await importSave(token, saveGame(forged), local.savedAtRealMs);
+    const { hazards, insurance } = snapshot(res.body).state;
+    expect(hazards.nextCrisisAtMs).toBeLessThan(Number.MAX_SAFE_INTEGER);
+    expect(hazards.cycle.periodDays).toBe(local.state.hazards.cycle.periodDays);
+    expect(insurance.dask).toEqual({});
+  });
+
   it('lets a company worth enough found a holding, whose star shows on the rich list', async () => {
     const token = await guest(h);
     const local = localSave();

@@ -51,6 +51,9 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   improvement_started: 'crane',
   improvement_done: 'city',
   district_level: 'people',
+  crisis: 'alert',
+  quake: 'alert',
+  insurance_paid: 'heart',
 };
 
 /** Docked side panel with every notification, newest first. Never covers the screen. */

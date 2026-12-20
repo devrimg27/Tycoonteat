@@ -1804,3 +1804,155 @@ export const HOLDING = {
   /** Each star: units sell for +1 % (paid when the sale closes). */
   salePriceBpPerStar: 100,
 } as const;
+
+// ---------------------------------------------------------------------------
+// Property cycle, crises and insurance (hazards.ts)
+// ---------------------------------------------------------------------------
+
+/**
+ * Each company's housing market runs through its own cycle (bottom, rise, peak, fall), rolled from
+ * its seed when the game starts. Prices and demand follow a triangle wave around their level.
+ */
+export const CYCLE = {
+  /** Game days of one full cycle. */
+  periodDays: [150, 240],
+  /** How far prices (sale and land) rise at the peak and fall at the bottom. */
+  priceAmpBp: [800, 1_500],
+  /** How far monthly demand rises at the peak and falls at the bottom. */
+  demandAmpBp: [1_500, 2_500],
+} as const;
+
+/** Phases of the property cycle, from the bottom up and back. */
+export const CYCLE_PHASES = ['bottom', 'rise', 'peak', 'fall'] as const;
+
+/** Crisis kinds. An earthquake strikes once; the others last a while. */
+export const CRISIS_KINDS = ['earthquake', 'materials', 'rates'] as const;
+
+/** Seismic risk of a province, for earthquakes and their insurance (DASK). */
+export const SEISMIC_RISKS = ['low', 'medium', 'high'] as const;
+
+/**
+ * Provinces on or near the big fault lines (North and East Anatolian faults, the Aegean grabens)
+ * and provinces far from them. Every other province is medium. Game design drawn from public
+ * hazard maps, not an official zoning.
+ */
+export const SEISMIC = {
+  high: [
+    'istanbul',
+    'kocaeli',
+    'sakarya',
+    'duzce',
+    'bolu',
+    'yalova',
+    'bursa',
+    'balikesir',
+    'canakkale',
+    'tekirdag',
+    'izmir',
+    'manisa',
+    'aydin',
+    'denizli',
+    'mugla',
+    'afyonkarahisar',
+    'burdur',
+    'isparta',
+    'kutahya',
+    'bilecik',
+    'erzincan',
+    'bingol',
+    'mus',
+    'van',
+    'elazig',
+    'malatya',
+    'kahramanmaras',
+    'adiyaman',
+    'hatay',
+    'osmaniye',
+    'tokat',
+    'amasya',
+    'tunceli',
+    'hakkari',
+  ],
+  low: [
+    'konya',
+    'karaman',
+    'aksaray',
+    'nigde',
+    'nevsehir',
+    'kirsehir',
+    'sinop',
+    'rize',
+    'trabzon',
+    'artvin',
+    'giresun',
+    'ordu',
+    'zonguldak',
+    'bartin',
+    'kirklareli',
+    'edirne',
+    'mardin',
+    'sanliurfa',
+    'batman',
+    'kilis',
+    'siirt',
+    'sirnak',
+    'bayburt',
+    'gumushane',
+  ],
+} as const;
+
+/**
+ * Crises come without warning. The first one comes after firstDelayDays, each next one gapDays
+ * after the one before (so one or two a game year).
+ */
+export const CRISES = {
+  firstDelayDays: [90, 200],
+  gapDays: [360, 720],
+  /** Relative chance of each kind. */
+  weights: { earthquake: 4, materials: 3, rates: 3 },
+  /** Malzeme krizi: construction and big investments cost more while it lasts. */
+  materials: { costBp: [2_000, 4_000], days: [30, 90] },
+  /** Faiz şoku: new loans cost more and buyers and tenants are fewer while it lasts. */
+  rates: { loanRateBp: [500, 1_000], demandCutBp: [2_000, 3_500], days: [60, 120] },
+  earthquake: {
+    /** Magnitude × 10 (5.5 to 7.5). */
+    magnitude: [55, 75],
+    /** Which opened province it strikes: weighted by seismic risk. */
+    provinceWeight: { low: 1, medium: 2, high: 4 },
+    /**
+     * Chance (bp) a building is damaged lightly, heavily or collapses, by magnitude band (the
+     * first band whose upTo is at least the magnitude).
+     */
+    bands: [
+      { upTo: 62, light: 3_000, heavy: 500, collapse: 0 },
+      { upTo: 69, light: 4_000, heavy: 1_500, collapse: 300 },
+      { upTo: 75, light: 4_000, heavy: 3_000, collapse: 1_000 },
+    ],
+    /** Heavy damage and collapse are this much likelier (bp) by the building's quality. */
+    qualityFactorBp: { economy: 15_000, standard: 10_000, premium: 7_000, luxury: 5_000 },
+    /** Repair cost as a share of the value: light and heavy (ranges); a collapse loses it all. */
+    lightBp: [500, 1_200],
+    heavyBp: [2_500, 4_500],
+    /** A damaged site: the share of the work done that is lost, and the days the work stops. */
+    siteLossBp: { light: 1_000, heavy: 3_000, collapse: 6_000 },
+    siteDelayDays: { light: [5, 10], heavy: [20, 45], collapse: [45, 90] },
+  },
+} as const;
+
+export const INSURANCE = {
+  /**
+   * SGK: every worker is insured; the employer's premium is part of the labour cost (already in
+   * the construction cost). Shown as its own line.
+   */
+  sgk: { labourShareBp: 3_500, employerRateBp: 2_250 },
+  /** İş kazası: chance per project; the work stops for an inspection, SGK pays the worker. */
+  accident: { chanceBp: 800, delayDays: [2, 6] },
+  /** DASK: earthquake insurance of a building's company-held units, for a year. */
+  dask: { rateBp: { low: 30, medium: 60, high: 100 }, termDays: 360, deductibleBp: 1_000 },
+  /**
+   * Şantiye all-risk: bought when construction starts, pays physical site losses (rock, boulder,
+   * a subcontractor walking off, earthquake damage) less the deductible. Price risk (rebar) is
+   * not covered. Cheaper with a better soil survey.
+   */
+  allRisk: { rateBp: { none: 300, cheap: 200, detailed: 100 }, deductibleBp: 1_000 },
+} as const;

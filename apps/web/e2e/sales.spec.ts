@@ -1,7 +1,8 @@
 /**
  * Part 6 end to end.
  * 1. New game → buy a plot → design → build → sell every unit → the profit is positive and equals
- *    what packages/economy predicts for that design, less the site events that really happened.
+ *    what packages/economy predicts for that design at the market of the day the units were
+ *    listed (the property cycle moves prices), less the site events that really happened.
  * 2. Sales office: open it, hire an agent, let buyers arrive, negotiate with a walk-in buyer.
  * 3. Bank: take a loan and repay it early.
  */
@@ -22,6 +23,7 @@ import {
   bankOffer,
   baseCostPerM2,
   currentEvent,
+  marketDistrict,
   newGame,
   startBuyerTalk,
   takeLoan,
@@ -70,7 +72,7 @@ test('new game → buy plot → design → build → sell all → profit matches
   const district = bought.districts[owned.districtId]!;
   // Construction costs follow the shared rebar and cement prices, which the server ticks every
   // ten seconds: the project was priced on the market of one of the two reads around its start.
-  const previewOf = (mix: Record<UnitType, number>, market: GameState) =>
+  const previewOf = (mix: Record<UnitType, number>, market: GameState, demand = district.demand) =>
     projectPreview({
       mix,
       // A weekend building fair running on the server's real day cuts the cost per m².
@@ -80,7 +82,7 @@ test('new game → buy plot → design → build → sell all → profit matches
       amenities: [],
       plannedSoil: 'firm',
       landownerShareBp: 0,
-      demand: district.demand,
+      demand,
       unitsOnSale: NONE,
       targetBuyer: 'family',
       saleMode: 'hold',
@@ -92,10 +94,10 @@ test('new game → buy plot → design → build → sell all → profit matches
   expect(await closeMilestones(page, 'İlk projen başladı!')).toEqual(['İlk projen başladı!']);
   const started = await savedState(page);
   const project = Object.values(started.projects)[0]!;
-  const candidates = [previewOf(project.mix, bought), previewOf(project.mix, started)];
-  const expected = candidates.find((c) => c.cost === project.cost);
-  expect(expected?.cost).toBe(project.cost);
-  if (expected === undefined) throw new Error('project cost matches neither market');
+  const candidates = [bought, started];
+  const costMarket = candidates.find((m) => previewOf(project.mix, m).cost === project.cost);
+  expect(costMarket).toBeDefined();
+  if (costMarket === undefined) throw new Error('project cost matches neither market');
 
   // Closed until the building is finished, then every unit is listed from the project page.
   const hash = page.url().slice(page.url().indexOf('#'));
@@ -103,6 +105,13 @@ test('new game → buy plot → design → build → sell all → profit matches
   await closeMilestones(page, 'İlk binan tamamlandı!');
   await expect(page.getByText('Tamamlandı').first()).toBeVisible();
   await page.getByRole('button', { name: 'Boştakileri sat' }).click();
+  // Sale prices are set at listing, at that day's market (with the company's property cycle).
+  const listed = await savedState(page);
+  const expected = previewOf(
+    project.mix,
+    costMarket,
+    marketDistrict(listed, owned.districtId).demand,
+  );
   // The server clock runs on: a listed unit may already have sold by the time the table is read.
   await expect(page.locator('tbody tr').filter({ hasText: /Satışta|Satıldı/ })).toHaveCount(
     expected.saleUnits,

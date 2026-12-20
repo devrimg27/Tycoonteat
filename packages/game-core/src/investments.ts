@@ -33,6 +33,7 @@ import {
   starredIncome,
 } from '@tycoon/economy';
 import { daysToMs } from './clock';
+import { crisisCost } from './hazards';
 import { GameError } from './errors';
 import { findDistrict, findProvince, type ProvinceInfo } from './geo/provinces';
 import { allocateId } from './ids';
@@ -63,12 +64,15 @@ export function facilityQuote(
 ): { cost: bigint; monthlyIncome: bigint; buildDays: number } {
   const owned = facilitiesOf(state, kind);
   return {
-    cost: researchedFacilityCost(
-      eventFacilityCost(
-        investmentCost(kind, owned, constructionCostIndexBp(state.market)),
-        currentEvent(state),
+    cost: crisisCost(
+      state,
+      researchedFacilityCost(
+        eventFacilityCost(
+          investmentCost(kind, owned, constructionCostIndexBp(state.market)),
+          currentEvent(state),
+        ),
+        state.research.levels,
       ),
-      state.research.levels,
     ),
     monthlyIncome: starredIncome(investmentMonthlyIncome(kind, owned), state.holding.stars),
     buildDays: investmentBuildDays(kind),

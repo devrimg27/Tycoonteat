@@ -70,6 +70,8 @@ const OPERATING: readonly CashFlow[] = [
   'season_reward',
   'brand_bonus',
   'research',
+  'insurance',
+  'insurance_payout',
   'land',
   'survey',
   'construction',
@@ -204,6 +206,8 @@ const EXPENSES: readonly Flow[] = [
   'protests',
   'fines',
   'development',
+  'insurance',
+  'insurance_payout',
 ];
 
 /** Income statement of a period. */

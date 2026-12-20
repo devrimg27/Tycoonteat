@@ -10,7 +10,7 @@ import {
   startProject,
   type GameState,
 } from '../src/index';
-import { DAY, noRivals, richGame } from './helpers';
+import { DAY, flatMarket, noRivals, richGame } from './helpers';
 
 /**
  * A scripted, profitable company: every 25 days it buys two market plots, fills them with family
@@ -18,7 +18,7 @@ import { DAY, noRivals, richGame } from './helpers';
  * gain over 400 days with the given boosts bought for good at the start.
  */
 function gain(products: string[]): bigint {
-  let s: GameState = noRivals(richGame(5));
+  let s: GameState = flatMarket(noRivals(richGame(5)));
   for (const id of products) s = grantProduct(s, id);
   const start = netWorth(s).total;
   for (let round = 0; round < 16; round++) {

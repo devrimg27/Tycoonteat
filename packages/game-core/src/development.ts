@@ -15,6 +15,9 @@ import {
   improvementCost,
   improvementSpec,
   isImprovementKind,
+  applyBp,
+  moodDemand,
+  type MarketMood,
   nextLevelPoints,
   type ActiveSource,
   type EventKind,
@@ -23,6 +26,7 @@ import {
 import { GameError, mustFind } from './errors';
 import { allocateId } from './ids';
 import { withEntries } from './ledger';
+import { moodAt, neutralMood } from './mood';
 import { currentEvent } from './seasons';
 import type { DevSource, District, GameState, InboxMessage } from './types';
 
@@ -65,23 +69,41 @@ export function longRunPopulation(district: District): number {
 
 /**
  * The district as its market stands at `atMs`: demand after population and level, land after the
- * level. An undeveloped district is returned as it is.
+ * level, then prices and demand moved by the market's mood (the property cycle and crises).
  */
-export function marketDistrictAt(district: District, atMs: number, msPerGameDay: number): District {
-  if (district.dev.length === 0) return district;
-  const level = districtLevel(district, atMs);
-  const population = populationAt(district, atMs, msPerGameDay);
+export function marketDistrictAt(
+  district: District,
+  atMs: number,
+  msPerGameDay: number,
+  mood: MarketMood = { priceBp: 10_000, demandBp: 10_000 },
+): District {
+  let market = district;
+  if (district.dev.length > 0) {
+    const level = districtLevel(district, atMs);
+    const population = populationAt(district, atMs, msPerGameDay);
+    market = {
+      ...district,
+      landBasePricePerM2: developedLandPrice(district.landBasePricePerM2, level),
+      demand: developedDemand(district.demand, district.basePopulation, population, level),
+    };
+  }
+  if (neutralMood(mood)) return market;
   return {
-    ...district,
-    landBasePricePerM2: developedLandPrice(district.landBasePricePerM2, level),
-    demand: developedDemand(district.demand, district.basePopulation, population, level),
+    ...market,
+    landBasePricePerM2: applyBp(market.landBasePricePerM2, mood.priceBp),
+    demand: moodDemand(market.demand, mood),
   };
 }
 
 /** The district's market now. */
 export function marketDistrict(state: GameState, districtId: string): District {
   const district = mustFind(state.districts, districtId, 'District');
-  return marketDistrictAt(district, state.nowMs, state.msPerGameDay);
+  return marketDistrictAt(
+    district,
+    state.nowMs,
+    state.msPerGameDay,
+    moodAt(state.hazards, state.nowMs, state.msPerGameDay),
+  );
 }
 
 /** A district with one more development source. */
@@ -157,7 +179,7 @@ export function districtDevelopment(state: GameState, districtId: string): Distr
     basePopulation: district.basePopulation,
     population: populationAt(district, state.nowMs, state.msPerGameDay),
     longRunPopulation: longRunPopulation(district),
-    market: marketDistrictAt(district, state.nowMs, state.msPerGameDay).demand,
+    market: marketDistrict(state, districtId).demand,
     improvements,
   };
 }

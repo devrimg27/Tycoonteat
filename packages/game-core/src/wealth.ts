@@ -91,6 +91,9 @@ export function netWorth(state: GameState): NetWorth {
       units += price;
     }
   }
+  // Quake damage not yet repaired takes its repair cost off the buildings' value.
+  for (const damage of Object.values(state.insurance.damage)) units -= damage.repairCost;
+  if (units < 0n) units = 0n;
   const owed = receivables(state);
   const debt = outstandingDebt(state);
   const held = holdingsValue(state);

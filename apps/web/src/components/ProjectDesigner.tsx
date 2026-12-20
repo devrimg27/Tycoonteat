@@ -13,6 +13,7 @@ import {
   UNIT_TYPES,
   buildableAreaM2,
   formatTL,
+  sgkPremium,
   type Amenity,
   type UnitType,
 } from '@tycoon/economy';
@@ -265,6 +266,7 @@ function DesignForm({ state, plot }: { state: GameState; plot: Plot }) {
         </div>
         <dl className="rows preview-rows">
           <PreviewRow label={tr.design.cost} id="cost" value={formatTL(preview.cost)} />
+          <PreviewRow label={tr.design.sgk} id="sgk" value={formatTL(sgkPremium(preview.cost))} />
           <PreviewRow
             label={tr.design.duration}
             id="duration"

@@ -3,6 +3,7 @@
  * debt limit and the rate. Loans are bullet loans with simple interest: principal and interest are
  * due at maturity (an event in advance()) or on early repayment.
  */
+import { crisisLoanRateBp } from './hazards';
 import { withEntries } from './ledger';
 import {
   LOANS,
@@ -47,7 +48,7 @@ export function bankOffer(state: GameState): BankOffer {
   const limit = debtLimit(score, netWorth(state).total);
   return {
     score,
-    rateBp: loanRateBp(score),
+    rateBp: loanRateBp(score) + crisisLoanRateBp(state),
     limit,
     available: limit > debt ? limit - debt : 0n,
     debt,

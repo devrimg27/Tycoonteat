@@ -237,6 +237,7 @@ export const tr = {
     readyPlots: (n: number) => `${n} arsan proje bekliyor`,
   },
   design: {
+    sgk: 'İçindeki SGK işveren primi',
     title: (plot: string, district: string) => `Proje tasarımı · ${plot} · ${district}`,
     back: 'Projelere dön',
     mix: 'Daire karışımı',
@@ -277,6 +278,10 @@ export const tr = {
     avgPrice: (price: string) => `ort. ${price}`,
   },
   detail: {
+    damaged: 'Hasarlı',
+    damageNotice: (level: string) =>
+      `Bina depremde hasar gördü (${level}). Onarmadan daire satamaz, kiraya veremezsin.`,
+    siteInsuranceHint: 'Kaya, taşeron kaçması ve deprem zararını %10 muafiyetle öder.',
     back: 'Projelere dön',
     phases: 'Aşamalar',
     planned: 'Planlanan bitiş',
@@ -367,6 +372,8 @@ export const tr = {
     rock: 'Kazıda kaya çıktı',
     boulder: 'Kazıda büyük kaya bloğu çıktı',
     walk_off: 'Taşeron işi bıraktı, yenisi daha pahalı',
+    accident: 'İş kazası: iş müfettiş incelemesi için durdu (SGK karşıladı)',
+    quake: 'Deprem: yapılan işin bir kısmı yıkıldı',
   } satisfies Record<SiteEventKind, string>,
   market: {
     title: 'Piyasa',
@@ -612,6 +619,8 @@ export const tr = {
       protests: 'Protesto giderleri (uzlaşma, dava)',
       fines: 'Devlet cezaları ve yasak giderleri',
       development: 'Çevre projeleri (ilçe gelişimi)',
+      insurance: 'Sigorta primleri (DASK, şantiye)',
+      insurance_payout: 'Sigorta ödemeleri',
     } satisfies Record<CashFlow, string>,
     expenses: {
       agents: 'Satış danışmanları',
@@ -625,6 +634,7 @@ export const tr = {
       protests: 'Protesto giderleri',
       fines: 'Devlet cezaları',
       development: 'Çevre projeleri',
+      insurance: 'Sigorta primleri',
     } satisfies Partial<Record<Flow, string>>,
   },
   investments: {
@@ -911,6 +921,15 @@ export const tr = {
     seasonTier: (tier: number) => `Sezon yolunda ${tier}. seviyeye ulaştın; ödüllerin hesabında.`,
     researchDone: (branch: string, level: number) =>
       `Ar-Ge tamamlandı: ${branch} ${level}. seviye. Etkisi bundan sonraki işlerinde geçerli.`,
+    crisisMaterials: (pct: string, days: number) =>
+      `Malzeme krizi! İnşaat ve yatırım maliyetleri ${days} gün boyunca ${pct} arttı; süren şantiyeler kalan işin farkını ödedi.`,
+    crisisRates: (pct: string, days: number) =>
+      `Faiz şoku! Yeni kredilerin faizi ${days} gün boyunca ${pct} puan arttı; alıcı ve kiracı azaldı.`,
+    quake: (province: string, magnitude: string, damaged: number, loss: string) =>
+      damaged === 0
+        ? `${province}'da ${magnitude} büyüklüğünde deprem. Binalarına ve şantiyelerine zarar gelmedi.`
+        : `${province}'da ${magnitude} büyüklüğünde deprem! ${damaged} bina ya da şantiye hasar gördü, toplam zarar ${loss}.`,
+    insurancePaid: (amount: string) => `Sigorta ödedi: ${amount} hesabına yattı.`,
     holdingFounded: (stars: number, worth: string) =>
       `Holding kuruldu (${stars}. yıldız)! Eski şirketin ${worth} servetle kapandı; yeni şirketin ₺10 Mn ile başlıyor.`,
     seasonPass: (season: number) =>
@@ -988,6 +1007,7 @@ export const tr = {
       management: 'Yönetim',
       account: 'Hesap',
       research: 'Ar-Ge ve Holding',
+      risk: 'Risk ve sigorta',
     },
     staff: 'Yöneticiler',
     noStaff: 'Henüz yöneticin yok. Aday arayıp işe al; tekrar eden işleri onlar yapsın.',
@@ -1283,6 +1303,10 @@ export const tr = {
     MIX_TOO_LARGE: 'Daireler arsanın inşaat alanına sığmıyor.',
     INVALID_MIX: 'En az bir daire ekle.',
     UNIT_NOT_AVAILABLE: 'Bu daire artık müsait değil.',
+    UNIT_DAMAGED: 'Bina depremde hasar gördü: önce onar.',
+    NOT_DAMAGED: 'Bu binada onarılacak deprem hasarı yok.',
+    ALREADY_INSURED: 'Bu sigorta zaten yürürlükte.',
+    NOTHING_TO_INSURE: 'Bu binada sigortalanacak dairen yok.',
     UNIT_NOT_BUILT: 'Daire henüz bitmedi.',
     OPEN_DEFECT: 'Önce kusuru onar ya da açıklayarak ilana çıkar.',
     OFFICE_OPEN: 'Bu projede satış ofisi zaten açık.',
@@ -1344,6 +1368,61 @@ export const tr = {
     STORE_FAILED: 'Mağaza açılamadı. Biraz sonra tekrar dene.',
     AD_FAILED: 'Reklam şu an gösterilemedi. Biraz sonra tekrar dene.',
     generic: 'İşlem yapılamadı.',
+  },
+  risk: {
+    cycle: {
+      title: 'Konut piyasası döngüsü',
+      phases: { bottom: 'Dip', rise: 'Yükseliş', peak: 'Zirve', fall: 'Düşüş' },
+      price: 'Fiyatlar',
+      demand: 'Talep',
+      next: 'Sonraki evre',
+      days: (n: number) => `${n} gün`,
+      hint: {
+        bottom: 'Fiyatlar dipte: arsa ve inşaat için iyi zaman, satmak için kötü.',
+        rise: 'Piyasa ısınıyor: bugün başlayan proje zirveye yakın bitebilir.',
+        peak: 'Fiyatlar zirvede: elindeki daireleri satmanın tam zamanı.',
+        fall: 'Piyasa soğuyor: satışları hızlandır, yeni arsada temkinli ol.',
+      },
+    },
+    crisis: {
+      title: 'Krizler ve depremler',
+      none: 'Şu an süren bir kriz yok. Krizler haber vermeden gelir.',
+      kinds: { materials: 'Malzeme krizi', rates: 'Faiz şoku' },
+      materials: (pct: string) => `İnşaat ve yatırım maliyeti ${pct} fazla.`,
+      rates: (rate: string, cut: string) =>
+        `Kredi faizi ${rate} puan yüksek, alıcı ve kiracı ${cut} az.`,
+      hint: 'Deprem, malzeme krizi ve faiz şoku uyarısız gelir. Sigorta ve nakit yedeği seni korur.',
+    },
+    quakes: {
+      title: 'Son depremler',
+      none: 'Henüz deprem olmadı.',
+      row: (province: string, size: string) => `${province} · ${size}`,
+      noDamage: 'Hasar yok.',
+      damage: (n: number, loss: string, paid: string) =>
+        `${n} hasar · zarar ${loss} · sigorta ${paid}`,
+    },
+    dask: {
+      title: 'DASK (deprem sigortası)',
+      intro:
+        'Binadaki satılmamış ve kiradaki dairelerini bir yıl korur. Depremde hasar hemen onarılır, sigorta zararı %10 muafiyetle öder. Sigortasız hasarlı binada daire satılamaz ve kiraya verilemez.',
+      none: 'Sigortalanacak binan yok: önce bir proje bitir.',
+      risk: { high: 'Yüksek deprem riski', medium: 'Orta deprem riski', low: 'Düşük deprem riski' },
+      value: (v: string) => `Değer ${v}`,
+      buy: (premium: string) => `DASK yaptır · ${premium}`,
+      renew: (premium: string) => `Yenile · ${premium}`,
+      left: (days: number) => `DASK: ${days} gün`,
+      damaged: { light: 'Hafif hasar', heavy: 'Ağır hasar', collapse: 'Yıkıldı' },
+      repair: (cost: string) => `Onar · ${cost}`,
+    },
+    site: {
+      title: 'Şantiye sigortası (all-risk)',
+      intro:
+        'İnşaat bitene kadar kaya, taşeron kaçması ve deprem zararlarını %10 muafiyetle öder. Demir fiyatı artışını ödemez. Zemin etüdü yaptırdıysan daha ucuzdur.',
+      none: 'Süren inşaatın yok.',
+      buy: (premium: string) => `Sigortala · ${premium}`,
+      insured: (paid: string) => `Sigortalı · ödenen ${paid}`,
+      sgk: 'İşçilerin SGK primi inşaat maliyetinin içindedir; iş kazasında SGK öder, sana yalnız zaman kaybettirir.',
+    },
   },
   research: {
     title: 'Ar-Ge ağacı',

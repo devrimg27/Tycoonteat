@@ -1548,3 +1548,81 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web e2e
 cd apps/web && pnpm android:debug
 ```
+
+## Part 20 — Crises, property cycle and insurance
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Economy** (`packages/economy/src/hazards.ts`; numbers in `CYCLE`, `CRISES`, `SEISMIC` and
+  `INSURANCE` of `economy.config.ts`):
+  - a property cycle per player (seeded triangle wave, period 150–240 days, price swing 8–15 %,
+    demand swing 15–25 %), starting at the neutral point and rising;
+  - surprise crises, the first after 90–200 days, then every 360–720 days: materials shock
+    (+20–40 % building cost for 30–90 days), rate shock (loan rate +5–10 points, demand −20–35 %
+    for 60–120 days) and earthquakes (province picked by seismic risk, magnitude, light / heavy
+    damage or collapse per building, lost work on sites);
+  - SGK employer premium (shown, already part of the cost), work accidents (8 % chance, 2–6 days of
+    delay), DASK premium 0,3 / 0,6 / 1 % of value a year by risk, site all-risk 3 / 2 / 1 % of
+    cost by survey, payout with 10 % deductible capped at the insured value.
+- **Game-core** (`hazards.ts`, `mood.ts`, schema 15):
+  - the cycle and running crises feed the district market, build costs and the loan rate;
+  - crises in the event queue (`strikeCrisis`); quake damage per building blocks selling and
+    renting until repaired (`repairDamage`), heavy damage evicts tenants whose rent is settled up
+    to the quake; DASK repairs at once and pays; all-risk pays lost site work and accidents;
+  - three new intents (`insureBuilding`, `insureSite`, `repairDamage`), ledger flows `insurance`
+    and `insurance_payout`, damage subtracted from net worth, save migration 14 → 15;
+  - fixed a latent determinism bug: manager decisions now see the developed districts, so a split
+    advance matches a one-shot advance.
+- **Server:** a local import starts with fresh crises and no insurance.
+- **Web:** Şirketim → **Risk ve sigorta** tab: cycle card (phase, position, days to next phase),
+  running crises and the last quakes, DASK per building (buy, renew, damage, repair) and site
+  all-risk per running site. Project page: site insurance, damage notice with repair, "Hasarlı"
+  tag on units. Designer: SGK row. Inbox messages for crises, quakes and insurance payouts.
+
+**Tests**
+
+| Package            | Result                               |
+| ------------------ | ------------------------------------ |
+| packages/economy   | 366 passed                           |
+| packages/game-core | 405 passed                           |
+| apps/server        | 105 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 196 passed                           |
+| Playwright e2e     | 114 passed (57 tests × 2 sizes)      |
+
+- New test files: `economy/test/hazards.test.ts`, `game-core/test/hazards.test.ts`,
+  `web/test/risk.test.tsx`, `e2e/risk.spec.ts`.
+- The 5.000-unit benchmark (now with a quake inside) has a median of about 35–46 ms under the
+  parallel coverage run (limit 50 ms).
+
+**Coverage:** packages/economy 100 % statements, functions and lines, 99.9 % branches.
+packages/game-core 100 % statements, functions and lines, 99.2 % branches.
+
+**Screenshots** (`reports/part-20/`, `1280x720` and `844x390`, checked visually):
+
+- `sirketim-sigorta-*`: the risk tab with the cycle, no crisis yet, DASK and site offers;
+- `sirketim-sigortali-*`: the same tab with DASK and all-risk bought;
+- `proje-santiye-sigortasi-*`: site insurance on the project page;
+- `sirketim-kriz-*`: the tab after the first crisis struck;
+- `proje-tasarim-sgk-*`: the SGK row in the designer.
+
+**Known limits**
+
+- Quakes do not damage big investments (facilities).
+- Evicted tenants do not come back by themselves; the units must be rented again after repair.
+- Damage is kept per building, not per unit.
+- The benchmark is close to its limit when all packages run coverage in parallel.
+- The crisis gap was tuned to 360–720 days and the cycle starts neutral so new players are not
+  hit at once.
+- The project preview uses today's market, not future cycle moves.
+- Importing a local save clears insurance.
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+cd apps/web && pnpm android:debug
+```

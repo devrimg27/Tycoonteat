@@ -53,6 +53,7 @@ import {
 import { daysToMs } from './clock';
 import { collectIncome } from './accounts';
 import { districtLevel, marketDistrict } from './development';
+import { crisisCost, inDamagedBuilding, withAccident } from './hazards';
 import { GameError, mustFind } from './errors';
 import { allocateId } from './ids';
 import { withEntries, type Flow } from './ledger';
@@ -206,9 +207,12 @@ export function plannedSoil(plot: Plot): SoilType {
 function costInput(state: GameState, plot: Plot, input: StartProjectInput) {
   return {
     mix: input.mix,
-    baseCostPerM2: researchedBuildCost(
-      eventBuildCost(baseCostPerM2(state), currentEvent(state)),
-      state.research.levels,
+    baseCostPerM2: crisisCost(
+      state,
+      researchedBuildCost(
+        eventBuildCost(baseCostPerM2(state), currentEvent(state)),
+        state.research.levels,
+      ),
     ),
     quality: input.quality,
     subcontractor: SUBCONTRACTOR_PROFILES[input.subcontractor],
@@ -303,7 +307,7 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
   // A site chief in the district supervises the site: shorter delays and fewer hidden defects.
   const chief = managerIn(state.managers, plot.districtId, 'site_chief');
   const chiefLevel = chief === null ? null : chief.level;
-  const rolled = supervisedSiteEvents(
+  const supervised = supervisedSiteEvents(
     rollSiteEvents(rng, {
       plannedDays: durationDays,
       buildingCost: cost.building,
@@ -315,6 +319,8 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
     }),
     chiefLevel,
   );
+  // A work accident comes from the hazards' own generator, so it never shifts the other rolls.
+  const { events: rolled, hazards } = withAccident(state.hazards, supervised, durationDays);
   const siteEvents: ProjectSiteEvent[] = rolled.map((event) => ({
     kind: event.kind,
     atMs: state.nowMs + daysToMs(state, event.wallDay),
@@ -421,6 +427,7 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
   return {
     ...next,
     rngState: rng.state(),
+    hazards,
     units,
     inbox: [...next.inbox, message],
     projects: { ...next.projects, [projectId]: project },
@@ -434,6 +441,9 @@ function availableUnit(state: GameState, unitId: string): Unit {
   const unit = mustFind(state.units, unitId, 'Unit');
   if (unit.status !== 'unsold') {
     throw new GameError('UNIT_NOT_AVAILABLE', `Unit ${unitId} is not available`);
+  }
+  if (inDamagedBuilding(state, unit)) {
+    throw new GameError('UNIT_DAMAGED', `Unit ${unitId} stands in a building to repair first`);
   }
   return unit;
 }
@@ -562,6 +572,9 @@ export function rentUnit(state: GameState, unitId: string, premiumBp = 0): GameS
   }
   if (unit.status !== 'unsold') {
     throw new GameError('UNIT_NOT_AVAILABLE', `Unit ${unitId} is not available to rent`);
+  }
+  if (inDamagedBuilding(state, unit)) {
+    throw new GameError('UNIT_DAMAGED', `Unit ${unitId} stands in a building to repair first`);
   }
   const quote = rentQuote(state, unit, premiumBp);
   const startMs = state.nowMs + quote.vacancyDays * state.msPerGameDay;

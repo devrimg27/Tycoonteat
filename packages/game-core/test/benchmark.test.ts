@@ -20,7 +20,12 @@ const REAL_DAY_MS = 24 * 60 * 60 * 1_000;
  * seeded site events, hidden defects and one project that lists its units on completion.
  */
 function largeCompany(): GameState {
-  let s = richGame(42);
+  // No crisis while the company is set up; they strike all through the measured window.
+  const game = richGame(42);
+  let s: GameState = {
+    ...game,
+    hazards: { ...game.hazards, nextCrisisAtMs: Number.MAX_SAFE_INTEGER },
+  };
   const template = Object.values(s.plots)[0]!;
   const tiers: SubcontractorTier[] = ['premium', 'standard', 'cheap', 'standard'];
   // Eight large plots, 625 one-bedroom units each.
@@ -67,7 +72,7 @@ function largeCompany(): GameState {
       for (const id of p.unitIds.slice(0, 300)) s = sellUnit(s, id);
     }
   }
-  return s;
+  return { ...s, hazards: { ...s.hazards, nextCrisisAtMs: s.nowMs + 30 * 60_000 } };
 }
 
 describe('benchmark', () => {
@@ -98,7 +103,9 @@ describe('benchmark', () => {
     expect(Object.values(result.units).filter((u) => u.status === 'sold').length).toBeGreaterThan(
       500,
     );
-    expect(pendingIncome(result)).toBeGreaterThan(0n);
+    // Rent was earned; earthquakes over the decades end leases, so some may stand empty by now.
+    expect(pendingIncome(result) + (result.ledger.total.rent ?? 0n)).toBeGreaterThan(0n);
+    expect(result.hazards.quakes.length).toBeGreaterThan(0);
     const t1 = performance.now();
     collectIncome(result);
     console.log(`collectIncome(5,000 units): ${(performance.now() - t1).toFixed(2)} ms`);

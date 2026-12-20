@@ -192,6 +192,46 @@ clock to the real clock when it is created or imported. Challenge games have non
   - Market positions (FX, commodities, shares) must be sold and running tenders finished first.
   - Challenge games have neither Ar-Ge nor holding. A local save brings in neither.
 
+## Crises, property cycle and insurance
+
+Shown in Şirketim → Risk ve sigorta. Crises come without warning from each company's own seeded
+generator, so they never change any other roll.
+
+- **Property cycle** (per company): a wave of 150–240 game days, rolled from the seed. It goes
+  bottom → rise → peak → fall. At the peak, sale and land prices are 8–15 % higher and monthly
+  demand is 15–25 % higher. At the bottom they are that much lower. A new company starts at the
+  neutral point, rising. The tab shows the phase, today's price and demand against the long-run
+  level, and the days to the next phase.
+- **Crises**: the first comes 90–200 game days after the start, then one every 360–720 game
+  days. Each crisis is an earthquake (40 %), a materials crisis (30 %) or an interest-rate shock
+  (30 %).
+  - Materials crisis: construction and big investments cost 20–40 % more for 30–90 days. Sites
+    already running pay the extra on the work still to do.
+  - Interest-rate shock: new loans cost 5–10 points more, and buyers and tenants are 20–35 %
+    fewer, for 60–120 days.
+  - Earthquake: magnitude 5,5–7,5. It strikes one of the company's opened provinces, riskier
+    provinces more often (high 4 : medium 2 : low 1).
+    - Each building there may get light, heavy or collapse damage. Stronger quakes and weaker
+      quality make damage likelier.
+    - The loss is a share of the value of the company's own units (unsold or let).
+    - Heavy damage and collapse end leases; the rent is paid up to the quake.
+    - Sites lose 10 / 30 / 60 % of the work done and stop for 5–10 / 20–45 / 45–90 days.
+- **Insurance**:
+  - SGK: every worker's premium is part of the construction cost and is shown on its own line in
+    the project design. A work accident (8 % of projects) stops the work for 2–6 days; SGK pays
+    the worker, so it costs only time.
+  - DASK: a year's earthquake insurance on a building's company-held units. It costs
+    0,3 / 0,6 / 1 % of their value by seismic risk and can be renewed in its last 30 days.
+    - With DASK, damage is repaired at once and the policy pays the loss less 10 %, up to the
+      insured value.
+    - Without DASK, the damage stays. The building's units cannot be sold or let until the player
+      pays for the repair, and the repair cost comes off net worth.
+  - Şantiye all-risk: bought for a site under construction; it covers the site until completion.
+    It costs 3 / 2 / 1 % of the project cost (no survey / cheap survey / detailed survey). It pays
+    rock, boulder, subcontractor walk-off and earthquake losses less 10 %. It does not pay rebar
+    price jumps.
+- A local save brings in no insurance; the server rolls its crises again from the seed.
+
 ## Fairness
 
 - **No paid random rewards** (no loot boxes, no gacha).
@@ -200,6 +240,9 @@ clock to the real clock when it is created or imported. Challenge games have non
   player.
 - **Ar-Ge is paid only with game money and time**; gold only shortens it. Holding stars affect
   only the player's own company.
+- **Crises are the same kind of luck for everyone**: each company's crises and cycle come from
+  its own seed, so no player can cause or skip another's. Insurance is bought only with game
+  money.
 
 ## Revenue model (Mağaza)
 

@@ -21,6 +21,7 @@ import {
   researchDays,
   type ResearchId,
 } from '@tycoon/economy';
+import { noInsurance } from './hazards';
 import { START_CASH, START_REPUTATION_BP } from './game.config';
 import { GameError } from './errors';
 import { provinceDistricts, starterDistrictId } from './geo/provinces';
@@ -238,6 +239,7 @@ export function foundHolding(state: GameState): GameState {
     contracts: {},
     investmentTier: 1,
     facilities: {},
+    insurance: noInsurance(),
     ledger: openLedger(START_CASH),
     holding: { stars: quote.stars + 1, foundedAtMs: now },
   };
