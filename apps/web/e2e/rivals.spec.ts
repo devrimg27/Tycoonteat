@@ -233,12 +233,21 @@ test('İhaleler: a rival with a grudge answers the bid; a consortium bids togeth
   const partnerPage = await partnerContext.newPage();
   await openWithSave(partnerPage, national(quietCompany('Ortak İnşaat', 45)), undefined, '');
   const partnerToken = await token(partnerPage);
-  const s = withGrudge(quietCompany('Konsorsiyum Lideri A.Ş.', 44), AGGRESSIVE.id, 8_000);
-  await openWithSave(page, national(s), undefined, '#/piyasa/ihale');
-  // 30 s after the next consortium tender opens (a public tender opens with it).
+  // 30 s after the next consortium tender opens (a public tender opens with it). An earlier run
+  // may have moved the clock on and opened later ones, so the next interval with none yet.
+  const known = parseConsortiumBoard(
+    await (
+      await partnerPage.request.get('/api/consortium', {
+        headers: { authorization: `Bearer ${partnerToken}` },
+      })
+    ).json(),
+  ).tenders.map((t) => t.id - MEGA_TENDERS.idBase);
   const { nowMs } = await clock({});
-  const next = Math.floor(nowMs / MEGA_TENDERS.intervalMs) + 1;
-  await clock({ addMs: next * MEGA_TENDERS.intervalMs + 30_000 - nowMs });
+  const next = Math.max(Math.floor(nowMs / MEGA_TENDERS.intervalMs), ...known) + 1;
+  const at = await clock({ addMs: next * MEGA_TENDERS.intervalMs + 30_000 - nowMs });
+  // The leader's company comes in at that time, so its rival's grudge has not faded.
+  const s = withGrudge(quietCompany('Konsorsiyum Lideri A.Ş.', 44), AGGRESSIVE.id, 8_000);
+  await openWithSave(page, national(s), at.nowMs, '#/piyasa/ihale', true);
   const auth = { authorization: `Bearer ${await token(page)}` };
   await expect
     .poll(
@@ -263,7 +272,8 @@ test('İhaleler: a rival with a grudge answers the bid; a consortium bids togeth
     .toBe('open');
   await page.reload();
   // A public bid at the ceiling: the angry rival answers with a sharp one.
-  const open = page.getByTestId('open-tender').first();
+  // Earlier runs may have left other tenders open: this interval's one, by its id.
+  const open = page.locator(`[data-testid="open-tender"][data-tender-id="${pubId}"]`);
   const pub = parseTenderBoard(
     await (await page.request.get('/api/tenders', { headers: auth })).json(),
   ).tenders.find((t) => t.id === pubId)!;
@@ -271,8 +281,8 @@ test('İhaleler: a rival with a grudge answers the bid; a consortium bids togeth
   await open.getByTestId('bid-submit').click();
   await expect(open.getByTestId('your-bid')).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId('tender-targeted').first()).toContainText(AGGRESSIVE.name);
-  await page.getByTestId('tender-targeted').first().scrollIntoViewIfNeeded();
+  await expect(open.getByTestId('tender-targeted')).toContainText(AGGRESSIVE.name);
+  await open.getByTestId('tender-targeted').scrollIntoViewIfNeeded();
   await page.waitForTimeout(150);
   await page.screenshot({ path: `${OUT}/ihale-hedef-${size(info.project.name)}.png` });
   // The consortium: the leader opens it here, a second player joins with 40 % by its code.

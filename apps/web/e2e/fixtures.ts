@@ -165,15 +165,16 @@ export async function clock(body: {
 /**
  * Opens the app with `state` as this device's local save from before the server existed: the app
  * signs in as a new guest and imports it once, advanced by the time since `savedAtRealMs`. The
- * server clock is reset to real time first.
+ * server clock is reset to real time first, unless `keepClock` is set.
  */
 export async function openWithSave(
   page: Page,
   state: GameState,
   savedAtRealMs?: number,
   hash = '',
+  keepClock = false,
 ): Promise<void> {
-  await clock({ offsetMs: 0 });
+  if (!keepClock) await clock({ offsetMs: 0 });
   await page.route('**/__blank', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>blank</title>' }),
   );

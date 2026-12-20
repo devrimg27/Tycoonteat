@@ -1626,3 +1626,107 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web e2e
 cd apps/web && pnpm android:debug
 ```
+
+## Part 21 — Rival wars, consortium tenders and state trust
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Economy** (`rivalry.ts`, `stateWork.ts`; numbers in `RIVALRY`, `AUCTIONS`, `POACHING`,
+  `MEGA_TENDERS` and `STATE_WORK` of `economy.config.ts`):
+  - rival construction company finance: leverage, interest at 30 % a year plus rate shocks,
+    runway, sale value, bankruptcy;
+  - open auctions: minimum raise, rival ceilings by personality and grudge, liquidation prices;
+  - grudge that grows and fades, poaching raises, targeted tender bids, mega tender generation;
+  - state trust 0–100 from reputation, on-time public work, late work and offences; direct
+    offers 2–4× a tender, 1–3 game years, fixed 12–18 % profit; late fee 0,1 % a day (cap 10 %);
+    rush price 0,3 % of the cost a day.
+- **Game-core** (`rivalry.ts`, `rivalryEvents.ts`, `stateWork.ts`, schema 16):
+  - each rival holding runs a construction company in the company's market that buys plots in
+    3-day open auctions, builds, sells, pays interest, can go bankrupt (its plots are auctioned
+    cheaply) and is founded again 90–180 days later;
+  - the company bids in auctions (`bidPlot`); rivals answer up to their ceiling; a late bid
+    extends the end;
+  - rivals try to hire away managers of level 2+ (`matchPoach`, `declinePoach`);
+  - rival news reaches the inbox only for the start province and provinces where the company
+    holds plots;
+  - the state looks at the company every 60–120 days and offers big work to a trusted company
+    (`acceptStateOffer`, `declineStateOffer`); every contract now has a due date;
+  - an earthquake can hit running public work (lost work, delay); late delivery is fined and
+    goes on the record; `rushContract` wins the delay back;
+  - save migration 15 → 16 (rivals, auctions, contract shares and due dates, the state record).
+- **Server:**
+  - consortium tenders every 2 hours, only for consortia of 2–4 real players: invite codes,
+    shares, a single leader bid, eligibility of every member, all-or-nothing award split by
+    share (`/api/consortium/*`, migration `0007_part21.sql`);
+  - a rival with a grudge answers the company's public tender bid with a sharp targeted bid;
+  - a local import starts with no state trust.
+- **Web:**
+  - Arsalar: auction box (leader, time left, bid input, minimum bid);
+  - Zenginler → **Rakipler**: rival companies with cash, debt, plots, grudge and bankruptcies;
+  - Şirketim: the poaching card (match or let go);
+  - Piyasa → İhaleler:
+    - the targeted-bid warning and the consortium tender card (create, invite code,
+      members and shares, bid);
+    - the **Devlet güveni** card (trust meter, level, record, direct offer with accept or
+      decline);
+    - delays on running contracts with the rush button;
+  - new inbox messages.
+
+**Tests**
+
+| Package            | Result                               |
+| ------------------ | ------------------------------------ |
+| packages/economy   | 389 passed                           |
+| packages/game-core | 444 passed (+1 benchmark)            |
+| apps/server        | 111 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 215 passed                           |
+| Playwright e2e     | 124 passed (62 tests × 2 sizes)      |
+
+- New test files:
+  - `economy/test/rivalry.test.ts` and `economy/test/stateWork.test.ts`;
+  - `game-core/test/rivalry.test.ts` and `game-core/test/stateWork.test.ts`;
+  - `server/test/consortium.test.ts`;
+  - `web/test/rivals.test.tsx` and `web/test/stateWork.test.tsx`;
+  - `e2e/rivals.spec.ts`.
+
+**Coverage:**
+
+- packages/economy: 100 % statements, functions and lines; 99.9 % branches.
+- packages/game-core: 100 % statements, functions and lines; 99.1 % branches.
+
+**Screenshots** (`reports/part-21/`, `1280x720` and `844x390`, checked visually):
+
+- `arsalar-acik-artirma-*`: a rival opened an auction and leads;
+- `arsalar-onde-*`: the company leads the auction;
+- `inbox-artirma-*`: auction news in the inbox;
+- `zenginler-rakipler-*`: the Rakipler tab with an angry and a bankrupt rival;
+- `sirketim-transfer-*`: a rival's offer to a manager;
+- `ihale-hedef-*`: a rival with a grudge targeting the company's tender bid;
+- `ihale-konsorsiyum-*`: a consortium of two real players gathered by invite code;
+- `ihale-konsorsiyum-teklif-*`: the same consortium after the leader's bid;
+- `ihale-devlet-teklifi-*`: the Devlet güveni card with a direct state offer;
+- `ihale-devlet-isi-*`: the accepted state work and a delayed contract with the rush button.
+
+**Known limits**
+
+- Rival companies are simulated per player (each player has its own rivals' construction arms).
+  Consortium tenders and targeted tender bids are shared on the server.
+- No sabotage and no hostile takeovers, by design.
+- A consortium is formed for one mega tender; it breaks up when the tender closes.
+- Only earthquakes delay public work. State work can be offered only in the company's opened
+  provinces.
+- An offer left unanswered runs out after 10 days and is replaced at the state's next look.
+- In the e2e test, the on-time record is set by a test hook of the e2e server, because a browser
+  test cannot wait out years of public work. The offer itself is made by the game.
+
+**Commands**
+
+```
+pnpm install
+docker compose up -d db redis
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+cd apps/web && pnpm android:debug
+```

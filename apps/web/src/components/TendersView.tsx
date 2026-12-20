@@ -68,7 +68,7 @@ function OpenTender({
     }
   };
   return (
-    <article className="card tender-card" data-testid="open-tender">
+    <article className="card tender-card" data-testid="open-tender" data-tender-id={tender.id}>
       <div className="card-title">
         <h2>{tenderTitle(tender)}</h2>
         <span className="tag tag-yellow">

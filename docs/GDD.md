@@ -232,6 +232,56 @@ generator, so they never change any other roll.
     price jumps.
 - A local save brings in no insurance; the server rolls its crises again from the seed.
 
+## Rival wars, consortia and state trust
+
+Rival holdings fight the company over plots, managers and tenders. There is no sabotage and no
+hostile takeover. Rival moves come from their own seeded generator.
+
+- **Rival construction companies**: each rival holding runs one in the company's market. It
+  buys plots, builds for 150–270 game days and sells at a margin of 18–25 %. It borrows 25–75 %
+  of the cost at 30 % a year, plus any interest-rate shock.
+  - When its cash cannot cover the interest, it goes bankrupt. Its plots are auctioned at
+    55–75 % of what it paid.
+  - The holding founds a new company 90–180 days later.
+- **Open plot auctions**: a rival that wants a plot opens a 3-day auction.
+  - A bid must beat the leader by 5 % (at least ₺10.000).
+  - A bid in the last day moves the end to one day after it.
+  - The rival bids up to its own ceiling: 100–140 % of the opening price by personality, more
+    when it holds a grudge.
+- **Grudge**:
+  - Outbidding a rival adds 20 points; keeping a manager it wanted adds 10 points.
+  - Grudge fades by 0,2 points a day.
+  - From 30 points on, the rival targets the company in public tenders: it answers the company's
+    bid with a sealed bid at 86–94 % of the estimate.
+- **Poaching**: every 90–180 days a rival offers one of the company's managers of level 2 or
+  more a 20–50 % raise. The company has 7 days to match the salary or let the manager go. With
+  no answer the manager leaves.
+- **Consortium tenders** (server): every 2 hours a mega project opens (city hospital, stadium,
+  airport terminal, metro station; 40.000–120.000 m²).
+  - Only a consortium of 2–4 real players can bid; they join with a 6-letter invite code.
+  - Each member takes at least 10 %; the leader keeps the rest.
+  - The leader bids once for all. Every member must be allowed to bid and able to pay its share.
+  - The cost, the bid and the payment are split by share; the last member takes what rounding
+    leaves.
+- **State trust** (İhaleler → Devlet güveni): a score of 0–100.
+  - Reputation above 50 % gives up to 40 points (1 point per percent).
+  - Each public contract delivered on time adds 8 points, up to 40.
+  - A clean record gives 20 points.
+  - Each late delivery takes 10 points; each offence caught takes 25 points.
+  - Every 60–120 game days the state looks at the company. At 50 points or more it offers big
+    work directly, without a tender. At 75 or more the offer can be its biggest work (city
+    hospital, stadium, airport terminal, metro station).
+  - An offer is 2–3× (at 75 or more, 3–4×) a normal tender's size and lasts 1–3 game years.
+    Its price is today's cost plus a fixed 12–18 % profit. The company has 10 days to accept,
+    paying the cost now, or to decline.
+  - A banned company gets no offers.
+- **Late work**: an earthquake in a contract's province can hit public work.
+  - The company loses part of the work done, and the work is delayed; the due date stays.
+  - Late delivery is fined 0,1 % of the price for each late day, up to 10 %, and lowers trust.
+  - Extra crews can win the delay back: 0,3 % of the cost for each day. The work is then done
+    by the due date, or at once if that has passed.
+- A local save brings in no state trust; public work is awarded only on the server.
+
 ## Fairness
 
 - **No paid random rewards** (no loot boxes, no gacha).
