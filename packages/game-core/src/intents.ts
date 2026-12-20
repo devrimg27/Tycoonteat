@@ -40,6 +40,7 @@ import { startImprovement } from './development';
 import { buyCosmetic, claimTask, wearCosmetic } from './seasons';
 import { foundHolding, speedUpResearch, startResearch } from './research';
 import { insureBuilding, insureSite, repairDamage } from './hazards';
+import { bidPlot, declinePoach, matchPoach } from './rivalry';
 import { GameError } from './errors';
 import { buildFacility, openTier } from './investments';
 import { PROTEST_ANSWERS, answerProtest, appealBan, compensateBan } from './protests';
@@ -108,6 +109,9 @@ export type Intent =
   | { type: 'insureBuilding'; buildingId: string }
   | { type: 'insureSite'; projectId: string }
   | { type: 'repairDamage'; buildingId: string }
+  | { type: 'bidPlot'; plotId: string; amount: bigint }
+  | { type: 'matchPoach' }
+  | { type: 'declinePoach' }
   | { type: 'repairDefect'; unitId: string }
   | { type: 'speedUpProject'; projectId: string }
   | { type: 'speedUpAll' }
@@ -319,6 +323,10 @@ export function parseIntent(raw: unknown): Intent {
       const f = shape('plotId', 'offer');
       return { type, plotId: id(f['plotId'], 'plotId'), offer: money(f['offer'], 'offer') };
     }
+    case 'bidPlot': {
+      const f = shape('plotId', 'amount');
+      return { type, plotId: id(f['plotId'], 'plotId'), amount: money(f['amount'], 'amount') };
+    }
     case 'startProject':
       return { type, input: projectInput(shape('input')['input']) };
     case 'bulkBuild': {
@@ -385,6 +393,8 @@ export function parseIntent(raw: unknown): Intent {
     case 'speedUpResearch':
     case 'foundHolding':
     case 'speedUpAll':
+    case 'matchPoach':
+    case 'declinePoach':
     case 'markAllRead':
     case 'searchCandidates':
     case 'appealBan':
@@ -548,6 +558,12 @@ function reduce(state: GameState, intent: Intent): GameState {
       return insureSite(state, intent.projectId);
     case 'repairDamage':
       return repairDamage(state, intent.buildingId);
+    case 'bidPlot':
+      return bidPlot(state, intent.plotId, intent.amount);
+    case 'matchPoach':
+      return matchPoach(state);
+    case 'declinePoach':
+      return declinePoach(state);
     case 'repairDefect':
       return repairDefect(state, intent.unitId);
     case 'speedUpProject':

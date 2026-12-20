@@ -796,10 +796,17 @@ describe('save', () => {
     expect(loaded.policies['istanbul-kadikoy']).toEqual(defaultPolicy());
     expect(only(loaded.projects)[0]).toMatchObject({ speedUps: 0, pace: null, managerId: null });
     // The v7 migration opens new books and draws rival interest again, and the v15 one rolls the
-    // hazards afresh: everything else is equal.
+    // hazards afresh, and the v16 one the rivals: everything else is equal.
     expect(loaded.ledger.openingCash).toBe(s.cash);
     expect(loaded.hazards.cycle).toEqual(s.hazards.cycle);
-    expect({ ...loaded, plots: s.plots, ledger: s.ledger, hazards: s.hazards }).toEqual({
+    expect(loaded.rivalry.arms).toEqual(s.rivalry.arms);
+    expect({
+      ...loaded,
+      plots: s.plots,
+      ledger: s.ledger,
+      hazards: s.hazards,
+      rivalry: s.rivalry,
+    }).toEqual({
       ...s,
       ...migrateV12ToV13({}),
     });

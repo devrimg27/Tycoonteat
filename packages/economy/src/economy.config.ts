@@ -864,6 +864,127 @@ export const RIVALS: readonly RivalConfig[] = [
 /** Chance that a newly listed market plot draws a rival who will buy it unless the player is faster. */
 export const RIVAL_PLOT_BID_CHANCE_BP = 3_500;
 
+// ---------------------------------------------------------------------------
+// Rival wars (rivalry.ts): construction arms, open auctions, poaching, bankruptcy
+// ---------------------------------------------------------------------------
+
+type ByPersonality<T> = Record<(typeof RIVAL_PERSONALITIES)[number], T>;
+
+/**
+ * Each rival holding runs a construction company in the player's market. It buys plots with
+ * borrowed money, builds and sells; interest runs on its debt the whole time. When its cash cannot
+ * cover the interest any more it goes bankrupt, its unsold plots are auctioned off cheaply and the
+ * holding founds a new construction company some time later.
+ */
+export const RIVALRY = {
+  /** Cash a construction company starts with. */
+  startCash: {
+    aggressive: 10_000_000_000n,
+    opportunist: 15_000_000_000n,
+    cautious: 25_000_000_000n,
+  } satisfies ByPersonality<bigint>,
+  /** Share of a project's cost it borrows. */
+  leverageBp: {
+    aggressive: 7_500,
+    opportunist: 5_500,
+    cautious: 2_500,
+  } satisfies ByPersonality<number>,
+  /** A project costs the plot's price times this (land plus building). */
+  projectCostBp: 25_000,
+  /** What it sells a finished project for over its cost, in a neutral market. */
+  marginBp: {
+    aggressive: 2_500,
+    opportunist: 2_200,
+    cautious: 1_800,
+  } satisfies ByPersonality<number>,
+  /** Game days from buying a plot to selling the finished building, [min, max]. */
+  buildDays: [150, 270] as const,
+  /** Yearly interest on its debt before crises (a rate shock adds its loan rate). */
+  rateBp: 3_000,
+  /** Before it buys, it keeps cash for this many days of interest on its debt after the buy. */
+  reserveDays: { aggressive: 90, opportunist: 180, cautious: 360 } satisfies ByPersonality<number>,
+  /** Most it bids in an open auction, as a share of the opening price, [min, max]. */
+  maxBidBp: {
+    aggressive: [11_500, 14_000],
+    opportunist: [10_500, 12_500],
+    cautious: [10_000, 11_200],
+  } satisfies ByPersonality<readonly [number, number]>,
+  /** Extra highest bid at a full grudge (10,000 bp), as a share of the opening price. */
+  grudgeBidBp: 1_000,
+  /** Grudge a rival takes when the player outbids it in an auction. */
+  grudgeOutbidBp: 2_000,
+  /** Grudge a rival takes when the player keeps a manager it tried to hire away. */
+  grudgeMatchBp: 1_000,
+  /** Grudge fades by this much a game day. */
+  grudgeDecayPerDayBp: 20,
+  /** A rival with at least this grudge targets the company in public tenders. */
+  targetGrudgeBp: 3_000,
+  /** A targeting rival's tender bid as a share of the estimate, [min, max] (never below the floor). */
+  targetBidBp: [8_600, 9_400] as const,
+  /** Game days after a bankruptcy before the holding founds a new construction company. */
+  refoundDays: [90, 180] as const,
+} as const;
+
+/** Open plot auctions: a rival's interest in a plot, or a bankrupt company's plots. */
+export const AUCTIONS = {
+  /** Game days an auction runs. */
+  days: 3,
+  /** A bid in the last day moves the end to one game day after it. */
+  extendDays: 1,
+  /** Smallest raise over the leading bid, as a share of it. */
+  minStepBp: 500,
+  /** Smallest raise in money: ₺10,000. */
+  minStep: 1_000_000n,
+  /** Opening price of a bankrupt company's plot, as a share of what it paid, [min, max]. */
+  liquidationBp: [5_500, 7_500] as const,
+  /** Chance that another rival bids for a bankrupt company's plot. */
+  liquidationRivalChanceBp: 6_000,
+} as const;
+
+/** Rivals trying to hire away the company's best managers. */
+export const POACHING = {
+  /** Game days to the first attempt and between attempts, [min, max]. */
+  firstDays: [60, 120] as const,
+  gapDays: [90, 180] as const,
+  /** Only managers of at least this level are worth hiring away. */
+  minLevel: 2,
+  /** Raise the rival offers over the current salary, [min, max]. */
+  raiseBp: [2_000, 5_000] as const,
+  /** Game days the company has to answer. */
+  answerDays: 7,
+} as const;
+
+/**
+ * Consortium tenders: mega projects that only a consortium of 2–4 players can bid for. The
+ * capital, the cost and the bid are split by each member's share.
+ */
+export const MEGA_TENDERS = {
+  /** A new consortium tender opens this often (real milliseconds). */
+  intervalMs: 120 * 60_000,
+  /** Bids are taken for this long, so members have time to gather. */
+  biddingMs: 90 * 60_000,
+  /** Building size range, m². */
+  m2: [40_000, 120_000] as const,
+  /** Contract duration in game days, [min, max]. */
+  durationDays: [200, 400] as const,
+  /** Members of a consortium, [min, max]. */
+  members: [2, 4] as const,
+  /** Smallest share a member takes. */
+  minShareBp: 1_000,
+  /** Rival joint ventures bidding in one consortium tender, [min, max]. */
+  rivalBidders: [2, 3] as const,
+  /** Consortium tender ids start here, so they never meet public tender ids. */
+  idBase: 1_000_000_000,
+} as const;
+
+/** What a consortium tender builds (the Turkish title comes from the strings file). */
+export const MEGA_TENDER_KINDS = [
+  'city_hospital',
+  'stadium',
+  'airport_terminal',
+  'metro_station',
+] as const;
+
 /** Ticker symbols of the listed NPC companies. */
 export const STOCK_SYMBOLS = ['MRCMT', 'BGZGY', 'ANDLJ', 'KZLDM', 'YSLTK', 'KYCAM'] as const;
 

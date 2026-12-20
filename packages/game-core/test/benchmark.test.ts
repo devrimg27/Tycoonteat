@@ -75,6 +75,8 @@ function largeCompany(): GameState {
   return { ...s, hazards: { ...s.hazards, nextCrisisAtMs: s.nowMs + 30 * 60_000 } };
 }
 
+// The package's test script runs this file on its own and without coverage: instrumentation and
+// other test files running beside it would measure the machine, not advance().
 describe('benchmark', () => {
   it('advance over 30 real days for a 5,000-unit company finishes under 50 ms', () => {
     const s = largeCompany();

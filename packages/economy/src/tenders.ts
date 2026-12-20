@@ -2,6 +2,8 @@
 import {
   BASE_CONSTRUCTION_COST_PER_M2,
   BP_ONE,
+  MEGA_TENDERS,
+  MEGA_TENDER_KINDS,
   RIVALS,
   TENDERS,
   TENDER_KINDS,
@@ -13,11 +15,14 @@ import { randomInt, type Rng } from './rng';
 import { assertInt } from './validate';
 
 export type TenderKind = (typeof TENDER_KINDS)[number];
+export type MegaTenderKind = (typeof MEGA_TENDER_KINDS)[number];
+/** What a contract builds: a public tender's or a consortium tender's work. */
+export type ContractKind = TenderKind | MegaTenderKind;
 
 const BP = BigInt(BP_ONE);
 
-export interface TenderSpec {
-  kind: TenderKind;
+export interface TenderSpec<K extends ContractKind = TenderKind> {
+  kind: K;
   /** Index into the caller's district list. */
   districtIndex: number;
   m2: number;
@@ -38,6 +43,16 @@ function between(rng: Rng, [min, max]: readonly [number, number]): number {
 /** Whether `value` names a tender kind. */
 export function isTenderKind(value: unknown): value is TenderKind {
   return typeof value === 'string' && (TENDER_KINDS as readonly string[]).includes(value);
+}
+
+/** Whether `value` names a consortium tender kind. */
+export function isMegaTenderKind(value: unknown): value is MegaTenderKind {
+  return typeof value === 'string' && (MEGA_TENDER_KINDS as readonly string[]).includes(value);
+}
+
+/** Whether `value` names what a contract can build. */
+export function isContractKind(value: unknown): value is ContractKind {
+  return isTenderKind(value) || isMegaTenderKind(value);
 }
 
 /** Cost estimate of building `m2` at the construction cost index (bp, 10,000 = normal). */
@@ -67,6 +82,30 @@ export function generateTender(rng: Rng, districts: number, costIndexBp: number)
   };
 }
 
+/** Draws a new consortium tender: a mega project, its district, size, duration and price range. */
+export function generateMegaTender(
+  rng: Rng,
+  districts: number,
+  costIndexBp: number,
+): TenderSpec<MegaTenderKind> {
+  assertInt(districts, 'districts', 1);
+  const kind = MEGA_TENDER_KINDS[randomInt(rng, MEGA_TENDER_KINDS.length)] as MegaTenderKind;
+  const districtIndex = randomInt(rng, districts);
+  // Sizes in whole thousands of m².
+  const m2 = between(rng, [MEGA_TENDERS.m2[0] / 1_000, MEGA_TENDERS.m2[1] / 1_000]) * 1_000;
+  const durationDays = between(rng, MEGA_TENDERS.durationDays);
+  const estimate = tenderEstimate(m2, costIndexBp);
+  return {
+    kind,
+    districtIndex,
+    m2,
+    durationDays,
+    estimate,
+    ceiling: applyBp(estimate, TENDERS.ceilingBp),
+    floor: applyBp(estimate, TENDERS.floorBp),
+  };
+}
+
 export interface TenderBid {
   /** Account id of a player or a rival's id. */
   bidder: string;
@@ -79,8 +118,12 @@ export interface TenderBid {
  * The rivals bidding in a tender and their sealed bids (clamped into the accepted range), drawn
  * when the tender opens.
  */
-export function rivalTenderBids(rng: Rng, spec: TenderSpec): TenderBid[] {
-  const count = between(rng, TENDERS.rivalBidders);
+export function rivalTenderBids(
+  rng: Rng,
+  spec: Pick<TenderSpec<ContractKind>, 'estimate' | 'floor' | 'ceiling'>,
+  bidders: readonly [number, number] = TENDERS.rivalBidders,
+): TenderBid[] {
+  const count = between(rng, bidders);
   const pool = [...RIVALS];
   const bids: TenderBid[] = [];
   for (let i = 0; i < count; i++) {

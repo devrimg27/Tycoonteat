@@ -50,12 +50,19 @@ export function calm(state: GameState): GameState {
   return { ...noRivals(state), projects, units };
 }
 
-/** Takes rival interest off every market plot, so no rival buys one during a test. */
+/**
+ * Takes rival interest off every market plot and puts off rivals' attempts to hire away managers,
+ * so no rival moves during a test.
+ */
 export function noRivals(state: GameState): GameState {
   const plots = Object.fromEntries(
     Object.values(state.plots).map((p) => [p.id, { ...p, rival: null }]),
   );
-  return { ...state, plots };
+  return {
+    ...state,
+    plots,
+    rivalry: { ...state.rivalry, nextPoachAtMs: Number.MAX_SAFE_INTEGER },
+  };
 }
 
 /**

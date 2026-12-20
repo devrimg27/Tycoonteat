@@ -56,6 +56,19 @@ import { assertElapsed } from './clock';
 import { adCashOf, calendarBoundaries, refreshCalendar, type AdCash } from './seasons';
 import { idNumber } from './ids';
 import { listingSale } from './market';
+import {
+  armDefaults,
+  armRefounds,
+  armSells,
+  armsDefaultDue,
+  endAuction,
+  poachAttempt,
+  poachEnds,
+  rivalBids,
+  rivalryDue,
+  settleArms,
+  type RivalDue,
+} from './rivalryEvents';
 import { siteClaim, strikeCrisis } from './hazards';
 import { moodAt } from './mood';
 import type {
@@ -102,6 +115,12 @@ const RANK = {
   calendar: 14,
   research: 15,
   crisis: 16,
+  auctionEnd: 17,
+  armSale: 18,
+  armDefault: 19,
+  armRefound: 20,
+  poach: 21,
+  poachEnd: 22,
 } as const;
 
 type EventKind = keyof typeof RANK;
@@ -151,6 +170,7 @@ interface World {
   research: GameState['research'];
   hazards: GameState['hazards'];
   insurance: GameState['insurance'];
+  rivalry: GameState['rivalry'];
   tasks: GameState['tasks'];
   season: GameState['season'];
   cosmetics: GameState['cosmetics'];
@@ -182,7 +202,12 @@ function saleEvents(unit: Unit, sale: Sale, targetMs: number, out: PendingEvent[
 
 /** A rival's purchase of a plot still for sale, if it falls in the window. */
 function rivalEvent(plot: Plot, targetMs: number, out: PendingEvent[]): void {
-  if (plot.owner === 'market' && plot.rival !== null && plot.rival.atMs <= targetMs) {
+  if (
+    plot.owner === 'market' &&
+    plot.auction === null &&
+    plot.rival !== null &&
+    plot.rival.atMs <= targetMs
+  ) {
     out.push(event('rivalBuy', plot.rival.atMs, plot.id));
   }
 }
@@ -274,6 +299,7 @@ export function dueEvents(state: GameState, targetMs: number): PendingEvent[] {
   if (state.hazards.nextCrisisAtMs <= targetMs) {
     events.push(event('crisis', state.hazards.nextCrisisAtMs, 'crisis'));
   }
+  for (const due of rivalryDue(state, targetMs)) events.push(rivalEventOf(due));
   BOOST_KINDS.forEach((kind, index) => {
     const until = state.premium.boosts[kind]?.untilMs ?? null;
     if (until !== null && until > state.nowMs && until <= targetMs) {
@@ -281,6 +307,24 @@ export function dueEvents(state: GameState, targetMs: number): PendingEvent[] {
     }
   });
   return events.sort(compareEvents);
+}
+
+/** A rival move's event; rivals and the poaching attempt have no digits, so they hash. */
+function rivalEventOf(due: RivalDue): PendingEvent {
+  const byPlot = due.kind === 'auctionEnd' || due.kind === 'armSale';
+  return {
+    kind: due.kind,
+    atMs: due.atMs,
+    rank: RANK[due.kind],
+    id: due.id,
+    entity: byPlot ? idNumber(due.id) : stableNumber(due.id),
+    index: 0,
+  };
+}
+
+/** Queues the events a rival move set going that fall in the window. */
+function queueRivalDue(due: readonly RivalDue[], queue: EventQueue, targetMs: number): void {
+  for (const item of due) if (item.atMs <= targetMs) queue.push(rivalEventOf(item));
 }
 
 /** Minimal binary min-heap ordered by compareEvents. */
@@ -399,6 +443,7 @@ function snapshot(world: World, atMs: number): GameState {
     research: world.research,
     hazards: world.hazards,
     insurance: world.insurance,
+    rivalry: world.rivalry,
     districts: world.districts,
     nowMs: atMs,
   };
@@ -959,29 +1004,47 @@ function finishContract(world: World, contractId: string): void {
 }
 
 /**
- * A rival holding buys a plot the player has not bought: the plot leaves the market and a new
- * plot of the same district is listed in its place (with its own rival interest, if any).
+ * A rival's interest in a plot comes due: it opens an open auction (see rivalryEvents.ts), or the
+ * interest lapses if its company is bankrupt or cannot carry the plot.
  */
-function rivalBuys(world: World, plotId: string, queue: EventQueue, targetMs: number): void {
+function rivalOpens(world: World, plotId: string, queue: EventQueue, targetMs: number): void {
   const plot = world.plots[plotId] as Plot;
-  const rival = plot.rival as { rivalId: string; atMs: number };
-  world.plots[plotId] = { ...plot, owner: 'rival', seller: null };
-  notify(world, rival.atMs, 'rival_bought', plotId, plot.askingPrice, rival.rivalId);
+  queueRivalDue(rivalBids(world, plotId, (plot.rival as { atMs: number }).atMs), queue, targetMs);
+}
+
+/** An auction ends; a plot a rival won is replaced on the market by a new one of its district. */
+function auctionEnds(world: World, due: PendingEvent, queue: EventQueue, targetMs: number): void {
+  const { due: next, relist } = endAuction(world, due.id, due.atMs);
+  queueRivalDue(next, queue, targetMs);
+  if (relist) listInPlaceOf(world, world.plots[due.id] as Plot, due.atMs, queue, targetMs);
+}
+
+/**
+ * A new plot of the same district comes on the market in place of one a rival bought (with its own
+ * rival interest, if any).
+ */
+function listInPlaceOf(
+  world: World,
+  plot: Plot,
+  atMs: number,
+  queue: EventQueue,
+  targetMs: number,
+): void {
   const seed = findDistrict(plot.districtId) as DistrictSeed;
   // Land of a developed district is listed dearer (see development.ts).
   const district = world.districts[plot.districtId] as District;
-  const level = districtLevelAt(district, rival.atMs);
+  const level = districtLevelAt(district, atMs);
   const priced = {
     ...seed,
     landBasePricePerM2: developedLandPrice(seed.landBasePricePerM2, level),
   };
   const rng = createRng(world.rngState);
   const id = newId(world, 'p');
-  const fresh = generatePlot(rng, priced, id, rival.atMs);
+  const fresh = generatePlot(rng, priced, id, atMs);
   world.rngState = rng.state();
   world.plots[id] = {
     ...fresh,
-    rival: rivalInterestFor(world.base.seed, id, rival.atMs, world.msPerGameDay),
+    rival: rivalInterestFor(world.base.seed, id, atMs, world.msPerGameDay),
   };
   const generated: PendingEvent[] = [];
   rivalEvent(world.plots[id] as Plot, targetMs, generated);
@@ -994,6 +1057,8 @@ function rivalBuys(world: World, plotId: string, queue: EventQueue, targetMs: nu
 function crisisStrikes(world: World, due: PendingEvent, queue: EventQueue, targetMs: number) {
   // The crisis sees an empty inbox and its messages are added to the world's (no copying). It pays
   // the rent of the tenants it sends away itself; everything else accrues on as before.
+  // Rival companies pay interest at the old rates up to the strike.
+  settleArms(world, due.atMs);
   const state: GameState = { ...stateOf(world, due.atMs), inbox: [] };
   const next = strikeCrisis(state);
   // Changed records are fresh copies made by the crisis, so the world can own them.
@@ -1014,6 +1079,8 @@ function crisisStrikes(world: World, due: PendingEvent, queue: EventQueue, targe
   if (world.hazards.nextCrisisAtMs <= targetMs) {
     queue.push(event('crisis', world.hazards.nextCrisisAtMs, 'crisis'));
   }
+  // A rate shock brings rival companies' default closer.
+  queueRivalDue(armsDefaultDue(world), queue, targetMs);
 }
 
 /**
@@ -1066,6 +1133,7 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     research: state.research,
     hazards: state.hazards,
     insurance: state.insurance,
+    rivalry: state.rivalry,
     tasks: state.tasks,
     season: state.season,
     cosmetics: state.cosmetics,
@@ -1101,7 +1169,26 @@ export function advance(state: GameState, elapsedMs: number): GameState {
         finishContract(world, next.id);
         break;
       case 'rivalBuy':
-        rivalBuys(world, next.id, queue, targetMs);
+        rivalOpens(world, next.id, queue, targetMs);
+        break;
+      case 'auctionEnd':
+        auctionEnds(world, next, queue, targetMs);
+        break;
+      case 'armSale':
+        queueRivalDue(armSells(world, next.id, next.atMs), queue, targetMs);
+        break;
+      case 'armDefault':
+        queueRivalDue(armDefaults(world, next.id, next.atMs), queue, targetMs);
+        break;
+      case 'armRefound':
+        armRefounds(world, next.id, next.atMs);
+        break;
+      case 'poach':
+        queueRivalDue(poachAttempt(world, next.atMs), queue, targetMs);
+        break;
+      case 'poachEnd':
+        poachEnds(world, next.atMs);
+        world.waitCash = lowestWaitCash(world.managers);
         break;
       case 'facility':
         openFacility(world, next);
@@ -1161,6 +1248,7 @@ function stateOf(world: World, nowMs: number): GameState {
     research: world.research,
     hazards: world.hazards,
     insurance: world.insurance,
+    rivalry: world.rivalry,
     tasks: world.tasks,
     season: world.season,
     cosmetics: world.cosmetics,

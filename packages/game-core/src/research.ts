@@ -21,6 +21,7 @@ import {
   researchDays,
   type ResearchId,
 } from '@tycoon/economy';
+import { newRivalry } from './rivalry';
 import { noInsurance } from './hazards';
 import { START_CASH, START_REPUTATION_BP } from './game.config';
 import { GameError } from './errors';
@@ -240,6 +241,8 @@ export function foundHolding(state: GameState): GameState {
     investmentTier: 1,
     facilities: {},
     insurance: noInsurance(),
+    // The plots are new, so rival companies start afresh in the new market too.
+    rivalry: newRivalry(state.seed, now, state.msPerGameDay),
     ledger: openLedger(START_CASH),
     holding: { stars: quote.stars + 1, foundedAtMs: now },
   };

@@ -3,7 +3,7 @@
  * won contract is awarded to the winner's game here. The company pays the cost when it is awarded
  * and is paid its bid when the work is done (see advance.ts, 'contract' event).
  */
-import { isTenderKind, type TenderKind } from '@tycoon/economy';
+import { BP_ONE, isContractKind, type ContractKind } from '@tycoon/economy';
 import { daysToMs } from './clock';
 import { GameError } from './errors';
 import { allocateId } from './ids';
@@ -13,12 +13,15 @@ import type { Contract, GameState } from './types';
 
 export interface ContractAward {
   tenderId: string;
-  kind: TenderKind;
+  kind: ContractKind;
   districtId: string;
   m2: number;
   durationDays: number;
+  /** The company's part of the bid and of the cost (a consortium member's share of them). */
   bid: bigint;
   cost: bigint;
+  /** The company's share of a consortium's work; a contract of its own when left out. */
+  shareBp?: number;
 }
 
 /**
@@ -27,7 +30,9 @@ export interface ContractAward {
  */
 export function awardContract(state: GameState, award: ContractAward): GameState {
   if (
-    !isTenderKind(award.kind) ||
+    !isContractKind(award.kind) ||
+    (award.shareBp !== undefined &&
+      (!Number.isSafeInteger(award.shareBp) || award.shareBp < 1 || award.shareBp > BP_ONE)) ||
     award.bid <= 0n ||
     award.cost <= 0n ||
     !Number.isSafeInteger(award.durationDays) ||
@@ -52,6 +57,7 @@ export function awardContract(state: GameState, award: ContractAward): GameState
     kind: award.kind,
     districtId: award.districtId,
     m2: award.m2,
+    shareBp: award.shareBp ?? BP_ONE,
     bid: award.bid,
     cost: award.cost,
     startedAtMs: state.nowMs,

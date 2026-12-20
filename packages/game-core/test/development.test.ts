@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AUCTIONS,
   DEVELOPMENT,
   IMPROVEMENT_KINDS,
   RENTS,
@@ -212,9 +213,13 @@ describe('what develops a district', () => {
       .sort((a, b) => a.rival!.atMs - b.rival!.atMs)[0]!;
     const plain = base;
     const rich = developed(base, target.districtId, [{ ref: 'i:streets', atMs: 0, points: 50 }]);
-    const span = target.rival!.atMs - base.nowMs;
+    // The rival bids at its time and buys when its auction ends; the new plot is listed then.
+    const endMs = target.rival!.atMs + AUCTIONS.days * DAY;
     const fresh = (s: GameState) =>
-      Object.values(advance(s, span).plots).find((p) => p.listedAtMs === target.rival!.atMs)!;
+      Object.values(advance(s, endMs - base.nowMs).plots).find(
+        (p) =>
+          p.listedAtMs === endMs && p.districtId === target.districtId && !(p.id in base.plots),
+      )!;
     expect(fresh(rich).askingPrice).toBeGreaterThan(fresh(plain).askingPrice);
   });
 

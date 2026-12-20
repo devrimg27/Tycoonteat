@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STOCK_SYMBOLS, listingPrices, tl } from '@tycoon/economy';
+import { AUCTIONS, STOCK_SYMBOLS, listingPrices, tl } from '@tycoon/economy';
 import {
   CHALLENGE,
   GameError,
@@ -156,7 +156,10 @@ describe('tender contracts', () => {
   it('refuse invalid awards, a tender awarded twice and short cash', () => {
     const s = richGame();
     for (const bad of [
-      { kind: 'stadium' },
+      { kind: 'castle' },
+      { shareBp: 0 },
+      { shareBp: 10_001 },
+      { shareBp: 1.5 },
       { bid: 0n },
       { cost: 0n },
       { durationDays: 0 },
@@ -175,15 +178,29 @@ describe('tender contracts', () => {
 });
 
 describe('rival plot bids', () => {
-  it('a rival buys a plot at its time; a fresh plot is listed in its place', () => {
+  it('a rival opens an auction at its time and buys at its end; a fresh plot is listed', () => {
     const s = newGame({ seed: 3, companyName: 'A', msPerGameDay: DAY });
     const target = Object.values(s.plots)
       .filter((p) => p.owner === 'market' && p.rival !== null)
       .sort((a, b) => a.rival!.atMs - b.rival!.atMs)[0]!;
-    const before = advance(s, target.rival!.atMs - 1);
-    expect(before.plots[target.id]!.owner).toBe('market');
-    const after = advance(s, target.rival!.atMs);
-    expect(after.plots[target.id]).toMatchObject({ owner: 'rival', seller: null });
+    const atMs = target.rival!.atMs;
+    const before = advance(s, atMs - 1);
+    expect(before.plots[target.id]!.auction).toBeNull();
+    const opened = advance(s, atMs);
+    expect(opened.plots[target.id]).toMatchObject({
+      owner: 'market',
+      auction: {
+        kind: 'rival',
+        rivalId: target.rival!.rivalId,
+        rivalBid: target.askingPrice,
+        playerBid: null,
+        endsAtMs: atMs + AUCTIONS.days * DAY,
+      },
+    });
+    expect(opened.inbox.at(-1)).toMatchObject({ kind: 'auction_open', refId: target.id });
+    const endMs = atMs + AUCTIONS.days * DAY;
+    const after = advance(s, endMs);
+    expect(after.plots[target.id]).toMatchObject({ owner: 'rival', seller: null, auction: null });
     expect(after.inbox.at(-1)).toMatchObject({
       kind: 'rival_bought',
       refId: target.id,
@@ -191,17 +208,17 @@ describe('rival plot bids', () => {
       amount: target.askingPrice,
     });
     const listed = Object.values(after.plots).filter((p) => !(p.id in s.plots));
-    expect(listed).toHaveLength(1);
-    expect(listed[0]).toMatchObject({
+    expect(listed.length).toBeGreaterThanOrEqual(1);
+    expect(listed.find((p) => p.listedAtMs === endMs)).toMatchObject({
       districtId: target.districtId,
       owner: 'market',
-      listedAtMs: target.rival!.atMs,
     });
-    // Over a long window rivals keep buying, and the market keeps its size.
+    // Over a long window rivals keep buying, and the market keeps at least its size (a bankrupt
+    // rival's plots come back on it).
     const later = advance(s, 400 * DAY);
     const market = (state: GameState) =>
       Object.values(state.plots).filter((p) => p.owner === 'market').length;
-    expect(market(later)).toBe(market(s));
+    expect(market(later)).toBeGreaterThanOrEqual(market(s));
     expect(Object.values(later.plots).filter((p) => p.owner === 'rival').length).toBeGreaterThan(1);
     expect(later).toEqual(advance(advance(s, 123 * DAY), 277 * DAY));
   });

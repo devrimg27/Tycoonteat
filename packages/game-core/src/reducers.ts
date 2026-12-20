@@ -102,6 +102,9 @@ export function marketPlot(state: GameState, plotId: string): { plot: Plot; sell
   if (plot.owner !== 'market' || plot.seller === null) {
     throw new GameError('NOT_FOR_SALE', `Plot ${plotId} is not for sale`);
   }
+  if (plot.auction !== null) {
+    throw new GameError('IN_AUCTION', `Plot ${plotId} is sold in an open auction`);
+  }
   return { plot, seller: currentSeller(plot.seller, state.nowMs) };
 }
 

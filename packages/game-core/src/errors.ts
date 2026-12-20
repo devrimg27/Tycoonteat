@@ -45,7 +45,11 @@ export type GameErrorCode =
   | 'UNIT_DAMAGED'
   | 'NOT_DAMAGED'
   | 'ALREADY_INSURED'
-  | 'NOTHING_TO_INSURE';
+  | 'NOTHING_TO_INSURE'
+  | 'IN_AUCTION'
+  | 'NO_AUCTION'
+  | 'BID_TOO_LOW'
+  | 'NO_POACH';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

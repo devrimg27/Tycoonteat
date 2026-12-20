@@ -41,3 +41,4 @@ export * from './seasons';
 export * from './research';
 export * from './hazards';
 export * from './mood';
+export * from './rivalry';

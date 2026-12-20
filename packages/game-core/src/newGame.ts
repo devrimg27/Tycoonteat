@@ -3,6 +3,7 @@
  * market plots, generated deterministically from the seed.
  */
 import { newHazards, noInsurance } from './hazards';
+import { newRivalry } from './rivalry';
 import {
   UNIT_TYPES,
   applyBp,
@@ -51,7 +52,7 @@ import { noSanctions } from './sanctionsState';
 import { noHolding, noResearchState } from './research';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 export interface NewGameOptions {
   seed: number;
@@ -150,6 +151,7 @@ export function generatePlot(rng: Rng, seed: DistrictSeed, id: string, listedAtM
     owner: 'market',
     listedAtMs,
     rival: null,
+    auction: null,
     purchasedAtMs: null,
     purchasePrice: null,
     survey: null,
@@ -293,5 +295,6 @@ export function newGame(options: NewGameOptions): GameState {
     holding: noHolding(),
     hazards: newHazards(options.seed, 0, msPerGameDay),
     insurance: noInsurance(),
+    rivalry: newRivalry(options.seed, 0, msPerGameDay),
   });
 }

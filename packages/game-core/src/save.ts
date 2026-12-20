@@ -4,6 +4,7 @@
  */
 import { noHolding, noResearchState } from './research';
 import { newHazards, noInsurance } from './hazards';
+import { newRivalry } from './rivalry';
 import {
   BP_ONE,
   buildingPoints,
@@ -398,6 +399,37 @@ export function migrateV14ToV15(raw: Record<string, unknown>): Record<string, un
   return { ...raw, hazards, insurance: noInsurance() };
 }
 
+/**
+ * Schema 15 → 16: rival construction companies arrive (fresh, at the saved clock), no plot is in
+ * an auction, and every contract so far is the company's own (a full share).
+ */
+export function migrateV15ToV16(raw: Record<string, unknown>): Record<string, unknown> {
+  const { seed, nowMs, msPerGameDay, plots, contracts } = raw;
+  const valid =
+    Number.isSafeInteger(seed) &&
+    Number.isSafeInteger(nowMs) &&
+    Number.isSafeInteger(msPerGameDay) &&
+    (msPerGameDay as number) > 0 &&
+    isRecord(plots) &&
+    isRecord(contracts);
+  // A broken save gets no rivals, so the shape check refuses it.
+  if (!valid) return raw;
+  return {
+    ...raw,
+    rivalry: newRivalry(seed as number, nowMs as number, msPerGameDay as number),
+    plots: Object.fromEntries(
+      Object.entries(plots).map(([id, plot]) => [id, { ...(plot as object), auction: null }]),
+    ),
+    contracts: Object.fromEntries(
+      Object.entries(contracts).map(([id, c]) => [id, { ...(c as object), shareBp: 10_000 }]),
+    ),
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1ToV2,
@@ -414,6 +446,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   12: migrateV12ToV13,
   13: migrateV13ToV14,
   14: migrateV14ToV15,
+  15: migrateV15ToV16,
 };
 
 const BIGINT_TAG = '$bigint';
@@ -526,6 +559,9 @@ const RECORD_FIELDS = [
   'sanctions',
   'premium',
   'ledger',
+  'hazards',
+  'insurance',
+  'rivalry',
 ] as const;
 
 /** Checks the top-level shape of a migrated save so a corrupt file fails loudly on load. */

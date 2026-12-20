@@ -32,7 +32,7 @@ import type {
   StockSymbol,
   SurveyKind,
   TargetBuyer,
-  TenderKind,
+  ContractKind,
   UnitType,
 } from '@tycoon/economy';
 import type { Ledger } from './ledger';
@@ -125,6 +125,8 @@ export interface Plot {
    * the rival bought it, the same record names the buyer.
    */
   rival: { rivalId: string; atMs: number } | null;
+  /** An open auction on the plot (a rival's bid, or a bankrupt company's plot); null otherwise. */
+  auction: PlotAuction | null;
   purchasedAtMs: number | null;
   purchasePrice: bigint | null;
   /** Latest survey on this plot. */
@@ -350,7 +352,15 @@ export type InboxKind =
   | 'holding_founded'
   | 'crisis'
   | 'quake'
-  | 'insurance_paid';
+  | 'insurance_paid'
+  | 'auction_open'
+  | 'auction_won'
+  | 'auction_lost'
+  | 'rival_bankrupt'
+  | 'rival_refounded'
+  | 'poach_offer'
+  | 'manager_kept'
+  | 'manager_poached';
 
 export interface InboxMessage {
   id: Id;
@@ -531,6 +541,8 @@ export interface GameState {
   hazards: Hazards;
   /** Earthquake (DASK) and site (all-risk) policies, and quake damage not yet repaired. */
   insurance: Insurance;
+  /** Rival construction companies in the company's market, and their attempts to hire away staff. */
+  rivalry: Rivalry;
   /** Holding stars earned by starting the company over (see foundHolding). */
   holding: HoldingState;
 }
@@ -633,9 +645,11 @@ export interface Premium {
 export interface Contract {
   id: Id;
   tenderId: string;
-  kind: TenderKind;
+  kind: ContractKind;
   districtId: Id;
   m2: number;
+  /** The company's share of a consortium's work (10,000 for a contract of its own). */
+  shareBp: number;
   bid: bigint;
   cost: bigint;
   startedAtMs: number;
@@ -792,4 +806,74 @@ export interface Insurance {
   site: Record<Id, SitePolicy>;
   /** By building. */
   damage: Record<Id, BuildingDamage>;
+}
+
+/**
+ * An open auction on a market plot. A rival bids the opening price when it starts and answers each
+ * player bid up to its highest bid; the leading bid when it ends buys the plot.
+ */
+export interface PlotAuction {
+  /** 'rival': a rival wants the plot; 'liquidation': a bankrupt company's plot is sold off. */
+  kind: 'rival' | 'liquidation';
+  /** Price the auction opened at (the lowest first bid). */
+  opening: bigint;
+  /** The rival bidding, if any. */
+  rivalId: string | null;
+  /** The most that rival bids (never shown to the player). */
+  rivalMax: bigint;
+  /** The rival's leading bid, null if it has not bid. */
+  rivalBid: bigint | null;
+  /** The player's latest bid, null if none. */
+  playerBid: bigint | null;
+  endsAtMs: number;
+}
+
+/** A plot a rival's construction company bought and builds on, until it sells the building. */
+export interface ArmHolding {
+  plotId: Id;
+  /** What it paid for the plot. */
+  price: bigint;
+  /** What the project costs it (land plus building). */
+  cost: bigint;
+  /** The part of the cost it borrowed. */
+  debtPart: bigint;
+  sellAtMs: number;
+}
+
+/** A rival holding's construction company in the company's market. */
+export interface RivalArm {
+  rivalId: string;
+  status: 'active' | 'bankrupt';
+  cash: bigint;
+  debt: bigint;
+  /** Interest is paid up to here. */
+  sinceMs: number;
+  holdings: ArmHolding[];
+  /** Grudge against the company at `grudgeAtMs` (it fades by the day). */
+  grudgeBp: number;
+  grudgeAtMs: number;
+  /** When a bankrupt company is founded again; null while active. */
+  refoundAtMs: number | null;
+  /** Times it went bankrupt. */
+  bankruptcies: number;
+}
+
+/** A rival's offer to one of the company's managers. */
+export interface PoachOffer {
+  managerId: Id;
+  rivalId: string;
+  /** Salary offered (the raise over the current salary). */
+  salary: bigint;
+  raiseBp: number;
+  atMs: number;
+  /** The manager leaves at this time unless the company matches the offer. */
+  expiresAtMs: number;
+}
+
+export interface Rivalry {
+  /** Own generator: rival moves never shift the game's other rolls. */
+  rngState: number;
+  arms: Record<string, RivalArm>;
+  poach: PoachOffer | null;
+  nextPoachAtMs: number;
 }

@@ -70,6 +70,8 @@ describe('away summary', () => {
         message('m11', 'manager_report', t + 4),
         message('m12', 'construction_done', t + 4),
         message('m13', 'rent_collected', t + 4),
+        message('m14', 'auction_lost', t + 4, 20n),
+        message('m15', 'manager_poached', t + 4),
       ],
     };
     const summary = awaySummary({ ...before, inbox: [seen] }, after);
@@ -79,10 +81,10 @@ describe('away summary', () => {
       salesTotal: 500n,
       rentTotal: 50n,
       dividendTotal: 70n,
-      rivalPurchases: 1,
+      rivalPurchases: 2,
       contractsDone: 1,
       siteEvents: 1,
-      problems: 3,
+      problems: 4,
       finishedProjects: [],
     });
     expect(awayWorthShowing(summary)).toBe(true);

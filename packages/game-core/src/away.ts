@@ -39,7 +39,12 @@ export interface AwaySummary {
 }
 
 /** Inbox kinds that count as a problem the player should look at. */
-const PROBLEM_KINDS: ReadonlySet<InboxKind> = new Set(['complaint', 'defects_found', 'loan_late']);
+const PROBLEM_KINDS: ReadonlySet<InboxKind> = new Set([
+  'complaint',
+  'defects_found',
+  'loan_late',
+  'manager_poached',
+]);
 
 /**
  * The summary of what happened between `before` and `after`. Messages count when they are dated
@@ -82,6 +87,7 @@ export function awaySummary(before: GameState, after: GameState): AwaySummary {
         if (message.refId !== null) summary.finishedProjects.push(message.refId);
         break;
       case 'rival_bought':
+      case 'auction_lost':
         summary.rivalPurchases += 1;
         break;
       case 'contract_done':
