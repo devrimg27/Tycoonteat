@@ -1629,7 +1629,7 @@ cd apps/web && pnpm android:debug
 
 ## Part 21 — Rival wars, consortium tenders and state trust
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
