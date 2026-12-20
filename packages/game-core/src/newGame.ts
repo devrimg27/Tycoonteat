@@ -4,6 +4,7 @@
  */
 import { newHazards, noInsurance } from './hazards';
 import { newRivalry } from './rivalry';
+import { newStateWork } from './stateWork';
 import {
   UNIT_TYPES,
   applyBp,
@@ -296,5 +297,6 @@ export function newGame(options: NewGameOptions): GameState {
     hazards: newHazards(options.seed, 0, msPerGameDay),
     insurance: noInsurance(),
     rivalry: newRivalry(options.seed, 0, msPerGameDay),
+    stateWork: newStateWork(options.seed, 0, msPerGameDay),
   });
 }

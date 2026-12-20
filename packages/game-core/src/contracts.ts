@@ -62,6 +62,7 @@ export function awardContract(state: GameState, award: ContractAward): GameState
     cost: award.cost,
     startedAtMs: state.nowMs,
     finishAtMs: state.nowMs + daysToMs(state, award.durationDays),
+    dueAtMs: state.nowMs + daysToMs(state, award.durationDays),
     status: 'running',
   };
   const booked = withEntries(withId, [{ flow: 'contract_cost', amount: -award.cost, project: id }]);

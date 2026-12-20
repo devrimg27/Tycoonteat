@@ -324,6 +324,8 @@ export type InboxKind =
   | 'rival_bought'
   | 'contract_won'
   | 'contract_done'
+  | 'contract_late'
+  | 'state_offer'
   | 'dividend'
   | 'tier_opened'
   | 'facility_started'
@@ -543,6 +545,8 @@ export interface GameState {
   insurance: Insurance;
   /** Rival construction companies in the company's market, and their attempts to hire away staff. */
   rivalry: Rivalry;
+  /** What the state thinks of the company: trust record and its direct offer (see stateWork.ts). */
+  stateWork: StateWork;
   /** Holding stars earned by starting the company over (see foundHolding). */
   holding: HoldingState;
 }
@@ -654,7 +658,37 @@ export interface Contract {
   cost: bigint;
   startedAtMs: number;
   finishAtMs: number;
+  /** When the work is due: later delivery is late (a quake can push finishAtMs past it). */
+  dueAtMs: number;
   status: 'running' | 'completed';
+}
+
+/** Big work the state offers a trusted company directly, open until `expiresAtMs`. */
+export interface StateOffer {
+  id: string;
+  kind: ContractKind;
+  districtId: Id;
+  m2: number;
+  durationDays: number;
+  cost: bigint;
+  price: bigint;
+  marginBp: number;
+  atMs: number;
+  expiresAtMs: number;
+}
+
+/** How the state sees the company's record, and the offer it has open. */
+export interface StateWork {
+  /** Own generator: offers never shift the game's other rolls. */
+  rngState: number;
+  /** Public contracts delivered on time, and late. */
+  onTime: number;
+  late: number;
+  offer: StateOffer | null;
+  /** Offers made so far (numbers the offer ids). */
+  offers: number;
+  /** When the state next looks at the company. */
+  nextOfferAtMs: number;
 }
 
 /**

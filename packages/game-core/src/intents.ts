@@ -41,6 +41,7 @@ import { buyCosmetic, claimTask, wearCosmetic } from './seasons';
 import { foundHolding, speedUpResearch, startResearch } from './research';
 import { insureBuilding, insureSite, repairDamage } from './hazards';
 import { bidPlot, declinePoach, matchPoach } from './rivalry';
+import { acceptStateOffer, declineStateOffer, rushContract } from './stateWork';
 import { GameError } from './errors';
 import { buildFacility, openTier } from './investments';
 import { PROTEST_ANSWERS, answerProtest, appealBan, compensateBan } from './protests';
@@ -112,6 +113,9 @@ export type Intent =
   | { type: 'bidPlot'; plotId: string; amount: bigint }
   | { type: 'matchPoach' }
   | { type: 'declinePoach' }
+  | { type: 'acceptStateOffer' }
+  | { type: 'declineStateOffer' }
+  | { type: 'rushContract'; contractId: string }
   | { type: 'repairDefect'; unitId: string }
   | { type: 'speedUpProject'; projectId: string }
   | { type: 'speedUpAll' }
@@ -360,6 +364,8 @@ export function parseIntent(raw: unknown): Intent {
     }
     case 'repairDefect':
       return { type, unitId: id(shape('unitId')['unitId'], 'unitId') };
+    case 'rushContract':
+      return { type, contractId: id(shape('contractId')['contractId'], 'contractId') };
     case 'insureBuilding':
     case 'repairDamage':
       return { type, buildingId: id(shape('buildingId')['buildingId'], 'buildingId') };
@@ -395,6 +401,8 @@ export function parseIntent(raw: unknown): Intent {
     case 'speedUpAll':
     case 'matchPoach':
     case 'declinePoach':
+    case 'acceptStateOffer':
+    case 'declineStateOffer':
     case 'markAllRead':
     case 'searchCandidates':
     case 'appealBan':
@@ -564,6 +572,12 @@ function reduce(state: GameState, intent: Intent): GameState {
       return matchPoach(state);
     case 'declinePoach':
       return declinePoach(state);
+    case 'acceptStateOffer':
+      return acceptStateOffer(state);
+    case 'declineStateOffer':
+      return declineStateOffer(state);
+    case 'rushContract':
+      return rushContract(state, intent.contractId);
     case 'repairDefect':
       return repairDefect(state, intent.unitId);
     case 'speedUpProject':

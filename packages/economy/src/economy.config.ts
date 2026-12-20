@@ -1112,6 +1112,44 @@ export const TENDERS = {
   rivalBidders: [2, 4] as const,
 } as const;
 
+/**
+ * State trust (Part 21): a company the state trusts is offered big, long state contracts directly,
+ * without a tender. Trust is a score from 0 to 100 built from reputation and public work delivered
+ * on time; late deliveries and cheating take it away, and a ban stops offers while it runs.
+ */
+export const STATE_WORK = {
+  /** Reputation above this earns trust points, one per `repStepBp`, up to `repPointsMax`. */
+  repFloorBp: 5_000,
+  repStepBp: 100,
+  repPointsMax: 40,
+  /** Points per contract delivered on time, up to `onTimeMax`. */
+  onTimePoints: 8,
+  onTimeMax: 40,
+  /** Points for a company never caught cheating. */
+  cleanPoints: 20,
+  /** Points lost per late delivery and per offence caught. */
+  latePoints: 10,
+  offencePoints: 25,
+  /** Trust from which the state offers work, and from which it offers its biggest work. */
+  offerTrust: 50,
+  bigTrust: 75,
+  /** Game days between offers, [min, max]. */
+  gapDays: [60, 120] as const,
+  /** Game days the company has to accept an offer. */
+  answerDays: 10,
+  /** Size as a multiple of a public tender's size (bp of TENDERS.m2), [min, max] per level. */
+  sizeBp: { 1: [20_000, 30_000], 2: [30_000, 40_000] } as const,
+  /** Work duration in game days, [min, max] (one to three game years). */
+  durationDays: [365, 1_095] as const,
+  /** The state's fixed price over the cost estimate, [min, max]. */
+  marginBp: [1_200, 1_800] as const,
+  /** Late delivery: this share of the price per day late, up to `lateCapBp`. */
+  lateBpPerDay: 10,
+  lateCapBp: 1_000,
+  /** Taking back a delay (extra crews and shifts): this share of the cost per day won back. */
+  rushBpPerDay: 30,
+} as const;
+
 /** What a public tender builds (the Turkish title comes from the strings file). */
 export const TENDER_KINDS = ['social_housing', 'school', 'hospital', 'urban_renewal'] as const;
 

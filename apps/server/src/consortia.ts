@@ -6,7 +6,7 @@
  * tender's district, at the bid and again when the tender is awarded (tenders.ts closeTender).
  */
 import { randomInt } from 'node:crypto';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { BP_ONE, MEGA_TENDERS, validTenderBid } from '@tycoon/economy';
 import type { Db } from './db/client';
 import { consortia, consortiumMembers, games, tenderBids, tenders } from './db/schema';
@@ -300,7 +300,11 @@ async function consortiumOf(
     .from(consortiumMembers)
     .innerJoin(games, and(eq(games.accountId, consortiumMembers.accountId), eq(games.slot, MAIN)))
     .where(eq(consortiumMembers.code, mine.code))
-    .orderBy(asc(consortiumMembers.joinedAtMs), asc(consortiumMembers.accountId));
+    .orderBy(
+      desc(consortiumMembers.shareBp),
+      asc(consortiumMembers.joinedAtMs),
+      asc(consortiumMembers.accountId),
+    );
   const [bid] = await db
     .select()
     .from(tenderBids)

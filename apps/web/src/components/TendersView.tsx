@@ -15,6 +15,8 @@ import { tr } from '../i18n/tr';
 import { errorText } from './ErrorNotice';
 import { Icon } from './Icon';
 import { ConsortiumView } from './ConsortiumView';
+import { StateWorkCard } from './StateWorkCard';
+import { contractDelay } from '../game/stateWork';
 
 /** "Kadıköy (İstanbul)": tenders come from all over Turkey. */
 export function districtName(id: string): string {
@@ -197,7 +199,7 @@ function RecentTenders({ tenders }: { tenders: TenderView[] }) {
 }
 
 function Contracts() {
-  const { state } = useGame();
+  const { state, act } = useGame();
   const running = Object.values(state.contracts)
     .filter((c) => c.status === 'running')
     .sort((a, b) => a.finishAtMs - b.finishAtMs);
@@ -211,6 +213,7 @@ function Contracts() {
           {running.map((c) => {
             const total = c.finishAtMs - c.startedAtMs;
             const done = Math.min(1, (state.nowMs - c.startedAtMs) / total);
+            const delay = contractDelay(state, c);
             return (
               <li key={c.id}>
                 <div className="card-title">
@@ -227,7 +230,27 @@ function Contracts() {
                 <span className="small">
                   {formatTL(c.bid)} · {tr.tenders.margin(formatChangeBp(marginBp(c.bid, c.cost)))}
                   {c.shareBp < 10_000 && ` · ${tr.tenders.share(formatPercentBp(c.shareBp))}`}
+                  {c.tenderId.startsWith('state:') && (
+                    <span className="tag tag-green state-tag">{tr.stateWork.stateTag}</span>
+                  )}
                 </span>
+                {delay !== null && (
+                  <div className="contract-delay" data-testid="contract-delay">
+                    <span className="small bad">
+                      <Icon name="alert" size={13} /> {tr.stateWork.delayed(delay.days)} ·{' '}
+                      {tr.stateWork.lateFee(formatTL(delay.fee))}
+                    </span>
+                    <button
+                      type="button"
+                      className="ghost small-button"
+                      disabled={state.cash < delay.rush}
+                      onClick={() => void act({ type: 'rushContract', contractId: c.id })}
+                      data-testid="contract-rush"
+                    >
+                      {tr.stateWork.rush(formatTL(delay.rush))}
+                    </button>
+                  </div>
+                )}
               </li>
             );
           })}
@@ -262,6 +285,7 @@ export function TendersView() {
           {tr.tenders.banned(Math.ceil(banLeftMs(state) / state.msPerGameDay))}
         </p>
       )}
+      <StateWorkCard />
       <div className="card-grid two">
         {open.length === 0 ? (
           <article className="card">

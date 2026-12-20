@@ -232,6 +232,38 @@ export const tr = {
       cautious: 'Temkinli',
     },
   },
+  stateWork: {
+    title: 'Devlet güveni',
+    score: (trust: number) => `${trust}/100`,
+    levels: [
+      'Devlet sana henüz doğrudan iş vermiyor. Güvenin 50 olunca büyük işler teklif eder.',
+      'Devlet sana büyük işler teklif ediyor. Güvenin 75 olunca en büyük işler de gelir.',
+      'Devlet sana en büyük işlerini de (şehir hastanesi, stadyum, havalimanı) teklif ediyor.',
+    ] as const,
+    record: (rep: string, onTime: number, late: number) =>
+      `İtibar ${rep} · zamanında teslim ${onTime} · geç teslim ${late}`,
+    clean: 'Sicil temiz',
+    offences: (n: number) => `${n} kez hileye yakalandın`,
+    banned: 'Yasağın sürerken devlet iş teklif etmez.',
+    hint: 'Güven; itibarın, kamu işlerini zamanında teslim etmen ve temiz sicille artar. Geç teslim ve hile güveni düşürür.',
+    offerTitle: 'Devletten doğrudan iş teklifi',
+    offerWork: (work: string, m2: string) => `${work} · ${m2}`,
+    duration: 'Süre',
+    cost: 'Maliyet (şimdi ödenir)',
+    price: 'Devletin ödeyeceği',
+    profit: 'Kâr',
+    answer: (days: number) => (days <= 1 ? 'Bugün cevap ver' : `${days} gün içinde cevap ver`),
+    accept: 'Kabul et',
+    decline: 'Reddet',
+    noCash: 'Maliyet için nakdin yetmiyor.',
+    lateNote: 'Geç teslimde her gün için fiyattan %0,1 kesilir (en çok %10) ve güvenin düşer.',
+    years: (years: number, days: number) =>
+      years === 0 ? `${days} gün` : days === 0 ? `${years} yıl` : `${years} yıl ${days} gün`,
+    stateTag: 'Devlet işi',
+    delayed: (days: number) => `${days} gün gecikmede`,
+    lateFee: (fee: string) => `böyle teslim edersen ceza ${fee}`,
+    rush: (cost: string) => `Ek ekiple yetiştir · ${cost}`,
+  },
   poach: {
     title: 'Müdürüne transfer teklifi!',
     body: (rival: string, name: string, salary: string, raise: string) =>
@@ -988,6 +1020,12 @@ export const tr = {
     managerPoached: (name: string, rival: string) => `${name}, ${rival} şirketine geçti.`,
     contractWon: (kind: string, district: string, bid: string) =>
       `İhaleyi kazandın: ${district} ${kind}. İş bitince ${bid} ödenecek.`,
+    stateContractWon: (kind: string, district: string, price: string) =>
+      `Devlet işini üstlendin: ${district} ${kind}. İş bitince ${price} ödenecek.`,
+    stateOffer: (kind: string, district: string, price: string) =>
+      `Devlet sana doğrudan iş teklif ediyor: ${district} ${kind}, ${price}. İhaleler'den cevap ver.`,
+    contractLate: (kind: string, district: string, days: string, fee: string) =>
+      `${district} ${kind} işi ${days} gün geç teslim edildi: ${fee} ceza kesildi, devlet güvenin düştü.`,
     contractDone: (kind: string, district: string, bid: string) =>
       `${district} ${kind} işi teslim edildi. Hakediş ödendi: ${bid}.`,
     dividend: (symbol: string, amount: string) => `${symbol} temettüsü hesabına yattı: ${amount}.`,
@@ -1407,6 +1445,8 @@ export const tr = {
     NO_AUCTION: 'Bu arsada açık artırma yok.',
     BID_TOO_LOW: 'Teklifin en düşük artırmanın altında.',
     NO_POACH: 'Bekleyen bir transfer teklifi yok.',
+    NO_STATE_OFFER: 'Devletin açık bir teklifi yok ya da süresi doldu.',
+    NOT_LATE: 'Bu iş gecikmede değil.',
     CONSORTIUM_ONLY: 'Bu ihaleye yalnızca konsorsiyumlar teklif verebilir.',
     NOT_CONSORTIUM_TENDER: 'Bu ihale konsorsiyum ihalesi değil.',
     NO_CONSORTIUM: 'Bu davet koduyla bir konsorsiyum yok.',

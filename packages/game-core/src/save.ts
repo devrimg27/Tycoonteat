@@ -5,6 +5,7 @@
 import { noHolding, noResearchState } from './research';
 import { newHazards, noInsurance } from './hazards';
 import { newRivalry } from './rivalry';
+import { newStateWork } from './stateWork';
 import {
   BP_ONE,
   buildingPoints,
@@ -401,7 +402,8 @@ export function migrateV14ToV15(raw: Record<string, unknown>): Record<string, un
 
 /**
  * Schema 15 → 16: rival construction companies arrive (fresh, at the saved clock), no plot is in
- * an auction, and every contract so far is the company's own (a full share).
+ * an auction, every contract so far is the company's own (a full share) and due when it finishes,
+ * and the state starts its record of the company.
  */
 export function migrateV15ToV16(raw: Record<string, unknown>): Record<string, unknown> {
   const { seed, nowMs, msPerGameDay, plots, contracts } = raw;
@@ -417,11 +419,15 @@ export function migrateV15ToV16(raw: Record<string, unknown>): Record<string, un
   return {
     ...raw,
     rivalry: newRivalry(seed as number, nowMs as number, msPerGameDay as number),
+    stateWork: newStateWork(seed as number, nowMs as number, msPerGameDay as number),
     plots: Object.fromEntries(
       Object.entries(plots).map(([id, plot]) => [id, { ...(plot as object), auction: null }]),
     ),
     contracts: Object.fromEntries(
-      Object.entries(contracts).map(([id, c]) => [id, { ...(c as object), shareBp: 10_000 }]),
+      Object.entries(contracts).map(([id, c]) => [
+        id,
+        { ...(c as object), shareBp: 10_000, dueAtMs: (c as { finishAtMs: unknown }).finishAtMs },
+      ]),
     ),
   };
 }
@@ -562,6 +568,7 @@ const RECORD_FIELDS = [
   'hazards',
   'insurance',
   'rivalry',
+  'stateWork',
 ] as const;
 
 /** Checks the top-level shape of a migrated save so a corrupt file fails loudly on load. */

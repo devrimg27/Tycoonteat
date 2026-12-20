@@ -2618,3 +2618,35 @@ td.bad,
 .consortium-members .tag {
   margin-left: 6px;
 }
+
+/* Part 21: state trust and direct state work */
+.state-work {
+  margin-bottom: 12px;
+}
+.state-work .trust-meter {
+  margin: 6px 0 8px;
+}
+.state-offer {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(214, 170, 82, 0.45);
+  border-radius: 10px;
+  background: rgba(214, 170, 82, 0.08);
+}
+.state-offer .mini-stats dd.good {
+  color: var(--good, #6fcf97);
+}
+.state-tag {
+  margin-left: 6px;
+}
+.contract-delay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 6px;
+}
+.contract-delay .small-button {
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}

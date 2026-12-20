@@ -371,6 +371,19 @@ describe('importing a local save', () => {
     expect(holding.stars).toBe(0);
   });
 
+  it('brings in no state trust: public work is awarded on the server only', async () => {
+    const token = await guest(h);
+    const local = localSave();
+    const forged: GameState = {
+      ...local.state,
+      stateWork: { ...local.state.stateWork, onTime: 9, nextOfferAtMs: local.state.nowMs },
+    };
+    const res = await importSave(token, saveGame(forged), local.savedAtRealMs);
+    const { stateWork } = snapshot(res.body).state;
+    expect(stateWork.onTime).toBe(0);
+    expect(stateWork.offer).toBeNull();
+  });
+
   it('cannot put crises off or bring in insurance', async () => {
     const token = await guest(h);
     const local = localSave();

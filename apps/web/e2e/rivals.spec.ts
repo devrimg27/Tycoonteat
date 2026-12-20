@@ -2,7 +2,8 @@
  * Part 21 in the browser against the real API: an open plot auction against a rival (outbid, then
  * won), the Rakipler tab with angry and bankrupt rival companies, a rival's offer to a manager
  * matched on the Şirketim screen, a rival with a grudge answering a tender bid, and a consortium
- * tender gathered by invite code with a second real player. Screenshots go to reports/part-21.
+ * tender gathered by invite code with a second real player, and the state offering a trusted
+ * company big work directly, with a delayed contract rushed. Screenshots go to reports/part-21.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { AUCTIONS, MEGA_TENDERS, RIVALS, TENDERS, managerSalary } from '@tycoon/economy';
@@ -298,4 +299,59 @@ test('İhaleler: a rival with a grudge answers the bid; a consortium bids togeth
     path: `${OUT}/ihale-konsorsiyum-teklif-${size(info.project.name)}.png`,
   });
   await partnerContext.close();
+});
+
+test('İhaleler: the state trusts the company and offers big work directly', async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  const name = 'Güvenilir İnşaat';
+  const base = { ...quietCompany(name, 46), reputationBp: 10_000 };
+  // Public work a quake set back 12 days: due in 200 days, finishing in 212.
+  const contract = {
+    id: 'c99001',
+    tenderId: '5',
+    kind: 'school' as const,
+    districtId: firstPlot(base).districtId,
+    m2: 6_000,
+    shareBp: 10_000,
+    bid: 150_000_000_000n,
+    cost: 130_000_000_000n,
+    startedAtMs: base.nowMs,
+    finishAtMs: base.nowMs + 212 * DAY,
+    dueAtMs: base.nowMs + 200 * DAY,
+    status: 'running' as const,
+  };
+  await openWithSave(
+    page,
+    { ...base, contracts: { c99001: contract } },
+    undefined,
+    '#/piyasa/ihale',
+  );
+  // Four public contracts delivered on time; then game time runs to the state's next look.
+  await clock({ stateRecord: { companyName: name, onTime: 4 } });
+  const before = await savedState(page);
+  expect(before.stateWork.onTime).toBe(4);
+  await clock({ addMs: before.stateWork.nextOfferAtMs - before.nowMs + 1_000 });
+  await page.reload();
+  const card = page.getByTestId('state-work');
+  await expect(card.getByTestId('trust-level')).toContainText('en büyük işlerini');
+  const offer = card.getByTestId('state-offer');
+  await expect(offer).toBeVisible();
+  await card.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `${OUT}/ihale-devlet-teklifi-${size(info.project.name)}.png` });
+  await offer.getByTestId('state-accept').click();
+  await expect(card.getByTestId('state-offer')).toHaveCount(0);
+  const contracts = page.getByTestId('contracts');
+  await expect(contracts).toContainText('Devlet işi');
+  const delay = contracts.getByTestId('contract-delay');
+  await expect(delay).toContainText('12 gün gecikmede');
+  await contracts.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `${OUT}/ihale-devlet-isi-${size(info.project.name)}.png` });
+  await delay.getByTestId('contract-rush').click();
+  await expect(contracts.getByTestId('contract-delay')).toHaveCount(0);
+  const after = await savedState(page);
+  expect(after.contracts['c99001']!.finishAtMs).toBe(after.contracts['c99001']!.dueAtMs);
 });

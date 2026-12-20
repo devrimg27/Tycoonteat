@@ -470,12 +470,46 @@ function quakeSites(
   return { ...state, projects, insurance };
 }
 
+/**
+ * Public work in the quake's province: hit sites lose part of the work done (the company bears
+ * it) and are delayed. The due date stays, so a long delay makes the delivery late.
+ */
+function quakeContracts(
+  state: GameState,
+  rng: Rng,
+  provinceId: string,
+  magnitude: number,
+  tally: QuakeTally,
+): GameState {
+  let contracts = state.contracts;
+  for (const contract of Object.values(state.contracts)) {
+    if (contract.status !== 'running') continue;
+    if (provinceOf(state, contract.districtId) !== provinceId) continue;
+    const hit = rollQuakeDamage(rng, magnitude, 'standard');
+    if (hit.level === 'none') continue;
+    tally.damaged += 1;
+    // A running contract finishes after the quake, so the share done is below one.
+    const span = contract.finishAtMs - contract.startedAtMs;
+    const progress = Math.floor(((state.nowMs - contract.startedAtMs) * 10_000) / span);
+    const { loss, delayDays } = siteQuakeLoss(rng, hit.level, applyBp(contract.cost, progress));
+    tally.loss += loss;
+    tally.entries.push({ flow: 'site_events', amount: -loss, project: contract.id });
+    if (contracts === state.contracts) contracts = { ...state.contracts };
+    contracts[contract.id] = {
+      ...contract,
+      finishAtMs: contract.finishAtMs + delayDays * state.msPerGameDay,
+    };
+  }
+  return { ...state, contracts };
+}
+
 function earthquake(state: GameState, rng: Rng): GameState {
   const provinceId = pickQuakeProvince(rng, state.provinces.unlocked);
   const magnitude = rollMagnitude(rng);
   const tally: QuakeTally = { entries: [], damaged: 0, loss: 0n, paid: 0n };
   let next = quakeBuildings(state, rng, provinceId, magnitude, tally);
   next = quakeSites(next, rng, provinceId, magnitude, tally);
+  next = quakeContracts(next, rng, provinceId, magnitude, tally);
   next = withEntries(next, tally.entries);
   const record: QuakeRecord = {
     atMs: state.nowMs,

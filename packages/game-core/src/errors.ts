@@ -49,7 +49,9 @@ export type GameErrorCode =
   | 'IN_AUCTION'
   | 'NO_AUCTION'
   | 'BID_TOO_LOW'
-  | 'NO_POACH';
+  | 'NO_POACH'
+  | 'NO_STATE_OFFER'
+  | 'NOT_LATE';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

@@ -243,6 +243,8 @@ export function foundHolding(state: GameState): GameState {
     insurance: noInsurance(),
     // The plots are new, so rival companies start afresh in the new market too.
     rivalry: newRivalry(state.seed, now, state.msPerGameDay),
+    // The state remembers the record; an offer to the old company lapses.
+    stateWork: { ...state.stateWork, offer: null },
     ledger: openLedger(START_CASH),
     holding: { stars: quote.stars + 1, foundedAtMs: now },
   };

@@ -36,6 +36,7 @@ import {
   minPlayerBid,
   newArm,
   newRivalry,
+  newStateWork,
   parseIntent,
   saveGame,
   settleArm,
@@ -661,12 +662,15 @@ describe('intents and saves', () => {
     for (const p of Object.values(json['plots'] as Record<string, Record<string, unknown>>)) {
       Reflect.deleteProperty(p, 'auction');
     }
-    json['contracts'] = { c1: { id: 'c1' } };
+    Reflect.deleteProperty(json, 'stateWork');
+    json['contracts'] = { c1: { id: 'c1', finishAtMs: 9 * DAY } };
     json['schemaVersion'] = 15;
     const loaded = loadGame(JSON.stringify(json));
     expect(loaded.rivalry).toEqual(newRivalry(s.seed, s.nowMs, s.msPerGameDay));
     expect(Object.values(loaded.plots).every((p) => p.auction === null)).toBe(true);
     expect(loaded.contracts['c1']!.shareBp).toBe(10_000);
+    expect(loaded.contracts['c1']!.dueAtMs).toBe(9 * DAY);
+    expect(loaded.stateWork).toEqual(newStateWork(s.seed, s.nowMs, s.msPerGameDay));
     for (const broken of [
       { seed: 1.5 },
       { nowMs: 'x' },

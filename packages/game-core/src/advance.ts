@@ -70,6 +70,7 @@ import {
   type RivalDue,
 } from './rivalryEvents';
 import { siteClaim, strikeCrisis } from './hazards';
+import { deliveryOf, stateLooks } from './stateWork';
 import { moodAt } from './mood';
 import type {
   Building,
@@ -121,6 +122,7 @@ const RANK = {
   armRefound: 20,
   poach: 21,
   poachEnd: 22,
+  stateLook: 23,
 } as const;
 
 type EventKind = keyof typeof RANK;
@@ -171,6 +173,7 @@ interface World {
   hazards: GameState['hazards'];
   insurance: GameState['insurance'];
   rivalry: GameState['rivalry'];
+  stateWork: GameState['stateWork'];
   tasks: GameState['tasks'];
   season: GameState['season'];
   cosmetics: GameState['cosmetics'];
@@ -300,6 +303,9 @@ export function dueEvents(state: GameState, targetMs: number): PendingEvent[] {
     events.push(event('crisis', state.hazards.nextCrisisAtMs, 'crisis'));
   }
   for (const due of rivalryDue(state, targetMs)) events.push(rivalEventOf(due));
+  if (state.stateWork.nextOfferAtMs <= targetMs) {
+    events.push(stateLookEvent(state.stateWork.nextOfferAtMs));
+  }
   BOOST_KINDS.forEach((kind, index) => {
     const until = state.premium.boosts[kind]?.untilMs ?? null;
     if (until !== null && until > state.nowMs && until <= targetMs) {
@@ -320,6 +326,11 @@ function rivalEventOf(due: RivalDue): PendingEvent {
     entity: byPlot ? idNumber(due.id) : stableNumber(due.id),
     index: 0,
   };
+}
+
+/** The state's next look at the company. */
+function stateLookEvent(atMs: number): PendingEvent {
+  return { kind: 'stateLook', atMs, rank: RANK.stateLook, id: 'state', entity: 0, index: 0 };
 }
 
 /** Queues the events a rival move set going that fall in the window. */
@@ -444,6 +455,7 @@ function snapshot(world: World, atMs: number): GameState {
     hazards: world.hazards,
     insurance: world.insurance,
     rivalry: world.rivalry,
+    stateWork: world.stateWork,
     districts: world.districts,
     nowMs: atMs,
   };
@@ -990,17 +1002,47 @@ function unseal(world: World, due: PendingEvent): void {
   notify(world, due.atMs, 'facility_unsealed', facility.id, facility.monthlyIncome);
 }
 
-/** A tender contract is done: the bid is paid in. */
-function finishContract(world: World, contractId: string): void {
+/**
+ * A contract is done: the bid is paid in, less a fee for each day late. Delivery on time or late
+ * goes on the state's record. An event a quake moved later is stale and skipped.
+ */
+function finishContract(world: World, due: PendingEvent): void {
+  const contractId = due.id;
   const contract = world.contracts[contractId] as Contract;
-  world.cash += contract.bid;
+  if (contract.status !== 'running' || contract.finishAtMs !== due.atMs) return;
+  const { paid, fee, lateDays } = deliveryOf(contract, world.msPerGameDay);
+  world.stateWork =
+    lateDays > 0
+      ? { ...world.stateWork, late: world.stateWork.late + 1 }
+      : { ...world.stateWork, onTime: world.stateWork.onTime + 1 };
+  if (lateDays > 0) notify(world, due.atMs, 'contract_late', contractId, fee, String(lateDays));
+  world.cash += paid;
   world.ledger.add(contract.finishAtMs, {
     flow: 'contract_income',
-    amount: contract.bid,
+    amount: paid,
     project: contractId,
   });
   world.contracts = { ...world.contracts, [contractId]: { ...contract, status: 'completed' } };
-  notify(world, contract.finishAtMs, 'contract_done', contractId, contract.bid);
+  notify(world, contract.finishAtMs, 'contract_done', contractId, paid);
+}
+
+/** The state looks at the company: it may make an offer; the next look is queued. */
+function stateLook(world: World, atMs: number, queue: EventQueue, targetMs: number): void {
+  const { stateWork, offer } = stateLooks(
+    {
+      reputationBp: world.reputationBp,
+      stateWork: world.stateWork,
+      sanctions: world.sanctions,
+      districts: world.districts,
+      market: world.base.market,
+      msPerGameDay: world.msPerGameDay,
+    },
+    atMs,
+  );
+  world.stateWork = stateWork;
+  if (offer !== null)
+    notify(world, atMs, 'state_offer', offer.id, offer.price, `${offer.kind}:${offer.districtId}`);
+  if (stateWork.nextOfferAtMs <= targetMs) queue.push(stateLookEvent(stateWork.nextOfferAtMs));
 }
 
 /**
@@ -1070,6 +1112,14 @@ function crisisStrikes(world: World, due: PendingEvent, queue: EventQueue, targe
   world.nextId = next.nextId;
   world.hazards = next.hazards;
   world.insurance = next.insurance;
+  if (next.contracts !== state.contracts) {
+    world.contracts = next.contracts;
+    for (const c of Object.values(world.contracts)) {
+      if (state.contracts[c.id] !== c && c.finishAtMs <= targetMs) {
+        queue.push(event('contract', c.finishAtMs, c.id));
+      }
+    }
+  }
   if (next.projects !== state.projects) {
     world.projects = next.projects;
     for (const project of Object.values(world.projects)) {
@@ -1134,6 +1184,7 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     hazards: state.hazards,
     insurance: state.insurance,
     rivalry: state.rivalry,
+    stateWork: state.stateWork,
     tasks: state.tasks,
     season: state.season,
     cosmetics: state.cosmetics,
@@ -1166,7 +1217,10 @@ export function advance(state: GameState, elapsedMs: number): GameState {
         loanDue(world, next.id);
         break;
       case 'contract':
-        finishContract(world, next.id);
+        finishContract(world, next);
+        break;
+      case 'stateLook':
+        stateLook(world, next.atMs, queue, targetMs);
         break;
       case 'rivalBuy':
         rivalOpens(world, next.id, queue, targetMs);
@@ -1249,6 +1303,7 @@ function stateOf(world: World, nowMs: number): GameState {
     hazards: world.hazards,
     insurance: world.insurance,
     rivalry: world.rivalry,
+    stateWork: world.stateWork,
     tasks: world.tasks,
     season: world.season,
     cosmetics: world.cosmetics,

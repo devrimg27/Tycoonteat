@@ -17,6 +17,7 @@ import {
   newGame,
   newHazards,
   noInsurance,
+  newStateWork,
   passTime,
   saveGame,
   setMarket,
@@ -320,7 +321,8 @@ export async function importLocalSave(
   // Saves from before the server had no store: paid gold and boosts never come in through one
   // (only verified store purchases grant them). Ar-Ge and holding stars are earned on the server
   // only, so a local save brings none. Crises are rolled afresh from the seed (a local save cannot
-  // put them off) and insurance starts empty (policies are bought on the server).
+  // put them off) and insurance starts empty (policies are bought on the server). The state's
+  // trust is earned with public work, which only the server awards, so its record starts empty.
   const loaded = loadGame(input.save);
   const local = {
     ...loaded,
@@ -329,6 +331,7 @@ export async function importLocalSave(
     holding: noHolding(),
     hazards: newHazards(loaded.seed, loaded.nowMs, loaded.msPerGameDay),
     insurance: noInsurance(),
+    stateWork: newStateWork(loaded.seed, loaded.nowMs, loaded.msPerGameDay),
   };
   return db.transaction(async (tx) => {
     const row = await lockGame(tx, accountId);

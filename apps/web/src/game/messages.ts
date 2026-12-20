@@ -5,6 +5,7 @@ import {
   formatTL,
   isBoostKind,
   isResearchId,
+  isContractKind,
   isImprovementKind,
   type SiteEventKind,
 } from '@tycoon/economy';
@@ -146,7 +147,10 @@ export function messageText(state: GameState, message: InboxMessage): string {
     }
     case 'contract_won': {
       const contract = state.contracts[ref];
-      return tr.messages.contractWon(
+      const won = contract?.tenderId.startsWith('state:')
+        ? tr.messages.stateContractWon
+        : tr.messages.contractWon;
+      return won(
         contract ? tr.tenders.kinds[contract.kind] : '',
         districtName(state, contract?.districtId),
         formatTL(message.amount ?? 0n),
@@ -157,6 +161,24 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return tr.messages.contractDone(
         contract ? tr.tenders.kinds[contract.kind] : '',
         districtName(state, contract?.districtId),
+        formatTL(message.amount ?? 0n),
+      );
+    }
+    case 'contract_late': {
+      const contract = state.contracts[ref];
+      return tr.messages.contractLate(
+        contract ? tr.tenders.kinds[contract.kind] : '',
+        districtName(state, contract?.districtId),
+        message.detail ?? '',
+        formatTL(message.amount ?? 0n),
+      );
+    }
+    case 'state_offer': {
+      // "kind:districtId"
+      const [kind = '', districtId] = (message.detail ?? '').split(':');
+      return tr.messages.stateOffer(
+        isContractKind(kind) ? tr.tenders.kinds[kind] : '',
+        districtName(state, districtId),
         formatTL(message.amount ?? 0n),
       );
     }

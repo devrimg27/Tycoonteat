@@ -434,6 +434,7 @@ describe('İhaleler', () => {
             cost: 1_000_000_000n,
             startedAtMs: 0,
             finishAtMs: 100 * DAY,
+            dueAtMs: 100 * DAY,
             status: 'running',
           },
         },

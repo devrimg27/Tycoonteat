@@ -25,6 +25,8 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   rival_bought: 'plots',
   contract_won: 'handshake',
   contract_done: 'building',
+  contract_late: 'alert',
+  state_offer: 'handshake',
   dividend: 'worth',
   tier_opened: 'rich',
   facility_started: 'crane',
