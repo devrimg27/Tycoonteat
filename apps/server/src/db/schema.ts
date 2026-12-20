@@ -10,6 +10,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -290,6 +291,8 @@ export const tenders = pgTable(
     winnerKind: text('winner_kind'),
     winnerId: text('winner_id'),
     winningBid: bigint('winning_bid', { mode: 'bigint' }),
+    /** A consortium tender: only consortia of 2-4 players bid (Part 21). */
+    mega: boolean('mega').default(false).notNull(),
   },
   (t) => [index('tenders_status_idx').on(t.status, t.closesAtMs)],
 );
@@ -307,8 +310,52 @@ export const tenderBids = pgTable(
     /** Arrival order (ties: earlier wins). */
     seq: bigserial('seq', { mode: 'number' }).notNull(),
     atMs: bigint('at_ms', { mode: 'number' }).notNull(),
+    /** A rival's bid placed to beat this player (the rival holds a grudge against them). */
+    targets: text('targets'),
   },
   (t) => [primaryKey({ columns: [t.tenderId, t.bidderKind, t.bidderId] })],
+);
+
+/**
+ * Consortia: 2-4 players who bid for one consortium tender together, sharing the cost and the
+ * price by their shares. `code` is the invite code the leader hands out.
+ */
+export const consortia = pgTable(
+  'consortia',
+  {
+    code: text('code').primaryKey(),
+    tenderId: integer('tender_id')
+      .notNull()
+      .references(() => tenders.id, { onDelete: 'cascade' }),
+    leaderId: uuid('leader_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    /** 'forming' (members join and leave), 'bid' (the leader bid, shares are fixed). */
+    status: text('status').notNull(),
+    createdAtMs: bigint('created_at_ms', { mode: 'number' }).notNull(),
+  },
+  (t) => [index('consortia_tender_idx').on(t.tenderId)],
+);
+
+/** Members of a consortium and their shares (the leader is a member too). */
+export const consortiumMembers = pgTable(
+  'consortium_members',
+  {
+    code: text('code')
+      .notNull()
+      .references(() => consortia.code, { onDelete: 'cascade' }),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    /** One consortium per player per tender. */
+    tenderId: integer('tender_id').notNull(),
+    shareBp: integer('share_bp').notNull(),
+    joinedAtMs: bigint('joined_at_ms', { mode: 'number' }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.code, t.accountId] }),
+    uniqueIndex('consortium_members_tender_idx').on(t.tenderId, t.accountId),
+  ],
 );
 
 /**

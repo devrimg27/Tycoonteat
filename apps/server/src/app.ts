@@ -11,6 +11,7 @@ import {
   MARKET_ASSETS,
   STOCKS,
   STOCK_SYMBOLS,
+  MEGA_TENDERS,
   TENDERS,
   isMarketAsset,
   findProduct,
@@ -41,6 +42,15 @@ import { challengeBoard, challengeWeek, joinChallenge, richList } from './leader
 import { executeTrade, marketView, priceHistory, recentNews } from './market';
 import { executeStockTrade, setPayout, stockViews } from './stocks';
 import { placeBid, tenderViews } from './tenders';
+import {
+  bidConsortium,
+  createConsortium,
+  isInviteCode,
+  joinConsortium,
+  leaveConsortium,
+  megaTenderViews,
+  type ConsortiumResult,
+} from './consortia';
 import { hashPassword, verifyPassword } from './passwords';
 import { createSession, deleteSession, resolveSession, underRateLimit } from './sessions';
 import { askedBase, SYNC_HEADER, syncedJson } from './sync';
@@ -696,6 +706,63 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const result = await placeBid(db, request.accountId, tenderId, BigInt(amount), now());
     if (result.kind === 'refused') fail(422, result.code);
     return { ok: true, replayed: result.kind === 'replayed' };
+  });
+
+  app.get('/api/consortium', async (request, reply) => {
+    const list = await megaTenderViews(db, await viewer(request));
+    return reply.type('application/json').send(
+      liveJson({
+        atMs: now(),
+        minReputationBp: TENDERS.minReputationBp,
+        intervalMs: MEGA_TENDERS.intervalMs,
+        members: MEGA_TENDERS.members,
+        minShareBp: MEGA_TENDERS.minShareBp,
+        tenders: list,
+      }),
+    );
+  });
+
+  function consortiumReply(result: ConsortiumResult) {
+    if (result.kind === 'refused') fail(422, result.code);
+    return { ok: true, code: result.code };
+  }
+
+  function inviteCode(body: unknown): string {
+    const code = field(body, 'code');
+    if (!isInviteCode(code)) fail(400, 'BAD_REQUEST');
+    return code;
+  }
+
+  app.post('/api/consortium/create', { preHandler: authenticate }, async (request) => {
+    exactBody(request.body, ['tenderId']);
+    const tenderId = field(request.body, 'tenderId');
+    if (typeof tenderId !== 'number' || !Number.isSafeInteger(tenderId) || tenderId < 0) {
+      fail(400, 'BAD_REQUEST');
+    }
+    return consortiumReply(await createConsortium(db, request.accountId, tenderId, now()));
+  });
+
+  app.post('/api/consortium/join', { preHandler: authenticate }, async (request) => {
+    exactBody(request.body, ['code', 'shareBp']);
+    const code = inviteCode(request.body);
+    const shareBp = field(request.body, 'shareBp');
+    if (typeof shareBp !== 'number' || !Number.isSafeInteger(shareBp)) fail(400, 'BAD_REQUEST');
+    return consortiumReply(await joinConsortium(db, request.accountId, code, shareBp, now()));
+  });
+
+  app.post('/api/consortium/leave', { preHandler: authenticate }, async (request) => {
+    exactBody(request.body, ['code']);
+    return consortiumReply(
+      await leaveConsortium(db, request.accountId, inviteCode(request.body), now()),
+    );
+  });
+
+  app.post('/api/consortium/bid', { preHandler: authenticate }, async (request) => {
+    exactBody(request.body, ['code', 'amount']);
+    const code = inviteCode(request.body);
+    const amount = field(request.body, 'amount');
+    if (typeof amount !== 'string' || !/^[1-9][0-9]{0,17}$/.test(amount)) fail(400, 'BAD_REQUEST');
+    return consortiumReply(await bidConsortium(db, request.accountId, code, BigInt(amount), now()));
   });
 
   app.get('/api/challenge', async (request, reply) =>
