@@ -354,6 +354,43 @@ describe('importing a local save', () => {
     expect(premium.boosts.patron).toBeNull();
   });
 
+  it('brings in no Ar-Ge and no holding stars', async () => {
+    const token = await guest(h);
+    const local = localSave();
+    const forged: GameState = {
+      ...local.state,
+      research: {
+        ...local.state.research,
+        levels: { ...local.state.research.levels, materials: 5 },
+      },
+      holding: { stars: 9, foundedAtMs: 0 },
+    };
+    const res = await importSave(token, saveGame(forged), local.savedAtRealMs);
+    const { research, holding } = snapshot(res.body).state;
+    expect(research.levels.materials).toBe(0);
+    expect(holding.stars).toBe(0);
+  });
+
+  it('lets a company worth enough found a holding, whose star shows on the rich list', async () => {
+    const token = await guest(h);
+    const local = localSave();
+    const worthy = { ...local.state, cash: 30_000_000_000n };
+    const imported = snapshot(
+      (await importSave(token, saveGame(worthy), local.savedAtRealMs)).body,
+    );
+    const res = await act(h, token, imported.version, { type: 'foundHolding' });
+    expect(res.status).toBe(200);
+    const founded = res.body.state;
+    expect(founded.holding.stars).toBe(1);
+    expect(founded.cash).toBe(1_000_000_000n);
+    const r = await h.app.inject({ method: 'GET', url: '/api/richlist', headers: auth(token) });
+    const body = r.json() as {
+      entries: { you: boolean; stars: number }[];
+      you: { stars: number } | null;
+    };
+    expect((body.you ?? body.entries.find((e) => e.you)!).stars).toBe(1);
+  });
+
   it('is closed once the player has acted', async () => {
     const token = await guest(h);
     await act(h, token, 0, { type: 'markAllRead' });

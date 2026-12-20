@@ -79,6 +79,8 @@ export const games = pgTable(
     /** The frame and title the company wears (looks only), for the rich list. */
     frame: text('frame'),
     title: text('title'),
+    /** Holding stars of the company, for the rich list. */
+    stars: integer('stars').notNull().default(0),
   },
   (t) => [
     primaryKey({ columns: [t.accountId, t.slot] }),

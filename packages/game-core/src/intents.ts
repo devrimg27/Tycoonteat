@@ -28,6 +28,8 @@ import {
   type SurveyKind,
   type TargetBuyer,
   type UnitType,
+  RESEARCH_IDS,
+  type ResearchId,
 } from '@tycoon/economy';
 import type { TaskPeriod } from './types';
 import { advance } from './advance';
@@ -36,6 +38,7 @@ import { bulkBuild, runManagers, type BulkTemplate } from './automation';
 import { repayLoan, takeLoan } from './bank';
 import { startImprovement } from './development';
 import { buyCosmetic, claimTask, wearCosmetic } from './seasons';
+import { foundHolding, speedUpResearch, startResearch } from './research';
 import { GameError } from './errors';
 import { buildFacility, openTier } from './investments';
 import { PROTEST_ANSWERS, answerProtest, appealBan, compensateBan } from './protests';
@@ -98,6 +101,9 @@ export type Intent =
   | { type: 'claimTask'; period: TaskPeriod; index: number }
   | { type: 'buyCosmetic'; id: CosmeticId }
   | { type: 'wearCosmetic'; kind: CosmeticKind; id: CosmeticId | null }
+  | { type: 'startResearch'; id: ResearchId }
+  | { type: 'speedUpResearch' }
+  | { type: 'foundHolding' }
   | { type: 'repairDefect'; unitId: string }
   | { type: 'speedUpProject'; projectId: string }
   | { type: 'speedUpAll' }
@@ -365,6 +371,10 @@ export function parseIntent(raw: unknown): Intent {
         id: f['id'] === null ? null : oneOf<CosmeticId>(f['id'], COSMETIC_IDS, 'id'),
       };
     }
+    case 'startResearch':
+      return { type, id: oneOf<ResearchId>(shape('id')['id'], RESEARCH_IDS, 'id') };
+    case 'speedUpResearch':
+    case 'foundHolding':
     case 'speedUpAll':
     case 'markAllRead':
     case 'searchCandidates':
@@ -517,6 +527,12 @@ function reduce(state: GameState, intent: Intent): GameState {
       return buyCosmetic(state, intent.id);
     case 'wearCosmetic':
       return wearCosmetic(state, intent.kind, intent.id);
+    case 'startResearch':
+      return startResearch(state, intent.id);
+    case 'speedUpResearch':
+      return speedUpResearch(state);
+    case 'foundHolding':
+      return foundHolding(state);
     case 'repairDefect':
       return repairDefect(state, intent.unitId);
     case 'speedUpProject':

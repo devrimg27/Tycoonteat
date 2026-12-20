@@ -29,6 +29,8 @@ import {
   tierMinReputationBp,
   type InvestmentKind,
   eventFacilityCost,
+  researchedFacilityCost,
+  starredIncome,
 } from '@tycoon/economy';
 import { daysToMs } from './clock';
 import { GameError } from './errors';
@@ -61,11 +63,14 @@ export function facilityQuote(
 ): { cost: bigint; monthlyIncome: bigint; buildDays: number } {
   const owned = facilitiesOf(state, kind);
   return {
-    cost: eventFacilityCost(
-      investmentCost(kind, owned, constructionCostIndexBp(state.market)),
-      currentEvent(state),
+    cost: researchedFacilityCost(
+      eventFacilityCost(
+        investmentCost(kind, owned, constructionCostIndexBp(state.market)),
+        currentEvent(state),
+      ),
+      state.research.levels,
     ),
-    monthlyIncome: investmentMonthlyIncome(kind, owned),
+    monthlyIncome: starredIncome(investmentMonthlyIncome(kind, owned), state.holding.stars),
     buildDays: investmentBuildDays(kind),
   };
 }

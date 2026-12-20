@@ -44,6 +44,8 @@ export const CASH_FLOWS = [
   'boost_bonus',
   'ad_reward',
   'season_reward',
+  'research',
+  'brand_bonus',
 ] as const;
 
 /**

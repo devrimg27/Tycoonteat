@@ -129,6 +129,7 @@ describe('company and rich list helpers', () => {
       boosted: false,
       frame: null,
       title: null,
+      stars: 0,
     });
     const a = entry(1, 'A', 400n, false);
     const me = entry(2, 'Ben', 100n, true);

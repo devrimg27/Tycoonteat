@@ -606,6 +606,8 @@ export const tr = {
       boost_bonus: 'Patron ve Satış Uzmanı bonusları',
       ad_reward: 'Reklam ödülleri',
       season_reward: 'Görev ve sezon ödülleri',
+      research: 'Ar-Ge harcamaları',
+      brand_bonus: 'Ar-Ge ve holding satış primi',
       expansion: 'İl açılışları',
       protests: 'Protesto giderleri (uzlaşma, dava)',
       fines: 'Devlet cezaları ve yasak giderleri',
@@ -907,6 +909,10 @@ export const tr = {
     taskDone: (task: string, reward: string, xp: number) =>
       `Görev tamamlandı: ${task}. Ödül: ${reward} ve ${xp} XP.`,
     seasonTier: (tier: number) => `Sezon yolunda ${tier}. seviyeye ulaştın; ödüllerin hesabında.`,
+    researchDone: (branch: string, level: number) =>
+      `Ar-Ge tamamlandı: ${branch} ${level}. seviye. Etkisi bundan sonraki işlerinde geçerli.`,
+    holdingFounded: (stars: number, worth: string) =>
+      `Holding kuruldu (${stars}. yıldız)! Eski şirketin ${worth} servetle kapandı; yeni şirketin ₺10 Mn ile başlıyor.`,
     seasonPass: (season: number) =>
       `Sezon ${season} Kartı açıldı: ulaştığın seviyelerin kart ödülleri hesabına geçti.`,
     provinceOpened: (province: string, paid: string | null) =>
@@ -981,6 +987,7 @@ export const tr = {
       finance: 'Finans',
       management: 'Yönetim',
       account: 'Hesap',
+      research: 'Ar-Ge ve Holding',
     },
     staff: 'Yöneticiler',
     noStaff: 'Henüz yöneticin yok. Aday arayıp işe al; tekrar eden işleri onlar yapsın.',
@@ -1324,6 +1331,9 @@ export const tr = {
     NO_PROTEST: 'Bu tesiste cevap bekleyen bir protesto yok.',
     NOT_BANNED: 'Şirketin yasaklı değil.',
     ALREADY_USED: 'Bu hak bu yasakta zaten kullanıldı.',
+    RESEARCH_BUSY: 'Şu an başka bir araştırma sürüyor; bitince yenisine başlayabilirsin.',
+    NOT_RESEARCHING: 'Süren bir araştırma yok.',
+    HOLDING_NOT_READY: 'Holding kurmak için şartlar henüz tamam değil.',
     PURCHASE_INVALID: 'Mağaza bu satın almayı doğrulamadı; ücret alınmadıysa tekrar dene.',
     PURCHASE_PENDING: 'Ödeme henüz tamamlanmadı. Tamamlanınca ürün hesabına geçer.',
     PURCHASE_USED: 'Bu satın alma daha önce kullanılmış.',
@@ -1334,6 +1344,69 @@ export const tr = {
     STORE_FAILED: 'Mağaza açılamadı. Biraz sonra tekrar dene.',
     AD_FAILED: 'Reklam şu an gösterilemedi. Biraz sonra tekrar dene.',
     generic: 'İşlem yapılamadı.',
+  },
+  research: {
+    title: 'Ar-Ge ağacı',
+    intro:
+      'Her araştırma oyun parası ve oyun günü tutar; aynı anda bir araştırma yürür. Etkiler kalıcıdır ve holding kurunca da kalır. Ar-Ge merkezi yatırımların süreyi kısaltır.',
+    branches: {
+      materials: {
+        name: 'Malzeme bilimi',
+        effect: (pct: string) => `İnşaat maliyeti ${pct} düşük`,
+      },
+      methods: { name: 'Yapım teknikleri', effect: (pct: string) => `İnşaat süresi ${pct} kısa` },
+      quality: {
+        name: 'Kalite kontrol',
+        effect: (pct: string) => `Gizli kusur ihtimali ${pct} az`,
+      },
+      marketing: { name: 'Pazarlama', effect: (pct: string) => `Satışlarda ${pct} prim` },
+      property: { name: 'Mülk yönetimi', effect: (pct: string) => `Piyasa kirası ${pct} yüksek` },
+      energy: {
+        name: 'Enerji verimliliği',
+        effect: (pct: string) => `Büyük yatırımlar ${pct} ucuz`,
+      },
+    },
+    level: (level: number, max: number) => `Seviye ${level}/${max}`,
+    now: 'Şimdi',
+    next: 'Sonraki',
+    none: 'Etkisi yok',
+    needs: (branch: string, level: number) => `Önce ${branch} ${level}. seviye`,
+    maxed: 'Tamamlandı',
+    start: (cost: string, days: number) => `Araştır: ${cost} • ${days} gün`,
+    running: (branch: string, level: number) => `${branch} ${level}. seviye araştırılıyor`,
+    left: (left: string) => `Bitişe ${left}`,
+    speedUp: (gold: number) => `${gold} altınla bitir`,
+    centres: (count: number, pct: string) =>
+      count === 0
+        ? 'Ar-Ge merkezin yok: araştırmalar tam süre sürer.'
+        : `${count} Ar-Ge merkezi: araştırmalar ${pct} kısa sürer.`,
+    busy: 'Başka araştırma sürüyor',
+    holding: {
+      title: 'Holding',
+      intro:
+        'Servetin eşiğe ulaşınca holding kurabilirsin. Şirketin baştan başlar (₺10 Mn, başlangıç ilin), karşılığında kalıcı bir yıldız kazanırsın. İsteğe bağlıdır.',
+      stars: (stars: number, max: number) => `${stars}/${max} yıldız`,
+      bonus: (rent: string, sale: string) =>
+        `Yıldızların: kira ve büyük yatırım geliri ${rent} fazla, satışlarda ${sale} prim.`,
+      noBonus: 'Henüz yıldızın yok.',
+      nextStar: (worth: string) => `Sonraki yıldız için servet: ${worth}`,
+      progress: (pct: string) => `Eşiğe ulaşma: ${pct}`,
+      maxStars: 'Bütün yıldızları topladın.',
+      keeps:
+        'Kalanlar: açtığın iller, altın ve boostlar, görünümler, sezon ve görevler, Ar-Ge ağacı. Gidenler: arsalar, projeler, daireler, krediler, yöneticiler ve büyük yatırımlar.',
+      blockers: {
+        challenge: 'Yarışma oyununda holding kurulamaz.',
+        max_stars: 'Bütün yıldızları topladın.',
+        net_worth: 'Servetin henüz eşiğe ulaşmadı.',
+        holdings: 'Önce piyasadaki döviz, emtia ve hisselerini sat.',
+        contracts: 'Önce süren ihale işlerini bitir.',
+      },
+      found: 'Holding kur ve baştan başla',
+      confirm: 'Eminim, holding kur',
+      cancel: 'Vazgeç',
+      warning:
+        'Bu işlem geri alınamaz: arsaların, projelerin, dairelerin ve büyük yatırımların gider.',
+    },
   },
   seasons: {
     title: 'Görevler ve Sezon',

@@ -1747,3 +1747,60 @@ export const COSMETIC_GOLD_PRICES = {
   title_builder: 100,
   title_tycoon: 400,
 } as const satisfies Partial<Record<(typeof COSMETIC_IDS)[number], number>>;
+
+/** Branches of the Ar-Ge (R&D) tree. */
+export const RESEARCH_IDS = [
+  'materials',
+  'methods',
+  'quality',
+  'marketing',
+  'property',
+  'energy',
+] as const;
+
+/**
+ * The Ar-Ge tree: each branch has levels 1 to maxLevel, bought one at a time with game money and
+ * game days. Effects are small and permanent, and survive a holding reset. Nothing here touches
+ * shared-market prices.
+ */
+export const RESEARCH = {
+  maxLevel: 5,
+  branches: {
+    /** Malzeme bilimi: construction cost per m² −1 % a level. */
+    materials: { requires: null, bpPerLevel: 100 },
+    /** Yapım teknikleri: construction duration −2 % a level. */
+    methods: { requires: { id: 'materials', level: 1 }, bpPerLevel: 200 },
+    /** Kalite kontrol: the chance of a hidden defect −10 % (of itself) a level. */
+    quality: { requires: { id: 'materials', level: 1 }, bpPerLevel: 1_000 },
+    /** Pazarlama: units sell for +0,5 % a level (paid when the sale closes). */
+    marketing: { requires: null, bpPerLevel: 50 },
+    /** Mülk yönetimi: market rent +1 % a level (for leases signed from then on). */
+    property: { requires: { id: 'marketing', level: 1 }, bpPerLevel: 100 },
+    /** Enerji verimliliği: big investments cost −2 % a level to build. */
+    energy: { requires: { id: 'methods', level: 2 }, bpPerLevel: 200 },
+  },
+  /** Level 1 costs ₺2 Mn; each next level costs 2.5 × the one before. */
+  baseCost: 200_000_000n,
+  costGrowthBp: 25_000,
+  /** Level 1 takes 5 game days; each next level twice as long. */
+  baseDays: 5,
+  daysGrowth: 2,
+  /** Each open Ar-Ge merkezi cuts research time by 20 %, at most 50 % in all. */
+  centreCutBp: 2_000,
+  maxCentreCutBp: 5_000,
+} as const;
+
+/**
+ * Holding: a company worth at least the next threshold may found a holding. Its company starts
+ * over (₺10 Mn in the starting province) and the holding earns a permanent star.
+ */
+export const HOLDING = {
+  maxStars: 10,
+  /** Net worth needed for the first star (₺250 Mn); each next star needs twice the one before. */
+  firstThreshold: 25_000_000_000n,
+  thresholdGrowth: 2n,
+  /** Each star: rent and big-investment income +5 % (leases and facilities from then on). */
+  incomeBpPerStar: 500,
+  /** Each star: units sell for +1 % (paid when the sale closes). */
+  salePriceBpPerStar: 100,
+} as const;

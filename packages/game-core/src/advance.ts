@@ -12,6 +12,7 @@
  * splitting a window never changes the result: advance(s, a + b) equals advance(advance(s, a), b).
  */
 import {
+  brandSaleBonus,
   BOOST_KINDS,
   IMPROVEMENT_KINDS,
   PROTESTS,
@@ -97,6 +98,7 @@ const RANK = {
   unseal: 12,
   improvement: 13,
   calendar: 14,
+  research: 15,
 } as const;
 
 type EventKind = keyof typeof RANK;
@@ -143,6 +145,7 @@ interface World {
   premium: Premium;
   /** Task counters (copied on creation; advance() changes them in place). */
   stats: GameState['stats'];
+  research: GameState['research'];
   tasks: GameState['tasks'];
   season: GameState['season'];
   cosmetics: GameState['cosmetics'];
@@ -259,6 +262,10 @@ export function dueEvents(state: GameState, targetMs: number): PendingEvent[] {
       index: IMPROVEMENT_KINDS.indexOf(due.kind),
     });
   }
+  const research = state.research.active;
+  if (research !== null && research.finishAtMs <= targetMs) {
+    events.push(event('research', research.finishAtMs, 'research'));
+  }
   BOOST_KINDS.forEach((kind, index) => {
     const until = state.premium.boosts[kind]?.untilMs ?? null;
     if (until !== null && until > state.nowMs && until <= targetMs) {
@@ -332,7 +339,7 @@ function notify(
   world: World,
   atMs: number,
   kind: InboxMessage['kind'],
-  refId: string,
+  refId: string | null,
   amount: bigint | null,
   detail?: string,
 ): void {
@@ -381,6 +388,7 @@ function snapshot(world: World, atMs: number): GameState {
     facilities: world.facilities,
     sanctions: world.sanctions,
     premium: world.premium,
+    research: world.research,
     nowMs: atMs,
   };
 }
@@ -670,6 +678,12 @@ function closeSale(world: World, unitId: string): void {
     world.cash += bonus;
     world.ledger.add(sale.closesAtMs, { flow: 'boost_bonus', amount: bonus, project: project.id });
   }
+  // Pazarlama and the holding's stars: a share of the price on top, once the sale closes.
+  const brand = brandSaleBonus(sale.price, world.research.levels, world.base.holding.stars);
+  if (brand > 0n) {
+    world.cash += brand;
+    world.ledger.add(sale.closesAtMs, { flow: 'brand_bonus', amount: brand, project: project.id });
+  }
   if (world.listed !== null) {
     const key = listedKey(unit.districtId, unit.type);
     world.listed.set(key, (world.listed.get(key) as number) - 1);
@@ -749,6 +763,16 @@ function levelNews(world: World, district: District, atMs: number): void {
     const level = districtLevelAt(district, atMs);
     notify(world, atMs, 'district_level', district.id, null, String(level));
   }
+}
+
+/** The running research is done: its level counts from its finish time on. */
+function researchDone(world: World): void {
+  const active = world.research.active as NonNullable<GameState['research']['active']>;
+  world.research = {
+    levels: { ...world.research.levels, [active.id]: active.level },
+    active: null,
+  };
+  notify(world, active.finishAtMs, 'research_done', null, null, `${active.id}:${active.level}`);
 }
 
 /** A neighbourhood project finished: it already counts from its time; tell the player. */
@@ -985,6 +1009,7 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     sanctions: state.sanctions,
     premium: state.premium,
     stats: { ...state.stats },
+    research: state.research,
     tasks: state.tasks,
     season: state.season,
     cosmetics: state.cosmetics,
@@ -1040,6 +1065,9 @@ export function advance(state: GameState, elapsedMs: number): GameState {
       case 'calendar':
         calendarDay(world, next, cuts.length - 1, adCash);
         break;
+      case 'research':
+        researchDone(world);
+        break;
     }
   }
   world.ledger.trim(targetMs);
@@ -1071,6 +1099,7 @@ function stateOf(world: World, nowMs: number): GameState {
     premium: world.premium,
     districts: world.districts,
     stats: world.stats,
+    research: world.research,
     tasks: world.tasks,
     season: world.season,
     cosmetics: world.cosmetics,

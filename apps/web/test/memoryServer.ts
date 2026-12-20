@@ -339,6 +339,7 @@ export function memoryServer(
           boosted: false,
           frame: null,
           title: null,
+          stars: 0,
           netWorth: (r.baseWealthUsdCents * usdTry) / (lot * 100n),
           netWorthUsdCents: r.baseWealthUsdCents,
         })),
@@ -351,6 +352,7 @@ export function memoryServer(
             boosted: activeBoosts(snapshot(g).state).length > 0,
             frame: g.state.cosmetics.frame,
             title: g.state.cosmetics.title,
+            stars: g.state.holding.stars,
             netWorth: worth,
             netWorthUsdCents: kurusToUsdCents(worth * lot, usdTry),
           };

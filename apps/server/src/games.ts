@@ -9,6 +9,8 @@ import {
   anchorRealClock,
   applyIntent,
   emptyPremium,
+  noHolding,
+  noResearchState,
   loadGame,
   netWorth,
   netWorthUsdCents,
@@ -74,6 +76,7 @@ export function summary(state: GameState, realNowMs: number) {
     boostedUntilRealMs: boostedUntil(state, realNowMs),
     frame: state.cosmetics.frame,
     title: state.cosmetics.title,
+    stars: state.holding.stars,
   };
 }
 
@@ -313,8 +316,14 @@ export async function importLocalSave(
   nowMs: number,
 ): Promise<ImportResult> {
   // Saves from before the server had no store: paid gold and boosts never come in through one
-  // (only verified store purchases grant them).
-  const local = { ...loadGame(input.save), premium: emptyPremium() };
+  // (only verified store purchases grant them). Ar-Ge and holding stars are earned on the server
+  // only, so a local save brings none.
+  const local = {
+    ...loadGame(input.save),
+    premium: emptyPremium(),
+    research: noResearchState(),
+    holding: noHolding(),
+  };
   return db.transaction(async (tx) => {
     const row = await lockGame(tx, accountId);
     const seen = await previous(tx, accountId, input.key, input.bodyHash);

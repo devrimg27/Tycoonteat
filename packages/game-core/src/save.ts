@@ -2,6 +2,7 @@
  * Save/load as JSON with a schema version and a migration hook. Bigints are encoded as
  * {"$bigint": "<digits>"} so no money ever passes through a float.
  */
+import { noHolding, noResearchState } from './research';
 import {
   BP_ONE,
   buildingPoints,
@@ -374,6 +375,11 @@ export function migrateV12ToV13(raw: Record<string, unknown>): Record<string, un
   };
 }
 
+/** Schema 13 → 14: the Ar-Ge tree and the holding arrive; nothing is researched, no stars. */
+export function migrateV13ToV14(raw: Record<string, unknown>): Record<string, unknown> {
+  return { ...raw, research: noResearchState(), holding: noHolding() };
+}
+
 /** Registered migrations keyed by the version they upgrade from. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1ToV2,
@@ -388,6 +394,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   10: migrateV10ToV11,
   11: migrateV11ToV12,
   12: migrateV12ToV13,
+  13: migrateV13ToV14,
 };
 
 const BIGINT_TAG = '$bigint';

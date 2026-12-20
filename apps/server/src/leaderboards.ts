@@ -24,6 +24,8 @@ export interface RichEntry {
   /** The frame and title the company wears (looks only; null for rivals and plain players). */
   frame: CosmeticId | null;
   title: CosmeticId | null;
+  /** Holding stars (0 for rivals and companies that never started over). */
+  stars: number;
 }
 
 export interface RichList {
@@ -62,6 +64,7 @@ export async function richList(db: Db, viewerId: string | null, nowMs: number): 
       boosted: false,
       frame: null,
       title: null,
+      stars: 0,
       netWorth: (r.baseWealthUsdCents * usdTry) / (lot * 100n) + extra,
       netWorthUsdCents,
     };
@@ -74,6 +77,7 @@ export async function richList(db: Db, viewerId: string | null, nowMs: number): 
       boostedUntil: games.boostedUntilRealMs,
       frame: games.frame,
       title: games.title,
+      stars: games.stars,
     })
     .from(games)
     .where(eq(games.slot, MAIN))
@@ -86,6 +90,7 @@ export async function richList(db: Db, viewerId: string | null, nowMs: number): 
     boosted: p.boostedUntil !== null && p.boostedUntil > nowMs,
     frame: cosmetic(p.frame),
     title: cosmetic(p.title),
+    stars: p.stars,
     netWorth: p.netWorth,
     netWorthUsdCents: toUsd(p.netWorth),
   }));
@@ -124,6 +129,7 @@ export async function richList(db: Db, viewerId: string | null, nowMs: number): 
         boosted: mine.boostedUntilRealMs !== null && mine.boostedUntilRealMs > nowMs,
         frame: cosmetic(mine.frame),
         title: cosmetic(mine.title),
+        stars: mine.stars,
         netWorth: mine.netWorth,
         netWorthUsdCents: toUsd(mine.netWorth),
       };

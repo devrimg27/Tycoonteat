@@ -5,6 +5,8 @@
 import type {
   Amenity,
   CosmeticId,
+  ResearchId,
+  ResearchLevels,
   EventKind,
   StatKind,
   BoostKind,
@@ -340,7 +342,9 @@ export type InboxKind =
   | 'district_level'
   | 'task_done'
   | 'season_tier'
-  | 'season_pass';
+  | 'season_pass'
+  | 'research_done'
+  | 'holding_founded';
 
 export interface InboxMessage {
   id: Id;
@@ -515,6 +519,30 @@ export interface GameState {
   season: SeasonState;
   /** Looks the company owns and wears. */
   cosmetics: Cosmetics;
+  /** The Ar-Ge tree: levels done and the research running (kept through a holding reset). */
+  research: Research;
+  /** Holding stars earned by starting the company over (see foundHolding). */
+  holding: HoldingState;
+}
+
+/** The research running: one level of one branch, paid when it started. */
+export interface ActiveResearch {
+  id: ResearchId;
+  level: number;
+  startedAtMs: number;
+  finishAtMs: number;
+  cost: bigint;
+}
+
+export interface Research {
+  levels: ResearchLevels;
+  active: ActiveResearch | null;
+}
+
+export interface HoldingState {
+  stars: number;
+  /** When the last star was earned, or null before the first. */
+  foundedAtMs: number | null;
 }
 
 export type TaskPeriod = 'daily' | 'weekly' | 'event';

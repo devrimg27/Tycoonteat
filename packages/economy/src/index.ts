@@ -29,3 +29,4 @@ export * from './geo';
 export * from './sites';
 export * from './development';
 export * from './seasons';
+export * from './research';

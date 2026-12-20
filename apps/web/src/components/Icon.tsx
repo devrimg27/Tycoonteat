@@ -26,6 +26,7 @@ import people from '../assets/placeholder/icons/people.svg';
 import projects from '../assets/placeholder/icons/projects.svg';
 import rain from '../assets/placeholder/icons/rain.svg';
 import rich from '../assets/placeholder/icons/rich.svg';
+import research from '../assets/placeholder/icons/research.svg';
 import soil from '../assets/placeholder/icons/soil.svg';
 import star from '../assets/placeholder/icons/star.svg';
 import store from '../assets/placeholder/icons/store.svg';
@@ -58,6 +59,7 @@ export const ICONS = {
   plots,
   projects,
   rain,
+  research,
   rich,
   soil,
   star,

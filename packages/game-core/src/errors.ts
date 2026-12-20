@@ -38,7 +38,10 @@ export type GameErrorCode =
   | 'CONTRACTING_BANNED'
   | 'NO_PROTEST'
   | 'NOT_BANNED'
-  | 'ALREADY_USED';
+  | 'ALREADY_USED'
+  | 'RESEARCH_BUSY'
+  | 'NOT_RESEARCHING'
+  | 'HOLDING_NOT_READY';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

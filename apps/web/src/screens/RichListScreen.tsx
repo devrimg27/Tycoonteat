@@ -3,7 +3,7 @@
  * holdings, ranked by the server — and the weekly challenge with its own fair leaderboard.
  */
 import { useEffect, useRef, useState } from 'react';
-import { formatTL, formatUSD, type CosmeticId } from '@tycoon/economy';
+import { HOLDING, formatTL, formatUSD, type CosmeticId } from '@tycoon/economy';
 import { nameHash } from '../components/OwnerAvatar';
 import { districtName } from '../components/TendersView';
 import type { ChallengeBoard, GameServer, RichEntry, RichList } from '../game/api';
@@ -160,6 +160,15 @@ function RichRow({
               </span>
             )}
           </span>
+          {e.stars > 0 && (
+            <span
+              className="rich-stars"
+              title={tr.research.holding.stars(e.stars, HOLDING.maxStars)}
+              data-testid="rich-stars"
+            >
+              ★{e.stars}
+            </span>
+          )}
           {e.boosted && <Crown />}
           {e.you ? (
             <span className="tag tag-yellow">{tr.rich.you}</span>

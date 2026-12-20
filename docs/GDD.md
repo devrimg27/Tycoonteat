@@ -171,12 +171,35 @@ clock to the real clock when it is created or imported. Challenge games have non
 - **Looks:** avatar frames and titles are cosmetic only. They show in the top bar and on the rich
   list. Bronze, silver and gold frames and two titles are sold for gold; season looks are earned.
 
+## Ar-Ge and holding
+
+- **Ar-Ge tree** (Şirketim → Ar-Ge ve Holding): six branches of five levels, one research at a
+  time, paid in game money and game days.
+  - Malzeme bilimi: construction cost −1 % a level.
+  - Yapım teknikleri (needs Malzeme bilimi 1): construction time −2 % a level.
+  - Kalite kontrol (needs Malzeme bilimi 1): hidden defect chance −10 % a level (relative).
+  - Pazarlama: +0,5 % of the sale price a level, paid when a sale closes.
+  - Mülk yönetimi (needs Pazarlama 1): market rent +1 % a level.
+  - Enerji verimliliği (needs Yapım teknikleri 2): big investments −2 % a level.
+  - Level n costs ₺2 Mn × 2,5^(n−1) and takes 5 × 2^(n−1) game days. Each open Ar-Ge merkezi
+    shortens it by 20 % (at most 50 %). Gold finishes it at 1 gold per game day left.
+- **Holding** (voluntary prestige reset): when net worth reaches the threshold (₺250 Mn for the
+  first star, doubling for each next one, 10 stars at most), the player can found a holding.
+  - The company starts again with ₺10 Mn in its start province: plots, projects, units, loans,
+    managers, tenders and big investments go. Unlocked provinces, gold, boosts, looks, the season,
+    tasks and the Ar-Ge tree stay.
+  - Each star: rent and big-investment income +5 %, sale price +1 %. Stars show on the rich list.
+  - Market positions (FX, commodities, shares) must be sold and running tenders finished first.
+  - Challenge games have neither Ar-Ge nor holding. A local save brings in neither.
+
 ## Fairness
 
 - **No paid random rewards** (no loot boxes, no gacha).
 - **Nothing bought with money gives an advantage in shared markets.**
 - **The Sezon Kartı gives only gold and looks**; the cash and XP of tasks are the same for every
   player.
+- **Ar-Ge is paid only with game money and time**; gold only shortens it. Holding stars affect
+  only the player's own company.
 
 ## Revenue model (Mağaza)
 

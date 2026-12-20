@@ -47,9 +47,10 @@ import { createSeller } from './sellers';
 import { noHoldings } from './trading';
 import { emptyPremium } from './premiumState';
 import { noSanctions } from './sanctionsState';
+import { noHolding, noResearchState } from './research';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 export interface NewGameOptions {
   seed: number;
@@ -287,5 +288,7 @@ export function newGame(options: NewGameOptions): GameState {
     tasks: noTasks(),
     season: newSeason(0),
     cosmetics: noCosmetics(),
+    research: noResearchState(),
+    holding: noHolding(),
   });
 }

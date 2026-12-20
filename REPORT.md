@@ -1476,3 +1476,75 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web e2e
 cd apps/web && pnpm android:debug
 ```
+
+## Part 19 — Ar-Ge tree and holding (prestige reset)
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Economy** (`packages/economy/src/research.ts`; numbers in `RESEARCH` and `HOLDING` of
+  `economy.config.ts`):
+  - six research branches (Malzeme bilimi, Yapım teknikleri, Kalite kontrol, Pazarlama, Mülk
+    yönetimi, Enerji verimliliği), five levels each, with requirements;
+  - cost ₺2 Mn × 2,5^(level−1), time 5 × 2^(level−1) game days, −20 % per open Ar-Ge merkezi
+    (at most −50 %), gold speed-up at 1 gold per game day left;
+  - effects: construction cost and time, defect chance, big-investment cost, market rent, sale
+    bonus; holding stars (+5 % rent and big-investment income, +1 % sale price each);
+  - holding thresholds: ₺250 Mn for the first star, doubling, 10 stars at most.
+- **Game-core** (`packages/game-core/src/research.ts`, schema 14):
+  - `startResearch`, `speedUpResearch`, research finishing in the event queue (inbox message);
+  - `holdingQuote` with blockers (net worth, market positions, running tenders, challenge, last
+    star) and `foundHolding`: a fresh company with ₺10 Mn in the start province, keeping
+    provinces, gold, boosts, looks, season, tasks, statistics and the Ar-Ge tree;
+  - effects wired into project costs and durations, defects, facility costs and income, rents and
+    sale closing (new ledger flows `research` and `brand_bonus`);
+  - three new intents; save migration 13 → 14.
+- **Server:** `games.stars` column (migration `0006_part19.sql`), stars on the rich list; a local
+  save brings in no research and no stars.
+- **Web:** Şirketim → **Ar-Ge ve Holding** tab: holding card with stars, threshold progress, what
+  stays and what goes, blockers and a confirm step; Ar-Ge tree with levels, current and next
+  effect, cost and time, the running research and its gold speed-up. Stars (★N) on Zenginler; inbox
+  messages for finished research and a founded holding.
+
+**Tests**
+
+| Package            | Result                               |
+| ------------------ | ------------------------------------ |
+| packages/economy   | 350 passed                           |
+| packages/game-core | 386 passed                           |
+| apps/server        | 104 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 189 passed                           |
+| Playwright e2e     | 110 passed (55 tests × 2 sizes)      |
+
+- New test files: `economy/test/research.test.ts`, `game-core/test/research.test.ts`,
+  `web/test/research.test.tsx`, `e2e/research.spec.ts`.
+- The 5.000-unit benchmark median is about 24 ms alone (limit 50 ms).
+
+**Coverage:** packages/economy 100 % statements, functions and lines, 99.9 % branches.
+packages/game-core 100 % statements, functions and lines, 99.3 % branches.
+
+**Screenshots** (`reports/part-19/`, `1280x720` and `844x390`, checked visually):
+
+- `sirketim-arge-*`: the Ar-Ge tree with Malzeme bilimi running and its gold speed-up;
+- `sirketim-arge-bitti-*`: the research finished with gold, level 1, next levels on offer;
+- `sirketim-holding-onay-*`: the holding card asking for confirmation;
+- `sirketim-holding-*`: the new company after the holding, one star, next threshold ₺500 Mn;
+- `zenginler-yildiz-*`: the star on the rich list.
+
+**Known limits**
+
+- The project preview's revenue does not include the Pazarlama and star sale bonus (it is paid
+  on top when a sale closes).
+- Importing a local save resets research and stars.
+- The Ar-Ge merkezi is a tier-4 big investment, so the time cut comes late.
+- To found a holding, FX, commodity and share positions must be sold first.
+
+**Commands**
+
+```
+pnpm install
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+cd apps/web && pnpm android:debug
+```

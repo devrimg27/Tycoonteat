@@ -33,6 +33,8 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   task_done: 'tasks',
   season_tier: 'star',
   season_pass: 'star',
+  research_done: 'research',
+  holding_founded: 'rich',
   boost_ended: 'boost',
   ad_reward: 'cash',
   province_opened: 'plots',

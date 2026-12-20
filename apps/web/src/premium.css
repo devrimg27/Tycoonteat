@@ -2136,3 +2136,154 @@ td.bad,
     width: 76px;
   }
 }
+
+/* ---------- Şirketim → Ar-Ge ve Holding (Part 19) ---------- */
+
+.research-panel {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.research-panel .warn {
+  color: #ff9a76;
+  font-weight: 600;
+}
+
+.holding-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.holding-card p {
+  margin: 0;
+}
+
+.holding-stars {
+  display: flex;
+  gap: 2px;
+  font-size: 18px;
+  line-height: 1;
+  color: rgb(255 255 255 / 18%);
+}
+
+.holding-stars .on {
+  color: var(--gold);
+  text-shadow: 0 0 6px rgb(255 194 26 / 45%);
+}
+
+.holding-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid rgb(217 84 43 / 55%);
+  border-radius: 10px;
+  background: rgb(217 84 43 / 10%);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.research-running {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid rgb(42 157 143 / 55%);
+  border-radius: 10px;
+  background: rgb(42 157 143 / 10%);
+}
+
+.research-running .task-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.research-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.research {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 3%);
+}
+
+.research p {
+  margin: 0;
+}
+
+.research.running {
+  border-color: rgb(42 157 143 / 70%);
+}
+
+.research.done {
+  border-color: rgb(46 158 107 / 60%);
+}
+
+.research-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.research-pips {
+  display: flex;
+  gap: 3px;
+}
+
+.research-pips span {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 12%);
+}
+
+.research-pips .on {
+  background: linear-gradient(90deg, var(--gold-2), var(--gold));
+}
+
+.research button {
+  margin-top: auto;
+}
+
+.rich-stars {
+  margin-left: 6px;
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .research-panel {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 500px) {
+  .research-list {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  }
+
+  .research {
+    padding: 8px;
+  }
+}

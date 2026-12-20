@@ -75,6 +75,8 @@ export interface RichEntry {
   /** The frame and title the company wears (looks only). */
   frame: CosmeticId | null;
   title: CosmeticId | null;
+  /** Holding stars (0 for rivals and companies that never started over). */
+  stars: number;
 }
 
 /** "Türkiye'nin En Zenginleri": players and rival holdings, ranked by the server. */
@@ -249,6 +251,10 @@ function parseRichEntry(raw: unknown): RichEntry {
     boosted: r['boosted'] === true,
     frame: isCosmeticId(r['frame']) ? r['frame'] : null,
     title: isCosmeticId(r['title']) ? r['title'] : null,
+    stars:
+      typeof r['stars'] === 'number' && Number.isSafeInteger(r['stars']) && r['stars'] > 0
+        ? r['stars']
+        : 0,
   };
 }
 

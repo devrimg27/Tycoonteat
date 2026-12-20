@@ -68,6 +68,8 @@ const OPERATING: readonly CashFlow[] = [
   'boost_bonus',
   'ad_reward',
   'season_reward',
+  'brand_bonus',
+  'research',
   'land',
   'survey',
   'construction',
@@ -85,6 +87,7 @@ const OPERATING: readonly CashFlow[] = [
   'protests',
   'fines',
   'development',
+  'research',
 ];
 const INVESTING: readonly CashFlow[] = [
   'facility_build',
@@ -172,7 +175,7 @@ export interface IncomeStatement {
   rent: bigint;
   /** Income of the big investments (parks, schools, hospitals ...). */
   facilityIncome: bigint;
-  /** Patron and Sales boost bonuses and rewarded-ad cash. */
+  /** Boost bonuses, rewarded-ad and season cash, and the Ar-Ge and holding sale bonus. */
   premiumIncome: bigint;
   contractRevenue: bigint;
   contractCost: bigint;
@@ -229,7 +232,10 @@ export function incomeStatement(state: GameState, period: Period): IncomeStateme
   const rent = flowOf(flows, 'rent');
   const facilityIncome = flowOf(flows, 'facility_income');
   const premiumIncome =
-    flowOf(flows, 'boost_bonus') + flowOf(flows, 'ad_reward') + flowOf(flows, 'season_reward');
+    flowOf(flows, 'boost_bonus') +
+    flowOf(flows, 'ad_reward') +
+    flowOf(flows, 'season_reward') +
+    flowOf(flows, 'brand_bonus');
   const grossProfit =
     salesRevenue -
     costOfSales +

@@ -4,6 +4,7 @@ import {
   RIVALS,
   formatTL,
   isBoostKind,
+  isResearchId,
   isImprovementKind,
   type SiteEventKind,
 } from '@tycoon/economy';
@@ -178,6 +179,16 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return tr.messages.seasonTier(Number(message.detail ?? 0));
     case 'season_pass':
       return tr.messages.seasonPass(Number(message.detail ?? 0) + 1);
+    case 'research_done': {
+      const [branch, level] = (message.detail ?? '').split(':');
+      const name = isResearchId(branch) ? tr.research.branches[branch].name : '';
+      return tr.messages.researchDone(name, Number(level ?? 0));
+    }
+    case 'holding_founded':
+      return tr.messages.holdingFounded(
+        Number(message.detail ?? 0),
+        formatTL(message.amount ?? 0n),
+      );
     case 'boost_ended':
       return tr.messages.boostEnded(
         isBoostKind(message.detail) ? tr.store.boostNames[message.detail] : '',

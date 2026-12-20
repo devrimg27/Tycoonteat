@@ -44,6 +44,10 @@ import {
   type TargetBuyer,
   type UnitType,
   eventBuildCost,
+  brandedRent,
+  researchedBuildCost,
+  researchedDefectChance,
+  researchedDuration,
   eventVacancyDays,
 } from '@tycoon/economy';
 import { daysToMs } from './clock';
@@ -202,7 +206,10 @@ export function plannedSoil(plot: Plot): SoilType {
 function costInput(state: GameState, plot: Plot, input: StartProjectInput) {
   return {
     mix: input.mix,
-    baseCostPerM2: eventBuildCost(baseCostPerM2(state), currentEvent(state)),
+    baseCostPerM2: researchedBuildCost(
+      eventBuildCost(baseCostPerM2(state), currentEvent(state)),
+      state.research.levels,
+    ),
     quality: input.quality,
     subcontractor: SUBCONTRACTOR_PROFILES[input.subcontractor],
     amenities: input.amenities,
@@ -234,7 +241,7 @@ export function listedByType(state: GameState, districtId: string): Record<UnitT
 export function previewProject(state: GameState, input: StartProjectInput): ProjectPreview {
   const plot = mustFind(state.plots, input.plotId, 'Plot');
   const district = marketDistrict(state, plot.districtId);
-  return projectPreview({
+  const preview = projectPreview({
     ...costInput(state, plot, input),
     landownerShareBp: plot.landShareBp,
     demand: district.demand,
@@ -245,6 +252,10 @@ export function previewProject(state: GameState, input: StartProjectInput): Proj
     landCost: plot.purchasePrice ?? plot.askingPrice,
     reputationBp: state.reputationBp,
   });
+  return {
+    ...preview,
+    durationDays: researchedDuration(preview.durationDays, state.research.levels),
+  };
 }
 
 function validateProject(state: GameState, input: StartProjectInput): Plot {
@@ -284,11 +295,10 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
   assertCash(state, cost.total, 'construction');
   let next = state;
   const grossM2 = mixGrossM2(input.mix);
-  const durationDays = constructionDurationDays({
-    grossM2,
-    quality: input.quality,
-    subcontractor,
-  });
+  const durationDays = researchedDuration(
+    constructionDurationDays({ grossM2, quality: input.quality, subcontractor }),
+    state.research.levels,
+  );
   const rng = createRng(state.rngState);
   // A site chief in the district supervises the site: shorter delays and fewer hidden defects.
   const chief = managerIn(state.managers, plot.districtId, 'site_chief');
@@ -312,9 +322,9 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
     delayDays: event.delayDays,
     revealed: false,
   }));
-  const defectChance = chiefDefectChanceBp(
-    defectChanceBp(subcontractor, input.quality),
-    chiefLevel,
+  const defectChance = researchedDefectChance(
+    chiefDefectChanceBp(defectChanceBp(subcontractor, input.quality), chiefLevel),
+    state.research.levels,
   );
   const projectAlloc = allocateId(next, 'pr');
   const projectId = projectAlloc.id;
@@ -514,7 +524,11 @@ export function rentQuote(state: GameState, unit: Unit, premiumBp: number): Rent
     throw new GameError('INVALID_INPUT', `rent premium ${premiumBp} is out of range`);
   }
   const level = districtLevel(mustFind(state.districts, unit.districtId, 'District'), state.nowMs);
-  const marketRent = monthlyRent(unitValue(state, unit, false), rentYieldBp(unit.type));
+  const marketRent = brandedRent(
+    monthlyRent(unitValue(state, unit, false), rentYieldBp(unit.type)),
+    state.research.levels,
+    state.holding.stars,
+  );
   const asked = askedRent(marketRent, premiumBp);
   const occupancy = occupancyBp(premiumBp, level);
   return {
