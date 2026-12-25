@@ -1,0 +1,40 @@
+# Serves the web game and passes /api (WebSocket included) to the game server. Only the Cloudflare
+# tunnel and this computer reach it; Cloudflare adds HTTPS.
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	encode zstd gzip
+
+	# The player's address for the login limits. Cloudflare always overwrites Cf-Connecting-Ip; the
+	# X-Forwarded-For a client sends could be forged, so it is replaced, never passed on.
+	map {header.Cf-Connecting-Ip} {client_address} {
+		"" {remote_host}
+		default {header.Cf-Connecting-Ip}
+	}
+
+	handle /api/* {
+		reverse_proxy {
+			# Every running copy of the server, looked up again as copies come and go.
+			dynamic a {
+				name server
+				port 3000
+				refresh 5s
+			}
+			lb_policy least_conn
+			lb_try_duration 5s
+			header_up X-Forwarded-For {client_address}
+		}
+	}
+
+	handle {
+		root * /srv
+		header X-Content-Type-Options nosniff
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control no-cache
+		header / Cache-Control no-cache
+		file_server
+	}
+}

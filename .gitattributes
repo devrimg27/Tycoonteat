@@ -1,0 +1,7 @@
+# Shell scripts and server files run inside Linux containers: never check them out with CRLF.
+*.sh text eol=lf
+Caddyfile text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
+# Windows batch files need CRLF.
+*.bat text eol=crlf

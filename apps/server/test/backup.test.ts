@@ -1,6 +1,14 @@
 /** The daily backup script: it writes a compressed dump that restores into an empty database. */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
@@ -52,6 +60,25 @@ describe('backup.sh', () => {
     for (const table of ['accounts', 'games', 'sessions']) {
       expect(await count(restoreUrl, table)).toBe(await count(DATABASE_URL, table));
     }
+  });
+
+  it('copies each backup to a second folder and drops old copies there', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tycoon-backup-'));
+    const copies = join(dir, 'second');
+    mkdirSync(copies);
+    const old = join(copies, 'tycoon-2020-01-01T000000Z.sql.gz');
+    writeFileSync(old, '');
+    utimesSync(old, new Date('2020-01-01'), new Date('2020-01-01'));
+    const mine = join(copies, 'photo.jpg');
+    writeFileSync(mine, 'x');
+    utimesSync(mine, new Date('2020-01-01'), new Date('2020-01-01'));
+    execFileSync('sh', [SCRIPT], {
+      env: { ...process.env, DATABASE_URL, BACKUP_DIR: dir, BACKUP_COPY_DIR: copies },
+      stdio: 'pipe',
+    });
+    const backup = readdirSync(dir).find((name) => name.endsWith('.sql.gz'))!;
+    expect(readdirSync(copies).sort()).toEqual(['photo.jpg', backup]);
+    expect(readFileSync(join(copies, backup)).equals(readFileSync(join(dir, backup)))).toBe(true);
   });
 
   it('fails without a database address', () => {

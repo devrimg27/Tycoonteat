@@ -113,8 +113,10 @@ export function settleCentre(
       bins[m] = { ...bins[m], stock: run.stock };
     }
     const atMs = month * DAYS_PER_MONTH * msPerGameDay;
-    if (income > 0n) entries.push({ flow: 'waste_income', amount: income, atMs });
+    // Costs run every day and income may not: costs first keeps the books in the same order
+    // however the days are split.
     if (costs > 0n) entries.push({ flow: 'waste_cost', amount: -costs * days, atMs });
+    if (income > 0n) entries.push({ flow: 'waste_income', amount: income, atMs });
     day = end;
   }
   const conditionBp = wasteCondition(centre.conditionBp, toDay - centre.settledDay, centre.upkeep);

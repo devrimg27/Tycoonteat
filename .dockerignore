@@ -1,0 +1,18 @@
+# Keeps the image builds small and secrets out of them.
+.git
+**/node_modules
+**/dist
+**/dist-app
+**/dist-demo
+**/coverage
+**/.env
+**/*.apk
+**/*.jks
+reports
+backups
+sunucu/yedekler
+sunucu/yedekler-2
+apps/web/android
+apps/web/ios
+apps/web/playwright-report
+apps/web/test-results

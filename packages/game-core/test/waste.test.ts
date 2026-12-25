@@ -378,7 +378,11 @@ describe('time', () => {
           expect(cashFlowStatement(whole, 'all').closing).toBe(whole.cash);
         },
       ),
-      { numRuns: 40 },
+      {
+        numRuns: 40,
+        // A day without a sale before one with a sale, in the same month of the books.
+        examples: [[22, 10_000, true, [11_459_993, 19, 9, 11_999_979, 1_200_000]]],
+      },
     );
   });
 

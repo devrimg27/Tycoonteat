@@ -9,3 +9,7 @@ backups/
 dist-demo/
 dist-app/
 *.apk
+.env
+sunucu/yedekler/
+sunucu/yedekler-2/
+EnZenginler-Sunucu.zip

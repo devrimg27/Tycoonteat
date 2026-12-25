@@ -2079,3 +2079,67 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web e2e
 cd apps/web && pnpm android:debug
 ```
+
+## Part 27 — Game server on the owner's own computer
+
+**Status:** waiting for approval
+
+**Built**
+
+- **`sunucu/`**: a Docker Compose stack for a Windows 11 computer: PostgreSQL, Redis, a one-off
+  migration, four copies of the API, the web game behind Caddy, a Cloudflare tunnel (temporary
+  address, or the owner's domain) and the daily backup. `sunucu.ps1` behind seven `.bat` files
+  installs, shows the address, stops, starts, backs up, restores and shows the state.
+  `KURULUM.md` is the Turkish guide; `paketle.sh` makes the zip.
+- **Safety:** a random database password in `.env` (never in git); database and Redis have no port
+  on the host; the web port is open to the computer itself only; the player's address for login
+  limits comes from Cloudflare, not from a forgeable header; phone saves cannot be imported. The
+  development compose file now also listens on this computer only.
+- **Backups** (`backup.sh`): `BACKUP_COPY_DIR` copies each one to a second disk. Restoring takes a
+  fresh backup first and loads in one transaction.
+- **Game-core fix** (`wasteCentre.ts`): the books listed waste costs and income in an order that
+  depended on how time was split. Amounts were never different. Found by the random split test; the
+  case is now a fixed example in it.
+
+**Tests**
+
+| Package            | Result                               |
+| ------------------ | ------------------------------------ |
+| packages/economy   | 446 passed                           |
+| packages/game-core | 526 passed (+1 benchmark, 41.92 ms)  |
+| apps/server        | 124 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 250 passed                           |
+
+**Coverage:** economy 100 % lines (99.9 % branches); game-core 100 % lines (99.23 % branches).
+
+**Tried on the packed zip** (Linux, PowerShell 7, a stand-in for the Cloudflare tunnel): install,
+install again (password and data kept), stop, start, backup, restore, a damaged backup (refused,
+data kept), a lost `.env` (stops with an explanation), one server copy killed (0 of 60 requests
+failed), 60 logins with forged addresses (limited after 50), playing in Chromium with live prices.
+
+**Load** (4 cores shared with the load generator, new companies, each asking every 5 s):
+
+| Players at once | Median   | 95th percentile |
+| --------------- | -------- | --------------- |
+| 500             | 20 ms    | 27 ms           |
+| 1,000           | 35 ms    | 130 ms          |
+| 1,500           | 3,313 ms | 8,628 ms        |
+
+**Screenshots** (`reports/part-27/`, both sizes, checked visually): `sunucu-acilis-*`,
+`sunucu-piyasa-*`, the game served by the stack. No screen changed.
+
+**Known limits**
+
+- Not yet run on Windows, with Windows PowerShell 5.1 or through a real Cloudflare tunnel.
+- The browser suite was not run again: no web code changed since its 146 passes in Part 26.
+- Larger, older companies cost more per request than the new ones in the load test.
+- The temporary address changes at every start, and guests lose their session with it.
+- Making guest accounts is not rate limited.
+- The computer must stay on and signed in; both backup disks are in the same computer.
+
+**Commands**
+
+```
+sh sunucu/paketle.sh             # → EnZenginler-Sunucu.zip
+# on Windows: unpack, then double-click sunucu\1-KUR.bat
+```

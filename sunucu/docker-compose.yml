@@ -1,0 +1,120 @@
+# The game server on the owner's own computer, reached through a Cloudflare tunnel (no open ports
+# on the router). Started by sunucu.ps1, which writes .env; see KURULUM.md.
+name: enzenginler
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '3' }
+
+services:
+  db:
+    <<: *common
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tycoon
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run 1-KUR.bat first}
+      POSTGRES_DB: tycoon
+    volumes: ['db-data:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U tycoon -d tycoon']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    <<: *common
+    image: redis:7-alpine
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Brings the tables up to date once, before the servers start side by side.
+  migrate:
+    image: enzenginler-server
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+    command: node dist/migrate.js
+    environment:
+      DATABASE_URL: postgres://tycoon:${DB_PASSWORD}@db:5432/tycoon
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Several copies share the work: one copy uses one processor core. Market ticks apply once
+  # whichever copy runs them, and live prices reach every copy's players through Redis.
+  server:
+    <<: *common
+    image: enzenginler-server
+    pull_policy: never
+    deploy:
+      replicas: ${SUNUCU_SAYISI:-4}
+    environment:
+      DATABASE_URL: postgres://tycoon:${DB_PASSWORD}@db:5432/tycoon
+      REDIS_URL: redis://redis:6379
+      TRUST_PROXY: 'true'
+      # A save made on a phone could have been edited, so a shared server takes none.
+      ALLOW_LOCAL_IMPORT: 'false'
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      PLAY_PACKAGE_NAME: ${PLAY_PACKAGE_NAME:-}
+      PLAY_SERVICE_ACCOUNT_JSON: ${PLAY_SERVICE_ACCOUNT_JSON:-}
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/health']
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    <<: *common
+    build:
+      context: ..
+      dockerfile: sunucu/web.Dockerfile
+    # This computer only; players come through the tunnel.
+    ports: ['127.0.0.1:${YEREL_PORT:-8090}:8080']
+    depends_on:
+      server: { condition: service_healthy }
+
+  # A temporary address (….trycloudflare.com) that changes at every start; needs no account.
+  tunel-gecici:
+    <<: *common
+    profiles: [gecici]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://web:8080
+    depends_on: [web]
+
+  # The owner's own domain: a tunnel made in the Cloudflare dashboard, pointing to http://web:8080.
+  tunel-sabit:
+    <<: *common
+    profiles: [sabit]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [web]
+
+  backup:
+    <<: *common
+    image: postgres:16-alpine
+    environment:
+      DATABASE_URL: postgres://tycoon:${DB_PASSWORD}@db:5432/tycoon
+      BACKUP_DIR: /backups
+      BACKUP_COPY_DIR: /backups-2
+      BACKUP_KEEP_DAYS: '14'
+    volumes:
+      - ../apps/server/scripts/backup.sh:/backup.sh:ro
+      - ./yedekler:/backups
+      - ${YEDEK_2:-./yedekler-2}:/backups-2
+    # At every start and then once a day.
+    entrypoint: ['sh', '-c', 'while true; do sh /backup.sh; sleep 86400 & wait; done']
+    depends_on:
+      server: { condition: service_healthy }
+
+volumes:
+  db-data:

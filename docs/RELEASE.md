@@ -90,7 +90,8 @@ the person who owns the store accounts, on their own machine or in CI with secre
 
 ### Before a store release
 
-- Deploy the game server and build with `VITE_API_URL` pointing at it (HTTPS).
+- Deploy the game server (on the owner's computer: `sunucu/KURULUM.md`) and build with
+  `VITE_API_URL` pointing at it (HTTPS).
 - Replace the placeholder icons and splash screens (`docs/ART.md`).
 - Turn off `webContentsDebuggingEnabled` in `capacitor.config.ts`.
 - Purchases and rewarded ads: set up as in "Store and ads" below. Until then the server refuses

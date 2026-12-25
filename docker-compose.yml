@@ -1,3 +1,4 @@
+# For development only (fixed password, this computer only); the public server is in sunucu/.
 # Local run: PostgreSQL, Redis, the API server and the daily database backup.
 #   docker compose up -d --build        → API on http://localhost:3000
 #   docker compose up -d db redis       → only the services, for `pnpm -r test` and `pnpm dev`
@@ -8,7 +9,7 @@ services:
       POSTGRES_USER: tycoon
       POSTGRES_PASSWORD: tycoon
       POSTGRES_DB: tycoon
-    ports: ['5432:5432']
+    ports: ['127.0.0.1:5432:5432']
     volumes: ['db-data:/var/lib/postgresql/data']
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U tycoon -d tycoon']
@@ -18,7 +19,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports: ['6379:6379']
+    ports: ['127.0.0.1:6379:6379']
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 2s
