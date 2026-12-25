@@ -13,16 +13,20 @@ import {
   constructionCostIndexBp,
   createRng,
   lateFee,
+  orderBonus,
+  orderLateFee,
   rollStateGapDays,
   rollStateOffer,
   rushCost,
   stateLevel,
   stateTrust,
+  tenderEstimate,
 } from '@tycoon/economy';
 import { awardContract } from './contracts';
 import { GameError, mustFind } from './errors';
 import { withEntries } from './ledger';
 import { isBanned } from './sanctionsState';
+import { ownCostIndexBp } from './trading';
 import type { Contract, GameState, StateOffer, StateWork } from './types';
 
 /** Mixed into the game seed for the state's own generator. */
@@ -67,7 +71,13 @@ export function openStateOffer(state: Pick<GameState, 'stateWork' | 'nowMs'>): S
 
 type LookView = Pick<
   GameState,
-  'reputationBp' | 'stateWork' | 'sanctions' | 'districts' | 'market' | 'msPerGameDay'
+  | 'reputationBp'
+  | 'stateWork'
+  | 'sanctions'
+  | 'districts'
+  | 'market'
+  | 'facilities'
+  | 'msPerGameDay'
 >;
 
 /**
@@ -100,7 +110,8 @@ export function stateLooks(
       districtId: districts[spec.districtIndex] as string,
       m2: spec.m2,
       durationDays: spec.durationDays,
-      cost: spec.cost,
+      // The state prices at the market; the company builds with its own materials.
+      cost: tenderEstimate(spec.m2, ownCostIndexBp(state)),
       price: spec.price,
       marginBp: spec.marginBp,
       atMs,
@@ -184,12 +195,20 @@ export function rushContract(state: GameState, contractId: string): GameState {
   };
 }
 
-/** A contract's delivery: what is paid in, the late fee kept back and how many days late. */
+/**
+ * A contract's delivery: what is paid in, the late fee kept back and how many days late. A private
+ * client also pays a bonus for work on time.
+ */
 export function deliveryOf(
   contract: Contract,
   msPerGameDay: number,
 ): { paid: bigint; fee: bigint; lateDays: number } {
   const lateDays = contractDelayDays(contract, msPerGameDay);
-  const fee = lateFee(contract.bid, lateDays);
-  return { paid: contract.bid - fee, fee, lateDays };
+  if (contract.client === null) {
+    const fee = lateFee(contract.bid, lateDays);
+    return { paid: contract.bid - fee, fee, lateDays };
+  }
+  const fee = orderLateFee(contract.bid, lateDays);
+  const bonus = lateDays === 0 ? orderBonus(contract.bid) : 0n;
+  return { paid: contract.bid - fee + bonus, fee, lateDays };
 }

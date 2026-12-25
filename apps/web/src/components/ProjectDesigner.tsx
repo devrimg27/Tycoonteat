@@ -26,6 +26,7 @@ import {
   type Plot,
   type StartProjectInput,
 } from '@tycoon/game-core';
+import { ownMaterialSavingBp } from '../game/desk';
 import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
 import { formatArea, formatPercentBp } from '../game/format';
@@ -119,6 +120,7 @@ function DesignForm({ state, plot }: { state: GameState; plot: Plot }) {
     });
 
   const preview = previewProject(state, design);
+  const saving = ownMaterialSavingBp(state);
   const units = mixUnits(design.mix);
   const usedBp = areaUsedBp(plot, design.mix);
   const soil = plannedSoil(plot);
@@ -264,6 +266,11 @@ function DesignForm({ state, plot }: { state: GameState; plot: Plot }) {
             </span>
           </div>
         </div>
+        {saving > 0 && (
+          <p className="small good" data-testid="own-material">
+            {tr.desk.ownMaterial(formatPercentBp(saving))}
+          </p>
+        )}
         <dl className="rows preview-rows">
           <PreviewRow label={tr.design.cost} id="cost" value={formatTL(preview.cost)} />
           <PreviewRow label={tr.design.sgk} id="sgk" value={formatTL(sgkPremium(preview.cost))} />

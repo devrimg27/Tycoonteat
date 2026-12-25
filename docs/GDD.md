@@ -40,7 +40,8 @@ hands-on builder → site chief → general manager → holding boss → market 
   1. Mahalle: city park, nursery.
   2. Eğitim, spor ve maden: private school, sports complex, quarry.
   3. Sağlık, ticaret ve sanayi: private hospital, shopping mall, cement plant, solar farm.
-  4. Teknoloji ve yenilenebilir enerji: R&D centre, technopark, wind farm, hydro plant.
+  4. Teknoloji ve yenilenebilir enerji: R&D centre, technopark, steel mill, wind farm,
+     hydro plant.
   5. Savunma ve termik enerji: military logistics base, defence plant, thermal power plant.
   - Energy and heavy industry pay back faster than the other kinds of their tier: the risk of a
     protest is the price.
@@ -59,11 +60,11 @@ hands-on builder → site chief → general manager → holding boss → market 
   - medium or large provinces: R&D centre, technopark (also 100.000 people);
   - listed provinces: military base (16 garrison provinces), defence plant (10 industry
     provinces), solar (15 sunny), wind (13 windy), hydro (17 river) and thermal (11 lignite);
-  - sparse districts: quarry (< 200 people per km²), cement (< 1.000), solar and wind (< 500),
-    hydro (< 300), thermal (< 500).
+  - sparse districts: quarry (< 200 people per km²), cement (< 1.000), steel (< 1.500, in 11 steel
+    provinces), solar and wind (< 500), hydro (< 300), thermal (< 500).
   - Yatırımlar offers the allowed districts, lowest protest risk first, and says the rule.
 - **Protests** against energy and heavy industry: the chance is the kind's impact (solar 10 %,
-  wind 18 %, quarry 40 %, cement 50 %, hydro 60 %, thermal 85 %) × a rural factor by density
+  wind 18 %, quarry 40 %, cement 50 %, steel 55 %, hydro 60 %, thermal 85 %) × a rural factor by density
   (100 % under 50 people per km², 80 % under 200, 50 % under 1.000, else 25 %). Under 200 per km²
   the protesters are villagers, else neighbourhood residents. It is rolled when construction
   starts and comes between 15 % and 50 % of the build time. The build halts; the company answers
@@ -125,8 +126,8 @@ The company works in all of Türkiye: 81 provinces and their 973 districts, with
 - **Points develop a district** (game design numbers, not statistics):
   - a finished building by its quality: economy 0, standard 1, premium 2, luxury 4;
   - an open facility by its kind: hospital, mall and technopark 6, R&D centre 5, school and sports
-    complex 4, park 3, nursery 2; quarry −3, cement plant −4, thermal plant −8 (they push people
-    away); military, defence, solar, wind and hydro 0;
+    complex 4, park 3, nursery 2; quarry −3, cement plant −4, steel mill −5, thermal plant −8
+    (they push people away); military, defence, solar, wind and hydro 0;
   - neighbourhood projects (Arsalar → a district → İlçe gelişimi), once each, paid at the district's
     2+1 price per m² × 400 / 700 / 1.200 / 2.000 m²: Kaldırım ve aydınlatma (+3, 20 days), Meydan
     ve yeşil alan (+5, 30 days), Kültür merkezi (+7, 45 days), Yaya çarşısı (+9, 60 days).
@@ -281,6 +282,29 @@ hostile takeover. Rival moves come from their own seeded generator.
   - Extra crews can win the delay back: 0,3 % of the cost for each day. The work is then done
     by the due date, or at once if that has passed.
 - A local save brings in no state trust; public work is awarded only on the server.
+
+## Contract desk and own materials
+
+- **Contract desk** (Projeler → İş masası): private clients bring building work at a fixed price
+  with a due date.
+  - The first order comes after 3–8 game days, then one every 10–25 days. At most 3 wait at once,
+    each for 20 days; at most 3 private jobs run at once.
+  - The kinds open with reputation: villa (always), warehouse (40 %), office block (50 %),
+    factory (55 %), hotel (65 %). Larger kinds are more likely than smaller ones.
+  - A job lasts 45–150 days. The price is the market building cost plus 15–25 %. The company pays
+    its cost when it accepts and is paid on delivery.
+  - On time: a bonus of 5 % of the price and +0,5 points of reputation.
+  - Late: 0,3 % of the price for each late day, up to 15 %, and −1,5 points of reputation.
+  - Three jobs in ten meet a setback of 5–20 days, known only when it happens. Extra crews can win
+    the days back, as with public work. An earthquake can delay private jobs too.
+  - Private work is open to a company banned from state work and does not count for state trust.
+- **Own materials**: a cement plant makes cement and a steel mill (demir-çelik tesisi, tier 4, 11
+  provinces) makes rebar for the company's own building work.
+  - One open plant makes its material 15 % cheaper, each further one 5 % more, up to 25 %.
+  - The discount applies to new projects, facilities, private orders and the cost of state offers.
+    With one plant of each at normal prices, building is 3 % cheaper; at most 5 %.
+  - What the company does not use is sold on the market: that is the plant's monthly income.
+  - A plant being built or sealed gives no discount. Public tenders are priced at the market.
 
 ## Fairness
 

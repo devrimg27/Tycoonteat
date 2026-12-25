@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import {
   INVESTMENT_TIERS,
+  OWN_MATERIALS,
   PROTESTS,
   SANCTIONS,
   annualYieldBp,
@@ -37,6 +38,7 @@ import {
   type Facility,
   type GameState,
 } from '@tycoon/game-core';
+import { suppliedMaterial } from '../game/desk';
 import { useGame } from '../game/GameContext';
 import { formatCount, formatPercentBp } from '../game/format';
 import { tr } from '../i18n/tr';
@@ -94,6 +96,11 @@ export function siteChoices(state: GameState, kind: InvestmentKind): string[] {
     .map((x) => x.id);
 }
 
+/** First letter in Turkish upper case. */
+function sentence(text: string): string {
+  return text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice(1);
+}
+
 function districtLabel(state: GameState, districtId: string): string {
   return state.districts[districtId]?.name ?? districtId;
 }
@@ -111,6 +118,7 @@ function FacilityCard({ kind, unlocked }: { kind: InvestmentKind; unlocked: bool
   const districtId = picked !== null && choices.includes(picked) ? picked : (choices[0] ?? null);
   const site = districtId === null ? null : siteCheck(state, kind, districtId);
   const banned = kindBanned(state, kind);
+  const supply = suppliedMaterial(state, kind);
   const canPay = state.cash >= quote.cost;
   const blocked = !unlocked
     ? tr.errors.TIER_LOCKED
@@ -149,6 +157,21 @@ function FacilityCard({ kind, unlocked }: { kind: InvestmentKind; unlocked: bool
           <dd>{tr.investments.days(quote.buildDays)}</dd>
         </div>
       </dl>
+      {supply !== null && (
+        <p className="small supply" data-testid={`supply-${kind}`}>
+          {supply.discountBp > 0
+            ? tr.investments.supply.active(
+                sentence(tr.investments.supply[supply.material]),
+                formatPercentBp(supply.discountBp),
+              )
+            : tr.investments.supply.hint(
+                tr.investments.supply[supply.material],
+                formatPercentBp(OWN_MATERIALS.firstBp),
+                formatPercentBp(OWN_MATERIALS.perPlantBp),
+                formatPercentBp(OWN_MATERIALS.maxBp),
+              )}
+        </p>
+      )}
       <p className="muted small site-rule">{siteRuleText(kind)}</p>
       {districtId === null ? (
         <p className="small bad">{tr.investments.noSite}</p>

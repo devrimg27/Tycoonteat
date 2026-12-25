@@ -21,6 +21,7 @@ import {
   type Flows,
 } from './ledger';
 import { unitValue } from './market';
+import { deliveryOf } from './stateWork';
 import { netWorth } from './wealth';
 import type { GameState, Id, Project, Unit } from './types';
 
@@ -229,7 +230,7 @@ export function incomeStatement(state: GameState, period: Period): IncomeStateme
   let contractCost = 0n;
   for (const c of Object.values(state.contracts)) {
     if (c.status === 'completed' && c.finishAtMs >= fromMs && c.finishAtMs < toMs) {
-      contractRevenue += c.bid;
+      contractRevenue += deliveryOf(c, state.msPerGameDay).paid;
       contractCost += c.cost;
     }
   }

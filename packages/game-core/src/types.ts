@@ -33,6 +33,7 @@ import type {
   SurveyKind,
   TargetBuyer,
   ContractKind,
+  OrderKind,
   UnitType,
 } from '@tycoon/economy';
 import type { Ledger } from './ledger';
@@ -325,6 +326,7 @@ export type InboxKind =
   | 'contract_won'
   | 'contract_done'
   | 'contract_late'
+  | 'order_delayed'
   | 'state_offer'
   | 'dividend'
   | 'tier_opened'
@@ -547,6 +549,8 @@ export interface GameState {
   rivalry: Rivalry;
   /** What the state thinks of the company: trust record and its direct offer (see stateWork.ts). */
   stateWork: StateWork;
+  /** Private clients' orders (see desk.ts). */
+  desk: Desk;
   /** Holding stars earned by starting the company over (see foundHolding). */
   holding: HoldingState;
 }
@@ -660,7 +664,34 @@ export interface Contract {
   finishAtMs: number;
   /** When the work is due: later delivery is late (a quake can push finishAtMs past it). */
   dueAtMs: number;
+  /** The private client who ordered it (see desk.ts); null for public work. */
+  client: string | null;
+  /** A setback still to come (hidden from the player): the work then takes `days` longer. */
+  setback: { atMs: number; days: number } | null;
   status: 'running' | 'completed';
+}
+
+/** A private client's order at the contract desk, open until `expiresAtMs`. */
+export interface OrderOffer {
+  id: string;
+  kind: OrderKind;
+  client: string;
+  districtId: Id;
+  m2: number;
+  durationDays: number;
+  price: bigint;
+  atMs: number;
+  expiresAtMs: number;
+}
+
+/** The contract desk: orders waiting for an answer and when the next one comes. */
+export interface Desk {
+  /** Own generator: orders never shift the game's other rolls. */
+  rngState: number;
+  offers: OrderOffer[];
+  /** Orders brought so far (numbers their ids). */
+  made: number;
+  nextOrderAtMs: number;
 }
 
 /** Big work the state offers a trusted company directly, open until `expiresAtMs`. */

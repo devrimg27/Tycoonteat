@@ -111,6 +111,7 @@ export function dayNumber(state: GameState, atMs: number): number {
 
 export type ProjectView =
   | { kind: 'list' }
+  | { kind: 'desk' }
   | { kind: 'design'; plotId: string }
   | {
       kind: 'detail';
@@ -121,12 +122,14 @@ export type ProjectView =
 export function projectView(hash: string): ProjectView {
   const parts = hash.replace(/^#\/projeler\/?/, '').split('/');
   if (parts[0] === 'tasarla' && parts[1]) return { kind: 'design', plotId: parts[1] };
+  if (parts[0] === 'is-masasi') return { kind: 'desk' };
   if (parts[0]) return { kind: 'detail', projectId: parts[0] };
   return { kind: 'list' };
 }
 
 export const projectHash = {
   list: '#/projeler',
+  desk: '#/projeler/is-masasi',
   design: (plotId: string) => `#/projeler/tasarla/${plotId}`,
   detail: (projectId: string) => `#/projeler/${projectId}`,
 };

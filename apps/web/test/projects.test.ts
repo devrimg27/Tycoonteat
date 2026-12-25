@@ -93,6 +93,7 @@ describe('design helpers', () => {
   it('routes the Projeler sub-views', () => {
     expect(projectView('#/projeler')).toEqual({ kind: 'list' });
     expect(projectView('#/projeler/')).toEqual({ kind: 'list' });
+    expect(projectView('#/projeler/is-masasi')).toEqual({ kind: 'desk' });
     expect(projectView(projectHash.design('p4'))).toEqual({ kind: 'design', plotId: 'p4' });
     expect(projectView('#/projeler/tasarla')).toEqual({ kind: 'detail', projectId: 'tasarla' });
     expect(projectView(projectHash.detail('pr7'))).toEqual({ kind: 'detail', projectId: 'pr7' });

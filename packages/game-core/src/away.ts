@@ -44,6 +44,8 @@ const PROBLEM_KINDS: ReadonlySet<InboxKind> = new Set([
   'defects_found',
   'loan_late',
   'manager_poached',
+  'contract_late',
+  'order_delayed',
 ]);
 
 /**

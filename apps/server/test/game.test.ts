@@ -384,6 +384,33 @@ describe('importing a local save', () => {
     expect(stateWork.offer).toBeNull();
   });
 
+  it('opens the contract desk afresh: no order comes in at a made-up price', async () => {
+    const token = await guest(h);
+    const local = localSave();
+    const forged: GameState = {
+      ...local.state,
+      desk: {
+        ...local.state.desk,
+        offers: [
+          {
+            id: 'order-1',
+            kind: 'villa',
+            client: 'Hayalî Müşteri',
+            districtId: 'istanbul-kadikoy',
+            m2: 200,
+            durationDays: 45,
+            price: 10n ** 15n,
+            atMs: local.state.nowMs,
+            expiresAtMs: Number.MAX_SAFE_INTEGER,
+          },
+        ],
+      },
+    };
+    const res = await importSave(token, saveGame(forged), local.savedAtRealMs);
+    const { offers } = snapshot(res.body).state.desk;
+    expect(offers.filter((o) => o.client === 'Hayalî Müşteri')).toEqual([]);
+  });
+
   it('cannot put crises off or bring in insurance', async () => {
     const token = await guest(h);
     const local = localSave();

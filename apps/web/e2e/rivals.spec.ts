@@ -330,6 +330,8 @@ test('İhaleler: the state trusts the company and offers big work directly', asy
     startedAtMs: base.nowMs,
     finishAtMs: base.nowMs + 212 * DAY,
     dueAtMs: base.nowMs + 200 * DAY,
+    client: null,
+    setback: null,
     status: 'running' as const,
   };
   await openWithSave(

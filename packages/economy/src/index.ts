@@ -33,3 +33,4 @@ export * from './research';
 export * from './hazards';
 export * from './rivalry';
 export * from './stateWork';
+export * from './desk';

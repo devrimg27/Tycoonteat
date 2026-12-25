@@ -8,7 +8,9 @@ import {
   MARKET_ASSETS,
   applyBp,
   BASE_CONSTRUCTION_COST_PER_M2,
+  OWN_MATERIALS,
   constructionCostIndexBp,
+  ownMaterialDiscountBp,
   holdingValue,
   kurusToUsdCents,
   positionLimit,
@@ -36,9 +38,30 @@ export function setMarket(state: GameState, prices: MarketPrices): GameState {
   return { ...state, market: { ...prices } };
 }
 
-/** Construction cost per gross m² at today's material prices. */
-export function baseCostPerM2(state: Pick<GameState, 'market'>): bigint {
-  return applyBp(BASE_CONSTRUCTION_COST_PER_M2, constructionCostIndexBp(state.market));
+/** Open plants of the company that make `material`. */
+export function ownPlants(
+  state: Pick<GameState, 'facilities'>,
+  material: keyof typeof OWN_MATERIALS.plants,
+): number {
+  const kind = OWN_MATERIALS.plants[material];
+  let count = 0;
+  for (const f of Object.values(state.facilities)) {
+    if (f.kind === kind && f.status === 'open') count += 1;
+  }
+  return count;
+}
+
+/** The company's construction cost index: materials its own plants make are discounted. */
+export function ownCostIndexBp(state: Pick<GameState, 'market' | 'facilities'>): number {
+  return constructionCostIndexBp(state.market, {
+    rebar: ownMaterialDiscountBp(ownPlants(state, 'rebar')),
+    cement: ownMaterialDiscountBp(ownPlants(state, 'cement')),
+  });
+}
+
+/** Construction cost per gross m² at today's material prices, own materials discounted. */
+export function baseCostPerM2(state: Pick<GameState, 'market' | 'facilities'>): bigint {
+  return applyBp(BASE_CONSTRUCTION_COST_PER_M2, ownCostIndexBp(state));
 }
 
 /** A filled order: signed lots (buy > 0) and the kuruş paid or received. */

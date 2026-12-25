@@ -17,6 +17,7 @@ import {
   newGame,
   newHazards,
   noInsurance,
+  newDesk,
   newStateWork,
   passTime,
   saveGame,
@@ -322,7 +323,8 @@ export async function importLocalSave(
   // (only verified store purchases grant them). Ar-Ge and holding stars are earned on the server
   // only, so a local save brings none. Crises are rolled afresh from the seed (a local save cannot
   // put them off) and insurance starts empty (policies are bought on the server). The state's
-  // trust is earned with public work, which only the server awards, so its record starts empty.
+  // trust is earned with public work, which only the server awards, so its record starts empty; the
+  // contract desk opens afresh, so no order comes in at a made-up price.
   const loaded = loadGame(input.save);
   const local = {
     ...loaded,
@@ -332,6 +334,7 @@ export async function importLocalSave(
     hazards: newHazards(loaded.seed, loaded.nowMs, loaded.msPerGameDay),
     insurance: noInsurance(),
     stateWork: newStateWork(loaded.seed, loaded.nowMs, loaded.msPerGameDay),
+    desk: newDesk(loaded.seed, loaded.nowMs, loaded.msPerGameDay),
   };
   return db.transaction(async (tx) => {
     const row = await lockGame(tx, accountId);

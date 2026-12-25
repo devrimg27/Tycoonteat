@@ -4,6 +4,7 @@ import {
   BP_ONE,
   MEGA_TENDERS,
   MEGA_TENDER_KINDS,
+  ORDER_KINDS,
   RIVALS,
   TENDERS,
   TENDER_KINDS,
@@ -16,8 +17,9 @@ import { assertInt } from './validate';
 
 export type TenderKind = (typeof TENDER_KINDS)[number];
 export type MegaTenderKind = (typeof MEGA_TENDER_KINDS)[number];
-/** What a contract builds: a public tender's or a consortium tender's work. */
-export type ContractKind = TenderKind | MegaTenderKind;
+export type OrderKind = (typeof ORDER_KINDS)[number];
+/** What a contract builds: a public tender's, a consortium tender's or a private client's work. */
+export type ContractKind = TenderKind | MegaTenderKind | OrderKind;
 
 const BP = BigInt(BP_ONE);
 
@@ -50,9 +52,14 @@ export function isMegaTenderKind(value: unknown): value is MegaTenderKind {
   return typeof value === 'string' && (MEGA_TENDER_KINDS as readonly string[]).includes(value);
 }
 
+/** Whether `value` names a private client's order kind. */
+export function isOrderKind(value: unknown): value is OrderKind {
+  return typeof value === 'string' && (ORDER_KINDS as readonly string[]).includes(value);
+}
+
 /** Whether `value` names what a contract can build. */
 export function isContractKind(value: unknown): value is ContractKind {
-  return isTenderKind(value) || isMegaTenderKind(value);
+  return isTenderKind(value) || isMegaTenderKind(value) || isOrderKind(value);
 }
 
 /** Cost estimate of building `m2` at the construction cost index (bp, 10,000 = normal). */

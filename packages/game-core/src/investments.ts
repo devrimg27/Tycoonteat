@@ -18,7 +18,6 @@ import {
   settlementCost,
   siteRefusal,
   villagers,
-  constructionCostIndexBp,
   type SiteRefusal,
   investmentBuildDays,
   investmentCost,
@@ -40,6 +39,7 @@ import { allocateId } from './ids';
 import { withEntries } from './ledger';
 import { isBanned } from './sanctionsState';
 import { currentEvent } from './seasons';
+import { ownCostIndexBp } from './trading';
 import type { DistrictSeed } from './game.config';
 import type { Facility, GameState, InboxMessage, Protest } from './types';
 
@@ -67,10 +67,7 @@ export function facilityQuote(
     cost: crisisCost(
       state,
       researchedFacilityCost(
-        eventFacilityCost(
-          investmentCost(kind, owned, constructionCostIndexBp(state.market)),
-          currentEvent(state),
-        ),
+        eventFacilityCost(investmentCost(kind, owned, ownCostIndexBp(state)), currentEvent(state)),
         state.research.levels,
       ),
     ),

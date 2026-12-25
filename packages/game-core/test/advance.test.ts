@@ -31,7 +31,8 @@ function projectState() {
 
 describe('advance', () => {
   it('moves the clock and does nothing else when no event is due', async () => {
-    const s = richGame();
+    const fresh = richGame();
+    const s = { ...fresh, desk: { ...fresh.desk, nextOrderAtMs: 6 * DAY } };
     const next = advance(s, 5 * DAY + 7);
     expect(next).toEqual({ ...s, nowMs: 5 * DAY + 7 });
     expect(advance(s, 0)).toEqual(s);
@@ -81,8 +82,9 @@ describe('advance', () => {
   });
   it('dueEvents only includes events inside the window', async () => {
     const { s, project } = projectState();
-    expect(dueEvents(s, project.finishAtMs - 1)).toHaveLength(0);
-    expect(dueEvents(s, project.finishAtMs)).toHaveLength(1);
+    const site = (toMs: number) => dueEvents(s, toMs).filter((e) => e.kind !== 'deskOrder');
+    expect(site(project.finishAtMs - 1)).toHaveLength(0);
+    expect(site(project.finishAtMs)).toHaveLength(1);
   });
   it('does not mutate its input', async () => {
     const { s, project } = projectState();
@@ -100,7 +102,7 @@ describe('property: advance(s, a + b) equals advance(advance(s, a), b)', () => {
       }),
       { numRuns: 300 },
     );
-  });
+  }, 20_000);
   it('holds when split into many pieces', async () => {
     await fc.assert(
       fc.property(

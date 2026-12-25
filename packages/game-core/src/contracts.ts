@@ -22,11 +22,14 @@ export interface ContractAward {
   cost: bigint;
   /** The company's share of a consortium's work; a contract of its own when left out. */
   shareBp?: number;
+  /** The private client who ordered the work, and its setback; public work when left out. */
+  client?: string;
+  setback?: { atMs: number; days: number } | null;
 }
 
 /**
- * Awards a won tender: the cost is paid now. It fails with CONTRACTING_BANNED while the company is
- * banned from state work, and with INSUFFICIENT_CASH if cash is short.
+ * Awards a won tender (or a private order): the cost is paid now. It fails with CONTRACTING_BANNED
+ * while the company is banned from state work, and with INSUFFICIENT_CASH if cash is short.
  */
 export function awardContract(state: GameState, award: ContractAward): GameState {
   if (
@@ -44,7 +47,7 @@ export function awardContract(state: GameState, award: ContractAward): GameState
   if (Object.values(state.contracts).some((c) => c.tenderId === award.tenderId)) {
     throw new GameError('INVALID_INPUT', `tender ${award.tenderId} already awarded`);
   }
-  if (isBanned(state)) {
+  if (award.client === undefined && isBanned(state)) {
     throw new GameError('CONTRACTING_BANNED', 'a banned company may not take state work');
   }
   if (state.cash < award.cost) {
@@ -63,6 +66,8 @@ export function awardContract(state: GameState, award: ContractAward): GameState
     startedAtMs: state.nowMs,
     finishAtMs: state.nowMs + daysToMs(state, award.durationDays),
     dueAtMs: state.nowMs + daysToMs(state, award.durationDays),
+    client: award.client ?? null,
+    setback: award.setback ?? null,
     status: 'running',
   };
   const booked = withEntries(withId, [{ flow: 'contract_cost', amount: -award.cost, project: id }]);

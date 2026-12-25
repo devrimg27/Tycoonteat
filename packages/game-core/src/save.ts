@@ -5,6 +5,7 @@
 import { noHolding, noResearchState } from './research';
 import { newHazards, noInsurance } from './hazards';
 import { newRivalry } from './rivalry';
+import { newDesk } from './desk';
 import { newStateWork } from './stateWork';
 import {
   BP_ONE,
@@ -432,6 +433,32 @@ export function migrateV15ToV16(raw: Record<string, unknown>): Record<string, un
   };
 }
 
+/**
+ * Schema 16 → 17: the contract desk opens (its first order some days after the saved clock); every
+ * contract so far is public work without a setback.
+ */
+export function migrateV16ToV17(raw: Record<string, unknown>): Record<string, unknown> {
+  const { seed, nowMs, msPerGameDay, contracts } = raw;
+  const valid =
+    Number.isSafeInteger(seed) &&
+    Number.isSafeInteger(nowMs) &&
+    Number.isSafeInteger(msPerGameDay) &&
+    (msPerGameDay as number) > 0 &&
+    isRecord(contracts);
+  // A broken save gets no desk, so the shape check refuses it.
+  if (!valid) return raw;
+  return {
+    ...raw,
+    desk: newDesk(seed as number, nowMs as number, msPerGameDay as number),
+    contracts: Object.fromEntries(
+      Object.entries(contracts).map(([id, c]) => [
+        id,
+        { ...(c as object), client: null, setback: null },
+      ]),
+    ),
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -453,6 +480,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   13: migrateV13ToV14,
   14: migrateV14ToV15,
   15: migrateV15ToV16,
+  16: migrateV16ToV17,
 };
 
 const BIGINT_TAG = '$bigint';
@@ -569,6 +597,7 @@ const RECORD_FIELDS = [
   'insurance',
   'rivalry',
   'stateWork',
+  'desk',
 ] as const;
 
 /** Checks the top-level shape of a migrated save so a corrupt file fails loudly on load. */

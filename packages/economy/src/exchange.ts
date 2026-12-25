@@ -5,6 +5,7 @@
  * to sell.
  */
 import { BP_ONE, MARKET, MARKET_ASSETS, type MarketAssetConfig } from './economy.config';
+import { applyBp } from './money';
 import { randomInt, type Rng } from './rng';
 import { assertInt } from './validate';
 
@@ -253,12 +254,17 @@ export function revertTicks(asset: MarketAsset, price: bigint, ticks: number): b
  * Construction cost index in bp (10,000 = normal): each material moves its share of the cost with
  * its price relative to equilibrium.
  */
-export function constructionCostIndexBp(prices: Pick<MarketPrices, 'rebar' | 'cement'>): number {
+export function constructionCostIndexBp(
+  prices: Pick<MarketPrices, 'rebar' | 'cement'>,
+  /** Discount on each material the company makes itself (see ownMaterialDiscountBp). */
+  discountBp: { rebar: number; cement: number } = { rebar: 0, cement: 0 },
+): number {
   let index = BP_ONE;
   for (const material of ['rebar', 'cement'] as const) {
     const eq = config(material).equilibrium;
     assertPrice(prices[material]);
-    index += Number((BigInt(MARKET.costShareBp[material]) * (prices[material] - eq)) / eq);
+    const paid = applyBp(prices[material], BP_ONE - discountBp[material]);
+    index += Number((BigInt(MARKET.costShareBp[material]) * (paid - eq)) / eq);
   }
   return index;
 }

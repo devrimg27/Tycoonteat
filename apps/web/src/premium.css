@@ -2650,3 +2650,33 @@ td.bad,
   padding: 4px 10px;
   font-size: 0.8rem;
 }
+
+/* İş masası and own materials (Part 22) */
+.desk {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.desk p,
+.desk h2 {
+  margin: 0;
+}
+.desk > h2 {
+  font-size: 1.1rem;
+}
+.order-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.order-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.order-card .button-row {
+  margin-top: auto;
+}
+.facility .supply {
+  margin: 0;
+  color: var(--good, #6fcf97);
+}

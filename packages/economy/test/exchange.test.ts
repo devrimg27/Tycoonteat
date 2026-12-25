@@ -244,6 +244,9 @@ describe('construction cost index', () => {
     expect(constructionCostIndexBp({ rebar: 2_500_000n, cement: 300_000n })).toBe(10_000);
     // Rebar +20% → +2.4% cost; cement −10% → −0.8% cost.
     expect(constructionCostIndexBp({ rebar: 3_000_000n, cement: 270_000n })).toBe(10_160);
+    // A company making its own materials pays less for them.
+    const own = { rebar: 1_500, cement: 2_500 };
+    expect(constructionCostIndexBp({ rebar: 2_500_000n, cement: 300_000n }, own)).toBe(9_620);
     expect(() => constructionCostIndexBp({ rebar: 0n, cement: 1n })).toThrow(RangeError);
   });
 });

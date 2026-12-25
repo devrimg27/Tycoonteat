@@ -92,13 +92,14 @@ describe('protests', () => {
     expect(INVESTMENT_KINDS.filter(isHeavyIndustry)).toEqual([
       'quarry',
       'cement_plant',
+      'steel_mill',
       'solar_farm',
       'wind_farm',
       'hydro_plant',
       'thermal_plant',
     ]);
     expect(INVESTMENT_KINDS.filter(isStateWork)).toEqual(['military_base', 'defence_plant']);
-    expect(INVESTMENT_KINDS.filter(bannedKind)).toHaveLength(8);
+    expect(INVESTMENT_KINDS.filter(bannedKind)).toHaveLength(9);
     expect(bannedKind('hospital')).toBe(false);
   });
 

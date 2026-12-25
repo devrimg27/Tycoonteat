@@ -119,7 +119,7 @@ export const tr = {
     priceBonus: 'Fiyat etkisi',
     bonus: (normal: number, luxury: number) => `+%${normal} konut · +%${luxury} lüks`,
     intro:
-      'Lüks binalar, okul, hastane, park gibi tesisler ve çevre projeleri ilçeyi geliştirir: fiyatlar ve lüks talebi hemen artar, nüfus bir yılda yavaş yavaş artar. Maden, çimento ve termik santral insanları uzaklaştırır.',
+      'Lüks binalar, okul, hastane, park gibi tesisler ve çevre projeleri ilçeyi geliştirir: fiyatlar ve lüks talebi hemen artar, nüfus bir yılda yavaş yavaş artar. Maden, çimento, demir-çelik ve termik santral insanları uzaklaştırır.',
     projects: 'Çevre projeleri',
     kinds: {
       streets: 'Kaldırım ve aydınlatma',
@@ -263,6 +263,25 @@ export const tr = {
     delayed: (days: number) => `${days} gün gecikmede`,
     lateFee: (fee: string) => `böyle teslim edersen ceza ${fee}`,
     rush: (cost: string) => `Ek ekiple yetiştir · ${cost}`,
+  },
+  desk: {
+    title: 'İş masası',
+    tabs: { list: 'Projelerim', desk: 'İş masası' },
+    intro:
+      'Özel müşteriler sabit fiyatla iş getirir. Maliyeti şimdi ödersin, fiyatı teslimde alırsın.',
+    rules: (bonus: string, late: string, cap: string) =>
+      `Zamanında teslim: ${bonus} prim ve itibar. Gecikme: her gün fiyattan ${late} kesilir (en çok ${cap}) ve itibarın düşer. İşlerde aksilik çıkabilir; ek ekiple yetiştirebilirsin.`,
+    offers: 'Bekleyen teklifler',
+    noOffers: 'Şu an bekleyen teklif yok. Yeni müşteriler birkaç güne gelir.',
+    moreWithReputation: 'İtibarın arttıkça fabrika ve otel gibi daha büyük işler gelir.',
+    client: (name: string) => `Müşteri: ${name}`,
+    days: (days: number) => `${days} gün`,
+    price: 'Müşterinin ödeyeceği',
+    bonus: 'Zamanında primi',
+    running: (n: number, max: number) => `Süren özel işler (${n}/${max})`,
+    noRunning: 'Süren özel işin yok.',
+    full: (max: number) => `Aynı anda en çok ${max} özel iş yapabilirsin. Önce birini bitir.`,
+    ownMaterial: (pct: string) => `Kendi malzemen inşaat maliyetini ${pct} düşürüyor.`,
   },
   poach: {
     title: 'Müdürüne transfer teklifi!',
@@ -751,11 +770,19 @@ export const tr = {
       defence_plant: 'Savunma sanayi fabrikası',
       quarry: 'Taş ocağı',
       cement_plant: 'Çimento fabrikası',
+      steel_mill: 'Demir-çelik tesisi',
       solar_farm: 'Güneş santrali (GES)',
       wind_farm: 'Rüzgâr santrali (RES)',
       hydro_plant: 'Hidroelektrik santrali (HES)',
       thermal_plant: 'Termik santral',
     } satisfies Record<InvestmentKind, string>,
+    supply: {
+      hint: (material: string, first: string, more: string, max: string) =>
+        `Kendi ${material} üretimin: şirketinin inşaatlarında ${material} ${first} ucuzlar, her ek tesiste ${more} daha (en çok ${max}). Fazlası piyasaya satılır; aylık gelir budur.`,
+      active: (material: string, pct: string) => `${material} sana şu an ${pct} ucuz.`,
+      cement: 'çimento',
+      rebar: 'demir',
+    },
     site: 'Yer',
     rule: {
       anywhere: 'Her ilçede kurulabilir.',
@@ -895,6 +922,11 @@ export const tr = {
       stadium: 'stadyum',
       airport_terminal: 'havalimanı terminali',
       metro_station: 'metro istasyonu',
+      villa: 'villa',
+      warehouse: 'depo',
+      office_block: 'ofis binası',
+      factory: 'fabrika',
+      hotel: 'otel',
     } satisfies Record<ContractKind, string>,
     targeted: (rival: string) =>
       `${rival} sana kin besliyor: teklifine karşı çok sert bir teklif verdi.`,
@@ -1026,6 +1058,14 @@ export const tr = {
       `Devlet sana doğrudan iş teklif ediyor: ${district} ${kind}, ${price}. İhaleler'den cevap ver.`,
     contractLate: (kind: string, district: string, days: string, fee: string) =>
       `${district} ${kind} işi ${days} gün geç teslim edildi: ${fee} ceza kesildi, devlet güvenin düştü.`,
+    orderTaken: (client: string, kind: string, district: string, price: string) =>
+      `${client} ile anlaştın: ${district} ${kind}. Teslimde ${price} ödenecek.`,
+    orderDone: (client: string, kind: string, district: string, paid: string) =>
+      `${client} için ${district} ${kind} işi teslim edildi. Ödeme: ${paid}.`,
+    orderLate: (kind: string, district: string, days: string, fee: string) =>
+      `${district} ${kind} işi ${days} gün geç teslim edildi: müşteri ${fee} kesti, itibarın düştü.`,
+    orderDelayed: (kind: string, district: string, days: string) =>
+      `${district} ${kind} işinde aksilik çıktı: ${days} gün gecikecek. İş masasından ek ekiple yetiştirebilirsin.`,
     contractDone: (kind: string, district: string, bid: string) =>
       `${district} ${kind} işi teslim edildi. Hakediş ödendi: ${bid}.`,
     dividend: (symbol: string, amount: string) => `${symbol} temettüsü hesabına yattı: ${amount}.`,
@@ -1447,6 +1487,7 @@ export const tr = {
     NO_POACH: 'Bekleyen bir transfer teklifi yok.',
     NO_STATE_OFFER: 'Devletin açık bir teklifi yok ya da süresi doldu.',
     NOT_LATE: 'Bu iş gecikmede değil.',
+    DESK_FULL: 'Aynı anda en çok 3 özel iş yapabilirsin.',
     CONSORTIUM_ONLY: 'Bu ihaleye yalnızca konsorsiyumlar teklif verebilir.',
     NOT_CONSORTIUM_TENDER: 'Bu ihale konsorsiyum ihalesi değil.',
     NO_CONSORTIUM: 'Bu davet koduyla bir konsorsiyum yok.',

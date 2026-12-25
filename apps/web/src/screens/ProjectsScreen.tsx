@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { formatTL } from '@tycoon/economy';
-import { idNumber, type GameState, type Project, type Unit } from '@tycoon/game-core';
+import { idNumber, openOrders, type GameState, type Project, type Unit } from '@tycoon/game-core';
 import { BuildingArt } from '../components/BuildingArt';
 import { BulkActions } from '../components/BulkActions';
+import { DeskPanel } from '../components/DeskPanel';
 import { Icon } from '../components/Icon';
 import { ProjectDesigner } from '../components/ProjectDesigner';
 import { ProjectDetail } from '../components/ProjectDetail';
@@ -79,10 +80,45 @@ export function ProjectsScreen() {
         <ProjectDesigner plotId={view.plotId} />
       ) : view.kind === 'detail' ? (
         <ProjectDetail projectId={view.projectId} />
+      ) : view.kind === 'desk' ? (
+        <DeskScreen />
       ) : (
         <ProjectList />
       )}
     </section>
+  );
+}
+
+/** Tabs of the projects list and the contract desk; the desk's shows how many orders wait. */
+function ProjectTabs({ active }: { active: 'list' | 'desk' }) {
+  const { state } = useGame();
+  const waiting = openOrders(state).length;
+  return (
+    <nav className="chips tabs" aria-label={tr.projects.title}>
+      {(['list', 'desk'] as const).map((id) => (
+        <a
+          key={id}
+          href={projectHash[id]}
+          className={`chip${active === id ? ' active' : ''}`}
+          aria-current={active === id ? 'page' : undefined}
+        >
+          {tr.desk.tabs[id]}
+          {id === 'desk' && waiting > 0 && ` (${waiting})`}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+function DeskScreen() {
+  return (
+    <>
+      <div className="screen-head">
+        <h1 id="projects-title">{tr.desk.title}</h1>
+      </div>
+      <ProjectTabs active="desk" />
+      <DeskPanel />
+    </>
   );
 }
 
@@ -106,6 +142,7 @@ function ProjectList() {
           ))}
         </div>
       </div>
+      <ProjectTabs active="list" />
       {ready.length > 0 && (
         <div className="card ready-card">
           <span className="design-label">

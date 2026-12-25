@@ -21,6 +21,7 @@ import {
   researchDays,
   type ResearchId,
 } from '@tycoon/economy';
+import { newDesk } from './desk';
 import { newRivalry } from './rivalry';
 import { noInsurance } from './hazards';
 import { START_CASH, START_REPUTATION_BP } from './game.config';
@@ -245,6 +246,7 @@ export function foundHolding(state: GameState): GameState {
     rivalry: newRivalry(state.seed, now, state.msPerGameDay),
     // The state remembers the record; an offer to the old company lapses.
     stateWork: { ...state.stateWork, offer: null },
+    desk: newDesk(state.seed, now, state.msPerGameDay),
     ledger: openLedger(START_CASH),
     holding: { stars: quote.stars + 1, foundedAtMs: now },
   };

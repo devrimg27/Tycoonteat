@@ -24,6 +24,7 @@ import {
   showDistrict,
   withCash,
 } from './fixtures';
+import { tr } from '../src/i18n/tr';
 
 const OUT = '../../reports/part-11';
 const DAY = 60_000;
@@ -165,7 +166,7 @@ test('İhaleler: the lowest sealed bid wins the contract', async ({ page }, info
     .toBe(1);
   await page.reload();
   await expect(page.getByTestId('recent-tenders')).toContainText('Sen');
-  await expect(page.getByTestId('contracts')).toContainText(TENDERS_KIND_TEXT[tender.kind]);
+  await expect(page.getByTestId('contracts')).toContainText(tr.tenders.kinds[tender.kind]);
   await page.waitForTimeout(150);
   await page.screenshot({ path: `${OUT}/piyasa-ihale-sonuc-${size(info.project.name)}.png` });
   await page.getByRole('button', { name: /Gelen kutusu/ }).click();
@@ -173,17 +174,6 @@ test('İhaleler: the lowest sealed bid wins the contract', async ({ page }, info
     'İhaleyi kazandın',
   );
 });
-
-const TENDERS_KIND_TEXT = {
-  social_housing: 'toplu konut',
-  school: 'okul',
-  hospital: 'hastane',
-  urban_renewal: 'kentsel dönüşüm',
-  city_hospital: 'şehir hastanesi',
-  stadium: 'stadyum',
-  airport_terminal: 'havalimanı terminali',
-  metro_station: 'metro istasyonu',
-} as const;
 
 test('Arsalar shows rival holdings after plots and the plots they bought', async ({
   page,

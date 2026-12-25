@@ -1150,6 +1150,71 @@ export const STATE_WORK = {
   rushBpPerDay: 30,
 } as const;
 
+/**
+ * Own materials (Part 22): an open cement plant or steel mill of the company supplies its own
+ * building work below the market price; what is left is sold, which is the plant's income.
+ */
+export const OWN_MATERIALS = {
+  /** The plant that makes each material. */
+  plants: { cement: 'cement_plant', rebar: 'steel_mill' } as const,
+  /** Discount with one plant, more for each further one, and the most it can reach. */
+  firstBp: 1_500,
+  perPlantBp: 500,
+  maxBp: 2_500,
+} as const;
+
+/** What private clients order at the contract desk. */
+export const ORDER_KINDS = ['villa', 'warehouse', 'office_block', 'factory', 'hotel'] as const;
+
+/**
+ * Contract desk (Part 22): private clients bring building work at a fixed price and with a due
+ * date. On-time delivery earns a bonus and reputation; late delivery costs both.
+ */
+export const DESK = {
+  /** Per kind: the reputation it takes to be asked, and the size range in m². */
+  kinds: {
+    villa: { minReputationBp: 0, m2: [200, 600] },
+    warehouse: { minReputationBp: 4_000, m2: [1_000, 3_000] },
+    office_block: { minReputationBp: 5_000, m2: [3_000, 10_000] },
+    factory: { minReputationBp: 5_500, m2: [5_000, 20_000] },
+    hotel: { minReputationBp: 6_500, m2: [8_000, 25_000] },
+  } satisfies Record<
+    (typeof ORDER_KINDS)[number],
+    { minReputationBp: number; m2: readonly [number, number] }
+  >,
+  /** Fictional clients; an order names one of its kind's. */
+  clients: {
+    villa: ['Selin Aksoy', 'Cem Ertan', 'Nermin Tuna'],
+    warehouse: ['Hızlıyol Lojistik', 'Ovalı Gıda', 'Mavikutu Depo'],
+    office_block: ['Pusula Sigorta', 'Nar Yazılım', 'Doruk Danışmanlık'],
+    factory: ['Çeliköz Makina', 'Bereket Tekstil', 'Volta Elektrik'],
+    hotel: ['Yakamoz Otelleri', 'Turkuaz Turizm', 'Kervan Konaklama'],
+  } satisfies Record<(typeof ORDER_KINDS)[number], readonly string[]>,
+  /** Game days to the first order and between orders, [min, max]. */
+  firstDays: [3, 8] as const,
+  gapDays: [10, 25] as const,
+  /** Game days an order waits for an answer. */
+  answerDays: 20,
+  /** Orders waiting at once, and private jobs running at once. */
+  maxOffers: 3,
+  maxRunning: 3,
+  /** Work duration in game days, [min, max]. */
+  durationDays: [45, 150] as const,
+  /** The client's fixed price over the market cost, [min, max]. */
+  marginBp: [1_500, 2_500] as const,
+  /** On-time delivery: extra pay as a share of the price, and reputation. */
+  bonusBp: 500,
+  onTimeReputationBp: 50,
+  /** Late delivery: a share of the price per day late up to a cap, and reputation. */
+  lateBpPerDay: 30,
+  lateCapBp: 1_500,
+  lateReputationBp: -150,
+  /** Chance of a setback on a job, how far into the work it comes (bp) and the days it costs. */
+  setbackChanceBp: 3_000,
+  setbackAtBp: [3_000, 8_000] as const,
+  setbackDays: [5, 20] as const,
+} as const;
+
 /** What a public tender builds (the Turkish title comes from the strings file). */
 export const TENDER_KINDS = ['social_housing', 'school', 'hospital', 'urban_renewal'] as const;
 
@@ -1177,6 +1242,7 @@ export const INVESTMENT_KINDS = [
   // Energy and heavy industry (Part 16): they need the right place and can bring protests.
   'quarry',
   'cement_plant',
+  'steel_mill',
   'solar_farm',
   'wind_farm',
   'hydro_plant',
@@ -1224,6 +1290,8 @@ export const INVESTMENTS = {
     quarry: { tier: 2, baseCost: 11_000_000_000n, paybackDays: 240, buildDays: 30 },
     /** Cement plant (₺600 Mn). */
     cement_plant: { tier: 3, baseCost: 60_000_000_000n, paybackDays: 210, buildDays: 60 },
+    /** Steel mill rolling rebar (₺2 Mr). */
+    steel_mill: { tier: 4, baseCost: 200_000_000_000n, paybackDays: 200, buildDays: 75 },
     /** Solar power plant, GES (₺400 Mn). */
     solar_farm: { tier: 3, baseCost: 48_000_000_000n, paybackDays: 240, buildDays: 45 },
     /** Wind farm, RES (₺1,8 Mr). */
@@ -1316,6 +1384,22 @@ export const SITES = {
   },
   quarry: { maxDensity: 200 },
   cement_plant: { maxDensity: 1_000 },
+  steel_mill: {
+    provinces: [
+      'bursa',
+      'canakkale',
+      'hatay',
+      'izmir',
+      'karabuk',
+      'kirikkale',
+      'kocaeli',
+      'osmaniye',
+      'samsun',
+      'sivas',
+      'zonguldak',
+    ],
+    maxDensity: 1_500,
+  },
   solar_farm: {
     provinces: [
       'adana',
@@ -1404,6 +1488,7 @@ export const PROTESTS = {
   impactBp: {
     quarry: 4_000,
     cement_plant: 5_000,
+    steel_mill: 5_500,
     solar_farm: 1_000,
     wind_farm: 1_800,
     hydro_plant: 6_000,
@@ -1723,6 +1808,7 @@ export const DEVELOPMENT = {
     defence_plant: 0,
     quarry: -3,
     cement_plant: -4,
+    steel_mill: -5,
     solar_farm: 0,
     wind_farm: 0,
     hydro_plant: 0,

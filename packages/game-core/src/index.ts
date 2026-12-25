@@ -43,3 +43,4 @@ export * from './hazards';
 export * from './mood';
 export * from './rivalry';
 export * from './stateWork';
+export * from './desk';

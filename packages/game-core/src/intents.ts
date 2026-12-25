@@ -41,6 +41,7 @@ import { buyCosmetic, claimTask, wearCosmetic } from './seasons';
 import { foundHolding, speedUpResearch, startResearch } from './research';
 import { insureBuilding, insureSite, repairDamage } from './hazards';
 import { bidPlot, declinePoach, matchPoach } from './rivalry';
+import { acceptOrder, declineOrder } from './desk';
 import { acceptStateOffer, declineStateOffer, rushContract } from './stateWork';
 import { GameError } from './errors';
 import { buildFacility, openTier } from './investments';
@@ -116,6 +117,8 @@ export type Intent =
   | { type: 'acceptStateOffer' }
   | { type: 'declineStateOffer' }
   | { type: 'rushContract'; contractId: string }
+  | { type: 'acceptOrder'; orderId: string }
+  | { type: 'declineOrder'; orderId: string }
   | { type: 'repairDefect'; unitId: string }
   | { type: 'speedUpProject'; projectId: string }
   | { type: 'speedUpAll' }
@@ -364,6 +367,9 @@ export function parseIntent(raw: unknown): Intent {
     }
     case 'repairDefect':
       return { type, unitId: id(shape('unitId')['unitId'], 'unitId') };
+    case 'acceptOrder':
+    case 'declineOrder':
+      return { type, orderId: id(shape('orderId')['orderId'], 'orderId') };
     case 'rushContract':
       return { type, contractId: id(shape('contractId')['contractId'], 'contractId') };
     case 'insureBuilding':
@@ -578,6 +584,10 @@ function reduce(state: GameState, intent: Intent): GameState {
       return declineStateOffer(state);
     case 'rushContract':
       return rushContract(state, intent.contractId);
+    case 'acceptOrder':
+      return acceptOrder(state, intent.orderId);
+    case 'declineOrder':
+      return declineOrder(state, intent.orderId);
     case 'repairDefect':
       return repairDefect(state, intent.unitId);
     case 'speedUpProject':

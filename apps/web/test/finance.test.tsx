@@ -435,6 +435,8 @@ describe('İhaleler', () => {
             startedAtMs: 0,
             finishAtMs: 100 * DAY,
             dueAtMs: 100 * DAY,
+            client: null,
+            setback: null,
             status: 'running',
           },
         },

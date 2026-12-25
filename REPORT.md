@@ -1730,3 +1730,73 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web e2e
 cd apps/web && pnpm android:debug
 ```
+
+## Part 22 — Contract desk and own materials
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Economy** (`desk.ts`; numbers in `DESK` and `OWN_MATERIALS` of `economy.config.ts`):
+  - private orders by reputation (villa, warehouse, office block, factory, hotel) at a fixed price
+    of cost plus 15–25 %, the on-time bonus, the capped late fee and setbacks;
+  - the discount on materials a company makes itself (15 %, up to 25 %) and a cost index with it;
+  - a new facility: the steel mill (demir-çelik tesisi, tier 4, 11 provinces).
+- **Game-core** (`desk.ts`, `ownCostIndexBp` in `trading.ts`):
+  - the contract desk with its own generator: up to 3 orders waiting and 3 jobs running;
+  - private jobs reuse the contracts (earthquakes, extra crews) but move reputation, not state
+    trust, and stay open to a company banned from state work;
+  - own cement and rebar make projects, facilities, private orders and state offers cheaper;
+  - save migration 16 → 17.
+- **Server:** the new intents are run by the server; a local import opens the desk afresh.
+- **Web:** Projeler → **İş masası** (orders, running jobs, extra crews); the discount on the plant
+  cards, the desk and the project designer; new inbox messages.
+- **Fixed on the way:** the income statement showed the full bid of a contract delivered late; it
+  now shows what was paid.
+
+**Tests**
+
+| Package            | Result                               |
+| ------------------ | ------------------------------------ |
+| packages/economy   | 397 passed                           |
+| packages/game-core | 459 passed (+1 benchmark)            |
+| apps/server        | 112 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 219 passed                           |
+| Playwright e2e     | 128 passed (64 tests × 2 sizes)      |
+
+- The time limit of the 300-run `advance` property test is now 20 s: with coverage on it passed
+  the default 5 s.
+
+**Coverage:**
+
+- packages/economy: 100 % statements, functions and lines; 99.88 % branches.
+- packages/game-core: 100 % statements, functions and lines; 99.04 % branches.
+
+**Screenshots** (`reports/part-22/`, `1280x720` and `844x390`, checked visually):
+
+- `is-masasi-teklifler-*` and `is-masasi-kart-*`: orders waiting for an answer;
+- `is-masasi-suren-*`: running private jobs, one delayed with the extra crews button;
+- `projeler-sekme-*`: the tabs on Projeler;
+- `tesis-ipucu-*`: what a cement plant does, before one is built;
+- `tesis-cement_plant-*` and `tesis-steel_mill-*`: the plants with today's discount;
+- `tasarim-malzeme-*`: the saving in the project designer.
+
+**Known limits**
+
+- What a plant sells on the market is its fixed monthly income; it does not fall when the company
+  builds more, and tonnes are not tracked.
+- The cement plant keeps its Part 16 rule (districts under 1.000 people per km², in any province);
+  only the steel mill is limited to listed provinces.
+- Cement and rebar are 20 % of the building cost, so the whole saving is 3–5 %.
+- Orders bring in no new district: they come only from the company's opened provinces.
+- Advancing 30 real days with 5,000 units takes about 37 ms (29 ms before the desk; limit 50 ms).
+
+**Commands**
+
+```
+pnpm install
+docker compose up -d db redis
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+cd apps/web && pnpm android:debug
+```

@@ -90,6 +90,8 @@ const CONTRACT: Contract = {
   startedAtMs: 0,
   finishAtMs: 112 * DAY,
   dueAtMs: 100 * DAY,
+  client: null,
+  setback: null,
   status: 'running',
 };
 

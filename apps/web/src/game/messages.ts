@@ -147,6 +147,14 @@ export function messageText(state: GameState, message: InboxMessage): string {
     }
     case 'contract_won': {
       const contract = state.contracts[ref];
+      if (contract !== undefined && contract.client !== null) {
+        return tr.messages.orderTaken(
+          contract.client,
+          tr.tenders.kinds[contract.kind],
+          districtName(state, contract.districtId),
+          formatTL(contract.bid),
+        );
+      }
       const won = contract?.tenderId.startsWith('state:')
         ? tr.messages.stateContractWon
         : tr.messages.contractWon;
@@ -158,15 +166,33 @@ export function messageText(state: GameState, message: InboxMessage): string {
     }
     case 'contract_done': {
       const contract = state.contracts[ref];
+      if (contract !== undefined && contract.client !== null) {
+        return tr.messages.orderDone(
+          contract.client,
+          tr.tenders.kinds[contract.kind],
+          districtName(state, contract.districtId),
+          formatTL(message.amount ?? 0n),
+        );
+      }
       return tr.messages.contractDone(
         contract ? tr.tenders.kinds[contract.kind] : '',
         districtName(state, contract?.districtId),
         formatTL(message.amount ?? 0n),
       );
     }
+    case 'order_delayed': {
+      const contract = state.contracts[ref];
+      return tr.messages.orderDelayed(
+        contract ? tr.tenders.kinds[contract.kind] : '',
+        districtName(state, contract?.districtId),
+        message.detail ?? '',
+      );
+    }
     case 'contract_late': {
       const contract = state.contracts[ref];
-      return tr.messages.contractLate(
+      const late =
+        (contract?.client ?? null) === null ? tr.messages.contractLate : tr.messages.orderLate;
+      return late(
         contract ? tr.tenders.kinds[contract.kind] : '',
         districtName(state, contract?.districtId),
         message.detail ?? '',
