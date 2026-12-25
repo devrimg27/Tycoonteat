@@ -17,6 +17,7 @@ import { Management } from '../components/Management';
 import { PoachCard } from '../components/PoachCard';
 import { ResearchPanel } from '../components/ResearchPanel';
 import { RiskPanel } from '../components/RiskPanel';
+import { WastePanel } from '../components/WastePanel';
 import { rateText, speedFactorText } from '../game/sales';
 import office from '../assets/placeholder/container-office.svg';
 import { Donut, type DonutPart } from '../components/Donut';
@@ -79,6 +80,7 @@ export const COMPANY_TABS = {
   account: '#/sirketim/hesap',
   research: '#/sirketim/arge',
   risk: '#/sirketim/sigorta',
+  waste: '#/sirketim/atik',
 } as const;
 
 export type CompanyTab = keyof typeof COMPANY_TABS;
@@ -91,6 +93,7 @@ export function companyTab(hash: string): CompanyTab {
   if (hash.startsWith(COMPANY_TABS.account)) return 'account';
   if (hash.startsWith(COMPANY_TABS.research)) return 'research';
   if (hash.startsWith(COMPANY_TABS.risk)) return 'risk';
+  if (hash.startsWith(COMPANY_TABS.waste)) return 'waste';
   return 'overview';
 }
 
@@ -120,6 +123,7 @@ export function CompanyScreen() {
           [
             'overview',
             'investments',
+            'waste',
             'research',
             'risk',
             'finance',
@@ -147,6 +151,8 @@ export function CompanyScreen() {
         <ResearchPanel />
       ) : tab === 'risk' ? (
         <RiskPanel />
+      ) : tab === 'waste' ? (
+        <WastePanel />
       ) : tab === 'finance' ? (
         <FinancePanel />
       ) : (
@@ -172,9 +178,10 @@ function Overview() {
     { label: tr.company.shares, value: worth.shares, color: '#c2417a' },
     { label: tr.company.contracts, value: worth.contracts, color: '#8a6d3b' },
     { label: tr.company.facilities, value: worth.facilities, color: '#3f8f5a' },
+    { label: tr.company.waste, value: worth.waste, color: '#7fae4a' },
     { label: tr.company.luxuries, value: worth.luxuries, color: '#e08a5b' },
     { label: tr.world.branches, value: branches, color: '#5f7f8c' },
-    // Shares, contracts, facilities, luxury goods and branches abroad only once the company has any.
+    // Shares, contracts, facilities, the waste business, luxury goods and branches abroad only once the company has any.
   ].filter((p, i) => i < 6 || p.value > 0n);
   return (
     <div className="card-grid two">

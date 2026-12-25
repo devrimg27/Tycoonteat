@@ -18,6 +18,7 @@ import {
 } from './economy.config';
 import type { ProvinceSize, Region } from './geo';
 import { assertInt } from './validate';
+import { WASTE } from './waste.config';
 
 export type BoostKind = (typeof BOOST_KINDS)[number];
 
@@ -34,6 +35,7 @@ export type Product =
   | { id: string; type: 'province'; size: ProvinceSize; priceKurus: bigint }
   | { id: string; type: 'region'; region: Region; priceKurus: bigint }
   | { id: string; type: 'country'; priceKurus: bigint }
+  | { id: string; type: 'waste'; priceKurus: bigint }
   | { id: string; type: 'season_pass'; priceKurus: bigint };
 
 export function isBoostKind(value: unknown): value is BoostKind {
@@ -61,7 +63,8 @@ export function regionProductId(region: Region): string {
 
 /**
  * Every product on sale: boosts (by kind, then by length), gold, the starter pack, one province
- * by size, the region packs, then a country abroad and the season pass.
+ * by size, the region packs, then a country abroad, the waste business and the
+ * season pass.
  */
 export const PRODUCTS: readonly Product[] = [
   ...BOOST_KINDS.flatMap((boost) =>
@@ -99,6 +102,7 @@ export const PRODUCTS: readonly Product[] = [
     priceKurus: PROVINCE_PRICES.region,
   })),
   { id: 'country', type: 'country', priceKurus: COUNTRY_UNLOCK.priceKurus },
+  { id: 'waste', type: 'waste', priceKurus: WASTE.unlock.priceKurus },
   { id: 'season_pass', type: 'season_pass', priceKurus: SEASON.passPriceKurus },
 ];
 

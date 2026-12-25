@@ -48,3 +48,5 @@ export * from './desk';
 export * from './collections';
 export * from './sideGame';
 export * from './countries';
+export * from './wasteCentre';
+export * from './waste';

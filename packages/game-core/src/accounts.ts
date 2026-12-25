@@ -4,7 +4,8 @@
  * rarely yields exactly the same totals and offline time never has to be simulated.
  */
 import { DAYS_PER_MONTH, officeMonthlyPayroll, rentForDays } from '@tycoon/economy';
-import { LEDGER_MONTHS, monthIndex, withEntries, type Entry, type Flow } from './ledger';
+import { dayNumber, settleCentre } from './wasteCentre';
+import { LEDGER_MONTHS, cashOf, monthIndex, withEntries, type Entry, type Flow } from './ledger';
 import { patronOnIncome } from './premium';
 import type {
   Facility,
@@ -167,10 +168,23 @@ export function restartSalary(
   };
 }
 
+/** The waste business settled up to `nowMs`; the same object when no day has passed. */
+export function settleWaste(
+  accounts: Pick<GameState, 'waste' | 'seed'>,
+  nowMs: number,
+  msPerGameDay: number,
+): { waste: GameState['waste']; entries: Entry[] } {
+  const { waste, seed } = accounts;
+  if (waste.centre === null) return { waste, entries: [] };
+  const day = dayNumber(nowMs, msPerGameDay);
+  const { centre, entries } = settleCentre(waste.centre, seed, day, msPerGameDay);
+  return { waste: centre === waste.centre ? waste : { ...waste, centre }, entries };
+}
+
 /** What settle() works on: the state's income sources and payrolls. */
 export type Accounts = Pick<
   GameState,
-  'units' | 'projects' | 'managers' | 'facilities' | 'premium'
+  'units' | 'projects' | 'managers' | 'facilities' | 'premium' | 'waste' | 'seed'
 >;
 
 export interface Settlement {
@@ -179,6 +193,9 @@ export interface Settlement {
   managers: Record<string, Manager>;
   facilities: Record<string, Facility>;
   premium: Premium;
+  waste: GameState['waste'];
+  /** Net of the waste business: fees and sales less its running costs. */
+  wasteNet: bigint;
   /** Rent and facility income. */
   rent: bigint;
   /** Patron bonus on that income (0 when Patron did not run). */
@@ -190,7 +207,7 @@ export interface Settlement {
 }
 
 /**
- * Moves all accrued rent and facility income in (with the Patron bonus on it, see premium.ts) and
+ * Settles the waste business, moves all accrued rent and facility income in (with the Patron bonus on it, see premium.ts) and
  * all accrued payroll and salaries out, as of `nowMs`.
  */
 export function settle(accounts: Accounts, nowMs: number, msPerGameDay: number): Settlement {
@@ -260,6 +277,8 @@ export function settle(accounts: Accounts, nowMs: number, msPerGameDay: number):
       nextFacilities[facility.id] = { ...facility, collected: facility.collected + due };
     }
   }
+  const { waste, entries: wasteEntries } = settleWaste(accounts, nowMs, msPerGameDay);
+  entries.push(...wasteEntries);
   const patron = patronOnIncome(accounts.premium, rent, nowMs);
   if (patron.bonus > 0n) entries.push({ flow: 'boost_bonus', amount: patron.bonus });
   return {
@@ -268,6 +287,8 @@ export function settle(accounts: Accounts, nowMs: number, msPerGameDay: number):
     managers: nextManagers,
     facilities: nextFacilities,
     premium: patron.premium,
+    waste,
+    wasteNet: cashOf(wasteEntries),
     rent,
     bonus: patron.bonus,
     payroll,
@@ -321,7 +342,7 @@ export function settleLeases(
  */
 export function collectIncome(state: GameState): GameState {
   const result = settle(state, state.nowMs, state.msPerGameDay);
-  if (result.rent === 0n && result.payroll === 0n) {
+  if (result.rent === 0n && result.payroll === 0n && result.waste === state.waste) {
     return state;
   }
   return {
@@ -331,6 +352,7 @@ export function collectIncome(state: GameState): GameState {
     managers: result.managers,
     facilities: result.facilities,
     premium: result.premium,
+    waste: result.waste,
   };
 }
 

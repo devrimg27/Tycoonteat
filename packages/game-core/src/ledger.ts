@@ -51,6 +51,9 @@ export const CASH_FLOWS = [
   'luxury',
   'country_open',
   'transfer',
+  'waste_income',
+  'waste_cost',
+  'waste_build',
 ] as const;
 
 /**

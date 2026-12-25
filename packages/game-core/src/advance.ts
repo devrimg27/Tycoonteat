@@ -17,6 +17,7 @@ import {
   DESK,
   LANDMARKS,
   collectionBonus,
+  BP_ONE,
   IMPROVEMENT_KINDS,
   PROTESTS,
   buildingPoints,
@@ -29,6 +30,7 @@ import {
   detectionChanceBp,
   legalFee,
   rollBp,
+  siteWaste,
   deliveryReputationDeltaBp,
   reputationAfterComplaint,
   reputationAfterDelivery,
@@ -36,7 +38,7 @@ import {
   type MilestoneKind,
   type UnitType,
 } from '@tycoon/economy';
-import { settle } from './accounts';
+import { settle, settleWaste } from './accounts';
 import {
   districtLevel as districtLevelAt,
   improvementsDue,
@@ -46,7 +48,7 @@ import {
 } from './development';
 import type { DistrictSeed } from './game.config';
 import { findDistrict } from './geo/provinces';
-import { LedgerWriter, trimLedger } from './ledger';
+import { LedgerWriter, cashOf, trimLedger } from './ledger';
 import { generatePlot, rivalInterestFor } from './newGame';
 import { chiefOnCompletion, chiefOnDelay, lowestWaitCash, managersOnCash } from './automation';
 import { loanDueAtMaturity } from './bank';
@@ -101,7 +103,10 @@ import type {
   Sanctions,
   Survey,
   Unit,
+  WasteCentre,
 } from './types';
+import { dayNumber, nextWasteDay, wasteDayComes, withWaste } from './wasteCentre';
+import { wasteDensity } from './waste';
 
 /** Event kinds in the order they apply when they share the same instant. */
 const RANK = {
@@ -131,6 +136,7 @@ const RANK = {
   stateLook: 23,
   deskOrder: 24,
   setback: 25,
+  waste: 26,
 } as const;
 
 type EventKind = keyof typeof RANK;
@@ -184,6 +190,9 @@ interface World {
   stateWork: GameState['stateWork'];
   desk: GameState['desk'];
   collections: GameState['collections'];
+  /** The game seed: waste prices follow from it. */
+  seed: number;
+  waste: GameState['waste'];
   /** What desk orders are drawn from, made when the first one comes. */
   deskSource: DeskSource | null;
   tasks: GameState['tasks'];
@@ -322,6 +331,8 @@ export function dueEvents(state: GameState, targetMs: number): PendingEvent[] {
     events.push(stateLookEvent(state.stateWork.nextOfferAtMs));
   }
   if (state.desk.nextOrderAtMs <= targetMs) events.push(deskEvent(state.desk.nextOrderAtMs));
+  const { centre } = state.waste;
+  if (centre !== null) wasteEvents(centre, state.msPerGameDay, targetMs, events);
   BOOST_KINDS.forEach((kind, index) => {
     const until = state.premium.boosts[kind]?.untilMs ?? null;
     if (until !== null && until > state.nowMs && until <= targetMs) {
@@ -352,6 +363,17 @@ function stateLookEvent(atMs: number): PendingEvent {
 /** The next order at the contract desk. */
 function deskEvent(atMs: number): PendingEvent {
   return { kind: 'deskOrder', atMs, rank: RANK.deskOrder, id: 'desk', entity: 0, index: 0 };
+}
+
+/** The next day something is due at the recycling centre, if it falls in the window. */
+function wasteEvents(
+  centre: WasteCentre,
+  msPerGameDay: number,
+  targetMs: number,
+  out: PendingEvent[],
+): void {
+  const atMs = nextWasteDay(centre) * msPerGameDay;
+  if (atMs <= targetMs) out.push(event('waste', atMs, 'waste0'));
 }
 
 /** Queues the events a rival move set going that fall in the window. */
@@ -479,6 +501,7 @@ function snapshot(world: World, atMs: number): GameState {
     stateWork: world.stateWork,
     desk: world.desk,
     collections: world.collections,
+    waste: world.waste,
     districts: world.districts,
     nowMs: atMs,
   };
@@ -506,6 +529,7 @@ function load(world: World, state: GameState): void {
   world.premium = state.premium;
   world.hazards = state.hazards;
   world.insurance = state.insurance;
+  world.waste = state.waste;
 }
 
 /** Queues the site events and the finish of a project under construction that fall in the window. */
@@ -626,6 +650,8 @@ function finishProject(world: World, project: Project, queue: EventQueue, target
   world.projects[projectId] = completed;
   world.stats.projects_finished += 1;
   finishedWork(world, project.districtId, project.finishAtMs);
+  const m2 = project.unitIds.reduce((sum, id) => sum + (world.units[id] as Unit).netM2, 0);
+  siteWasteComes(world, m2, project.finishAtMs);
   addDevSource(
     world,
     project.districtId,
@@ -731,7 +757,8 @@ function settleWorld(world: World, atMs: number): void {
   world.managers = settled.managers;
   world.facilities = settled.facilities;
   world.premium = settled.premium;
-  world.cash += settled.rent + settled.bonus - settled.payroll;
+  world.waste = settled.waste;
+  world.cash += settled.rent + settled.bonus + settled.wasteNet - settled.payroll;
   for (const entry of settled.entries) world.ledger.add(atMs, entry);
 }
 
@@ -1052,6 +1079,7 @@ function finishContract(world: World, due: PendingEvent): void {
   if (contract.status !== 'running' || contract.finishAtMs !== due.atMs) return;
   const { paid, fee, lateDays } = deliveryOf(contract, world.msPerGameDay);
   finishedWork(world, contract.districtId, due.atMs);
+  siteWasteComes(world, Math.floor((contract.m2 * contract.shareBp) / BP_ONE), due.atMs);
   if (lateDays === 0) {
     world.collections = { ...world.collections, delivered: world.collections.delivered + 1 };
   }
@@ -1095,6 +1123,39 @@ function deskOrder(world: World, atMs: number, queue: EventQueue, targetMs: numb
   world.deskSource ??= deskSource(world.base);
   world.desk = orderComes(world, world.deskSource, atMs);
   if (world.desk.nextOrderAtMs <= targetMs) queue.push(deskEvent(world.desk.nextOrderAtMs));
+}
+
+/** Settles the waste business up to `atMs`, on its own: nothing else is touched. */
+function settleWasteAt(world: World, atMs: number): WasteCentre | null {
+  const { waste, entries } = settleWaste(world, atMs, world.msPerGameDay);
+  world.waste = waste;
+  world.cash += cashOf(entries);
+  for (const entry of entries) world.ledger.add(atMs, entry);
+  return waste.centre;
+}
+
+/** The waste a finished site leaves goes to the company's own recycling centre, if it works. */
+function siteWasteComes(world: World, m2: number, atMs: number): void {
+  const centre = settleWasteAt(world, atMs);
+  if (centre === null || centre.level === 0) return;
+  world.waste = { ...world.waste, centre: withWaste(centre, siteWaste(m2)) };
+}
+
+/** A level is done, contracts end or inspectors visit the recycling centre (see wasteCentre.ts). */
+function wasteDay(world: World, atMs: number, queue: EventQueue, targetMs: number): void {
+  const settled = settleWasteAt(world, atMs) as WasteCentre;
+  const next = wasteDayComes(settled, dayNumber(atMs, world.msPerGameDay), {
+    density: wasteDensity(settled.districtId),
+    reputationBp: world.reputationBp,
+  });
+  world.waste = { ...world.waste, centre: next.centre };
+  world.cash += cashOf(next.entries);
+  for (const entry of next.entries) world.ledger.add(atMs, entry);
+  if (next.reputationBp !== world.reputationBp) setReputation(world, next.reputationBp, atMs);
+  for (const n of next.news) notify(world, atMs, n.kind, n.refId, n.amount, n.detail);
+  const generated: PendingEvent[] = [];
+  wasteEvents(next.centre, world.msPerGameDay, targetMs, generated);
+  for (const item of generated) queue.push(item);
 }
 
 /** The state looks at the company: it may make an offer; the next look is queued. */
@@ -1261,6 +1322,8 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     desk: state.desk,
     deskSource: null,
     collections: state.collections,
+    seed: state.seed,
+    waste: state.waste,
     tasks: state.tasks,
     season: state.season,
     cosmetics: state.cosmetics,
@@ -1338,6 +1401,9 @@ export function advance(state: GameState, elapsedMs: number): GameState {
       case 'unseal':
         unseal(world, next);
         break;
+      case 'waste':
+        wasteDay(world, next.atMs, queue, targetMs);
+        break;
       case 'improvement':
         finishImprovement(world, next);
         break;
@@ -1388,6 +1454,7 @@ function stateOf(world: World, nowMs: number): GameState {
     stateWork: world.stateWork,
     desk: world.desk,
     collections: world.collections,
+    waste: world.waste,
     tasks: world.tasks,
     season: world.season,
     cosmetics: world.cosmetics,

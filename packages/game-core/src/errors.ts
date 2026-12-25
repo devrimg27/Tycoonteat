@@ -53,7 +53,8 @@ export type GameErrorCode =
   | 'NO_STATE_OFFER'
   | 'NOT_LATE'
   | 'DESK_FULL'
-  | 'BACKS_LOANS';
+  | 'BACKS_LOANS'
+  | 'WASTE_FULL';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

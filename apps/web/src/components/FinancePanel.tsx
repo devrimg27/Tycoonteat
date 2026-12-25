@@ -60,6 +60,7 @@ function BalanceSheetCard() {
     [tr.company.holdings, sheet.assets.holdings],
     [tr.company.shares, sheet.assets.shares],
     [tr.company.facilities, sheet.assets.facilities],
+    [tr.company.waste, sheet.assets.waste],
     [tr.company.luxuries, sheet.assets.luxuries],
   ] as const;
   return (
@@ -95,6 +96,7 @@ function IncomeCard({ period }: { period: Period }) {
         {s.facilityIncome !== 0n && (
           <Line label={tr.finance.facilityIncome} value={s.facilityIncome} />
         )}
+        {s.wasteIncome !== 0n && <Line label={tr.finance.wasteIncome} value={s.wasteIncome} />}
         {s.premiumIncome !== 0n && (
           <Line label={tr.finance.premiumIncome} value={s.premiumIncome} />
         )}

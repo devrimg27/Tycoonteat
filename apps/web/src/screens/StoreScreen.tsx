@@ -16,6 +16,7 @@ import {
   PROVINCE_SIZES,
   REGIONS,
   SEASON,
+  WASTE,
   formatTL,
   provinceProductId,
   regionProductId,
@@ -475,6 +476,7 @@ export function StoreScreen() {
                 </div>
                 <button
                   type="button"
+                  className="ghost"
                   disabled={!live || left.cash <= 0 || busy !== null}
                   onClick={() => void watch('cash')}
                   data-testid="watch-cash"
@@ -508,6 +510,7 @@ export function StoreScreen() {
                 </div>
                 <button
                   type="button"
+                  className="ghost"
                   disabled={!live || left.patron <= 0 || busy !== null}
                   onClick={() => void watch('patron')}
                   data-testid="watch-patron"
@@ -552,6 +555,23 @@ export function StoreScreen() {
                   data-testid="buy-starter_pack"
                 >
                   {prices['starter_pack'] ?? formatTL(GOLD.starter.priceKurus)}
+                </button>
+              </div>
+              <div className="ad-row starter" data-testid="waste-pack">
+                <div>
+                  <strong>{tr.waste.pack}</strong>
+                  <p className="small">
+                    {state.waste.openedAtMs === null ? tr.waste.packText : tr.waste.packOwned}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={!live || state.waste.openedAtMs !== null || busy !== null}
+                  onClick={() => void buy('waste')}
+                  data-testid="buy-waste"
+                >
+                  {prices['waste'] ?? formatTL(WASTE.unlock.priceKurus)}
                 </button>
               </div>
               <div className="ad-row starter" data-testid="season-pass">

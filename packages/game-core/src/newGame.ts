@@ -61,7 +61,7 @@ import { noSanctions } from './sanctionsState';
 import { noHolding, noResearchState } from './research';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 20;
+export const SCHEMA_VERSION = 21;
 
 export interface NewGameOptions {
   seed: number;
@@ -321,5 +321,6 @@ export function newGame(options: NewGameOptions): GameState {
     desk: newDesk(options.seed, 0, msPerGameDay),
     collections: noCollections(),
     achievements: noAchievements(),
+    waste: { openedAtMs: null, centre: null },
   });
 }

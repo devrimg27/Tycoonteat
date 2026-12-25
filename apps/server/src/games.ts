@@ -28,6 +28,7 @@ import {
   noInsurance,
   newDesk,
   newStateWork,
+  noWaste,
   passTime,
   saveGame,
   setMarket,
@@ -413,8 +414,9 @@ export async function importLocalSave(
     tasks: noTasks(),
     collections: noCollections(),
     achievements: noAchievements(),
-    // Countries are opened on the server only.
+    // Countries and the waste business are opened on the server only.
     abroad: {},
+    waste: noWaste(),
   };
   return db.transaction(async (tx) => {
     const row = await lockGame(tx, accountId);

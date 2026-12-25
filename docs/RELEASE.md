@@ -122,6 +122,8 @@ unacknowledged, and Google refunds it after three days.
    Also create `country` (₺29,99), one country of the player's choice, consumed after the grant in
    the same way; its `target` is the country's id (for example `jp`). A province pack bought while a
    country abroad is on screen opens a province of that country.
+   And create `waste` (₺14,99), which opens the waste business in the main game; it is consumed
+   after the grant, and the server refuses it once the business is open (`ALREADY_OWNED`).
 3. Create a Google Cloud service account, enable the Google Play Android Developer API, and in
    Play Console → Users and permissions invite the service account with "View financial data"
    and "Manage orders and subscriptions".

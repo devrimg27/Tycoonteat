@@ -33,6 +33,7 @@ import {
   type BoostKind,
 } from '@tycoon/economy';
 import { collectIncome } from './accounts';
+import { grantWaste } from './waste';
 import { grantCountry } from './countries';
 import { GameError, mustFind } from './errors';
 import { grantProvince, grantRegion } from './provinces';
@@ -211,6 +212,7 @@ export function grantProduct(state: GameState, productId: string, target?: unkno
     return message(grantRegion(state, product.region), 'purchase', null, product.id);
   }
   if (product.type === 'country') return grantCountry(state, target);
+  if (product.type === 'waste') return grantWaste(state);
   if (product.type === 'season_pass') return grantSeasonPass(state);
   if (state.premium.starterBought) {
     throw new GameError('ALREADY_OWNED', 'the starter pack can be bought once');

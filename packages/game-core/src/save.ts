@@ -7,6 +7,7 @@ import { newHazards, noInsurance } from './hazards';
 import { newRivalry } from './rivalry';
 import { collectionsSoFar, noAchievements } from './collections';
 import { newDesk } from './desk';
+import { noWaste } from './waste';
 import { newStateWork } from './stateWork';
 import {
   BP_ONE,
@@ -537,6 +538,11 @@ export function migrateV19ToV20(raw: Record<string, unknown>): Record<string, un
   };
 }
 
+/** Schema 20 → 21: the waste business arrives, not opened yet. */
+export function migrateV20ToV21(raw: Record<string, unknown>): Record<string, unknown> {
+  return { ...raw, waste: noWaste() };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -562,6 +568,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   17: migrateV17ToV18,
   18: migrateV18ToV19,
   19: migrateV19ToV20,
+  20: migrateV20ToV21,
 };
 
 const BIGINT_TAG = '$bigint';
@@ -682,6 +689,7 @@ const RECORD_FIELDS = [
   'collections',
   'achievements',
   'abroad',
+  'waste',
 ] as const;
 
 /** Checks the top-level shape of a migrated save so a corrupt file fails loudly on load. */

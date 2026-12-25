@@ -364,6 +364,40 @@ hostile takeover. Rival moves come from their own seeded generator.
   - What the company does not use is sold on the market: that is the plant's monthly income.
   - A plant being built or sealed gives no discount. Public tenders are priced at the market.
 
+## Waste business (Atık işi)
+
+A business line of its own beside building, not an investment facility: Şirketim → Atık işi, in
+Türkiye's main game only. All figures are game design, in `packages/economy/src/waste.config.ts`.
+
+- **Opening**, once and for good, by either of two routes to the same business:
+  - in game: three real days of the company's average profit, at least ₺50 Mn, and 55 % reputation;
+  - in the store: ₺14,99, no reputation needed. The centre is still built with game money, so paying
+    gives no extra power.
+- **Recycling centre**, one per company, in an opened district. Five levels: 150, 400, 900, 1.800 and
+  3.500 tonnes a day for ₺40 / 80 / 170 / 320 / 600 Mn (moved by the material price index); each takes
+  30 days. A full centre pays back in about half a year to a year and a half of game days.
+- **Waste comes from** the company's own finished sites and jobs (90 kg of rubble and 8 kg of metal
+  per m²) and from municipal contracts: a district's people make a tonne a day per 1.000. A contract
+  takes what the centre has room for, runs 360, 720 or 1.440 days and pays ₺600 a tonne, 5 % and 10 %
+  less for the longer terms. Municipalities want 40 % reputation.
+- **Sorting:** a tonne gives 30 kg metal, 90 kg plastic, 100 kg paper and 60 kg glass. Collecting and
+  sorting cost ₺900 a tonne, so the profit is in the materials.
+- **Prices** of each material move between 70 % and 140 % of its average, on a price year of 360 days
+  drawn from the game's seed; a price holds for 10 days.
+- **Yard:** holds 30, 60, 120 or 240 days of a full centre's output. The player sells a material by
+  hand at the day's price or sets a price from which it sells on its own. What does not fit goes at
+  60 % of the day's price.
+- **Smell and inspections:** smell follows the people per km² around the centre, its load and its
+  condition; each of three filters takes a quarter of it away. Upkeep (1,5 % of the centre's cost a
+  month) keeps the condition; without it a quarter of a point is lost a day. Inspectors come every 90
+  to 150 days: below 50 % condition a fine of 20 % of the centre's cost and −3 % reputation; above
+  25 % smell the neighbours are paid 2 % and reputation falls 0,5 %; a clean centre gains 0,1 %. There
+  is no illegal dumping. Going without upkeep costs more than it saves.
+- **Boosts, Ar-Ge and holding stars do not touch it.** A holding reset takes the centre and keeps the
+  business open.
+- Whatever time the player is away, the yard is worked out price step by price step for a few price
+  years at most, then whole years are multiplied.
+
 ## Collections and achievements
 
 Both live on Görevler, in the tabs **Koleksiyon** and **Başarımlar**. A holding keeps them; a
@@ -421,6 +455,7 @@ against other players in a shared market. One game day is one real minute.
 - **Gold (Altın):** bought in packs (80, 450, 1000, 2800) and earned in game (20 for each
   milestone card). Spent only on pulling a site's finish closer, one gold per game day.
 - **Starter pack** (₺29,99, once): 150 gold and a one-hour Patron.
+- **Atık işi** (₺14,99, once): opens the waste business; the centre is built with game money.
 - **Country pack** (₺29,99): opens one country with its capital; its cash box starts empty.
 - **Rewarded ads, opt-in only:** a cash ad pays 0.3 % of net worth (₺250 000 to ₺50 M), up to
   8 a day; 8 Patron ads in a week (cash ads do not count) give a one-hour Patron, once a week.

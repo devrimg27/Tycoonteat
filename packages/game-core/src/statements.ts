@@ -66,6 +66,8 @@ const OPERATING: readonly CashFlow[] = [
   'rent',
   'contract_income',
   'facility_income',
+  'waste_income',
+  'waste_cost',
   'boost_bonus',
   'ad_reward',
   'season_reward',
@@ -94,6 +96,7 @@ const OPERATING: readonly CashFlow[] = [
 ];
 const INVESTING: readonly CashFlow[] = [
   'facility_build',
+  'waste_build',
   'luxury',
   'country_open',
   'market_buy',
@@ -186,6 +189,8 @@ export interface IncomeStatement {
   rent: bigint;
   /** Income of the big investments (parks, schools, hospitals ...). */
   facilityIncome: bigint;
+  /** Municipal fees and sorted materials sold. */
+  wasteIncome: bigint;
   /** Boost bonuses, rewarded-ad and season cash, and the Ar-Ge and holding sale bonus. */
   premiumIncome: bigint;
   contractRevenue: bigint;
@@ -204,6 +209,7 @@ export interface IncomeStatement {
 }
 
 const EXPENSES: readonly Flow[] = [
+  'waste_cost',
   'agents',
   'sales_office',
   'managers',
@@ -244,6 +250,7 @@ export function incomeStatement(state: GameState, period: Period): IncomeStateme
   }
   const rent = flowOf(flows, 'rent');
   const facilityIncome = flowOf(flows, 'facility_income');
+  const wasteIncome = flowOf(flows, 'waste_income');
   const premiumIncome =
     flowOf(flows, 'boost_bonus') +
     flowOf(flows, 'ad_reward') +
@@ -254,6 +261,7 @@ export function incomeStatement(state: GameState, period: Period): IncomeStateme
     costOfSales +
     rent +
     facilityIncome +
+    wasteIncome +
     premiumIncome +
     contractRevenue -
     contractCost;
@@ -271,6 +279,7 @@ export function incomeStatement(state: GameState, period: Period): IncomeStateme
     costOfSales,
     rent,
     facilityIncome,
+    wasteIncome,
     premiumIncome,
     contractRevenue,
     contractCost,
@@ -293,6 +302,7 @@ export interface BalanceSheet {
     construction: bigint;
     contracts: bigint;
     facilities: bigint;
+    waste: bigint;
     units: bigint;
     holdings: bigint;
     shares: bigint;
@@ -314,6 +324,7 @@ export function balanceSheet(state: GameState): BalanceSheet {
     construction: w.construction,
     contracts: w.contracts,
     facilities: w.facilities,
+    waste: w.waste,
     units: w.units,
     holdings: w.holdings,
     shares: w.shares,

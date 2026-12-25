@@ -6,6 +6,7 @@ import { receivables } from './selectors';
 import { contractsInProgress } from './contracts';
 import { facilitiesValue } from './investments';
 import { sharesValue } from './stocks';
+import { dayNumber, wasteStockValue } from './wasteCentre';
 import { holdingsValue, toUsdCents } from './trading';
 import type { District, GameState, Loan } from './types';
 
@@ -43,6 +44,8 @@ export interface NetWorth {
   contracts: bigint;
   /** Big investments (built or being built) at what they cost to build. */
   facilities: bigint;
+  /** The recycling centre at what it cost, and its yard at today's prices. */
+  waste: bigint;
   /** Luxury goods at what they cost. */
   luxuries: bigint;
   /** Bank loans with the interest accrued so far. */
@@ -52,7 +55,7 @@ export interface NetWorth {
 
 /**
  * Net worth: cash + receivables + land + work in progress + finished stock + market holdings +
- * shares + tender work in progress + facilities + luxury goods − debt. A listed or sold unit
+ * shares + tender work in progress + facilities + waste business + luxury goods − debt. A listed or sold unit
  * is counted only through its payments, never twice.
  */
 export function netWorth(state: GameState): NetWorth {
@@ -102,6 +105,12 @@ export function netWorth(state: GameState): NetWorth {
   const stock = sharesValue(state);
   const work = contractsInProgress(state);
   const facilities = facilitiesValue(state);
+  const centre = state.waste.centre;
+  const waste =
+    centre === null
+      ? 0n
+      : centre.value +
+        wasteStockValue(centre, state.seed, dayNumber(state.nowMs, state.msPerGameDay));
   const luxuries = luxuriesValue(state.collections.luxuries);
   return {
     cash: state.cash,
@@ -113,6 +122,7 @@ export function netWorth(state: GameState): NetWorth {
     shares: stock,
     contracts: work,
     facilities,
+    waste,
     luxuries,
     debt,
     total:
@@ -125,6 +135,7 @@ export function netWorth(state: GameState): NetWorth {
       stock +
       work +
       facilities +
+      waste +
       luxuries -
       debt,
   };

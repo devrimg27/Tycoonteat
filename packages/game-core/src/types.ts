@@ -41,6 +41,10 @@ import type {
   ContractKind,
   OrderKind,
   UnitType,
+  WasteFinding,
+  WasteMaterial,
+  WasteStock,
+  WasteTerm,
 } from '@tycoon/economy';
 import type { Ledger } from './ledger';
 import type { SUBCONTRACTOR_TIERS } from '@tycoon/economy';
@@ -376,7 +380,12 @@ export type InboxKind =
   | 'rival_refounded'
   | 'poach_offer'
   | 'manager_kept'
-  | 'manager_poached';
+  | 'manager_poached'
+  | 'waste_opened'
+  | 'waste_built'
+  | 'waste_ended'
+  | 'waste_fine'
+  | 'waste_complaint';
 
 export interface InboxMessage {
   id: Id;
@@ -573,6 +582,52 @@ export interface GameState {
   achievements: Record<AchievementId, number>;
   /** Holding stars earned by starting the company over (see foundHolding). */
   holding: HoldingState;
+  /** The waste business (see waste.ts); the main game only. */
+  waste: Waste;
+}
+
+/** The waste business: opened once and for good, with at most one recycling centre. */
+export interface Waste {
+  openedAtMs: number | null;
+  centre: WasteCentre | null;
+}
+
+/** A municipality's collection contract. */
+export interface WasteContract {
+  districtId: Id;
+  /** Tonnes a day the company collects there. */
+  tonnes: number;
+  term: WasteTerm;
+  feePerDay: bigint;
+  /** The first game day it no longer runs. */
+  endsDay: number;
+}
+
+/** The recycling centre and its yard. Days are whole game days since the game started. */
+export interface WasteCentre {
+  districtId: Id;
+  /** 0 while the first level is being built, then 1 to 5. */
+  level: number;
+  filter: number;
+  yard: number;
+  /** What the centre cost so far. */
+  value: bigint;
+  /** The level being built, and the day it is done. */
+  building: { level: number; doneDay: number } | null;
+  upkeep: boolean;
+  conditionBp: number;
+  /** Everything before this day is settled. */
+  settledDay: number;
+  contracts: WasteContract[];
+  /** Kilograms in the yard. */
+  stock: WasteStock;
+  /** Sell a material on its own from this share (bp) of its average price; null: never. */
+  targets: Record<WasteMaterial, number | null>;
+  /** Own generator: inspections never shift the game's other rolls. */
+  rngState: number;
+  /** Null until the centre has opened. */
+  nextInspectionDay: number | null;
+  lastFinding: WasteFinding | null;
 }
 
 /** What the main game knows of a branch abroad: its own game keeps the rest. */

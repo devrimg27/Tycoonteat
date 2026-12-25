@@ -34,7 +34,7 @@ describe('store catalogue', () => {
         1 +
         PROVINCE_SIZES.length +
         REGIONS.length +
-        2,
+        3,
     );
     expect(new Set(PRODUCTS.map((p) => p.id)).size).toBe(PRODUCTS.length);
     expect(findProduct('boost_patron_15')).toMatchObject({ boost: 'patron', days: 15 });

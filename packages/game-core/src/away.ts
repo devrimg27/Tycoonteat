@@ -6,6 +6,7 @@
 import type { InvestmentKind } from '@tycoon/economy';
 import { facilityIncomeDue } from './accounts';
 import { gameDay } from './clock';
+import { flowOf } from './ledger';
 import type { Facility, GameState, Id, InboxKind } from './types';
 import { netWorth } from './wealth';
 
@@ -24,6 +25,8 @@ export interface AwaySummary {
   dividendTotal: bigint;
   /** Income the big investments earned while away. */
   facilityIncome: bigint;
+  /** Fees and sales of the waste business while away. */
+  wasteIncome: bigint;
   /** Facilities that opened while away. */
   facilitiesOpened: number;
   /** Projects whose construction finished while away. */
@@ -46,6 +49,9 @@ const PROBLEM_KINDS: ReadonlySet<InboxKind> = new Set([
   'manager_poached',
   'contract_late',
   'order_delayed',
+  'waste_ended',
+  'waste_fine',
+  'waste_complaint',
 ]);
 
 /**
@@ -64,6 +70,8 @@ export function awaySummary(before: GameState, after: GameState): AwaySummary {
     rentTotal: 0n,
     dividendTotal: 0n,
     facilityIncome: facilityIncomeBetween(before, after),
+    wasteIncome:
+      flowOf(after.ledger.total, 'waste_income') - flowOf(before.ledger.total, 'waste_income'),
     facilitiesOpened: 0,
     finishedProjects: [],
     rivalPurchases: 0,
@@ -131,6 +139,7 @@ export function awayWorthShowing(summary: AwaySummary): boolean {
     summary.rentTotal > 0n ||
     summary.dividendTotal > 0n ||
     summary.facilityIncome > 0n ||
+    summary.wasteIncome > 0n ||
     summary.facilitiesOpened > 0 ||
     summary.finishedProjects.length > 0 ||
     summary.rivalPurchases > 0 ||

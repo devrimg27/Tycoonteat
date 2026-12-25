@@ -393,6 +393,16 @@ export function messageText(state: GameState, message: InboxMessage): string {
         state.managers[ref]?.name ?? '',
         formatMoney(message.amount ?? 0n),
       );
+    case 'waste_opened':
+      return tr.messages.wasteOpened(message.amount === null ? null : formatMoney(message.amount));
+    case 'waste_built':
+      return tr.messages.wasteBuilt(Number(message.detail ?? 1));
+    case 'waste_ended':
+      return tr.messages.wasteEnded(state.districts[ref]?.name ?? ref);
+    case 'waste_fine':
+      return tr.messages.wasteFine(formatMoney(message.amount ?? 0n));
+    case 'waste_complaint':
+      return tr.messages.wasteComplaint(formatMoney(message.amount ?? 0n));
     case 'manager_poached': {
       const [rivalId, ...name] = (message.detail ?? '').split(':');
       return tr.messages.managerPoached(name.join(':'), rivalLabel(rivalId));

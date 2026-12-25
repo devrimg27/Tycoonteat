@@ -3132,3 +3132,166 @@ td.bad,
 .country-bad {
   --trait: #f0a35e;
 }
+
+/* The waste business (Part 26) */
+
+.waste-open,
+.waste-build {
+  max-width: 560px;
+}
+
+.waste-points {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+
+.waste-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.waste-yard {
+  grid-column: 1 / -1;
+}
+
+.waste-good {
+  color: var(--green);
+}
+
+.waste-bad,
+.waste-crowd-high {
+  color: var(--terracotta);
+}
+
+.waste-plain,
+.waste-crowd-mid {
+  color: var(--gold);
+}
+
+.waste-crowd-low {
+  color: var(--green);
+}
+
+.waste-centre .mini-stats dd.good,
+.waste-towns .mini-stats dd.good,
+.waste-open .mini-stats dd.good {
+  color: var(--green);
+}
+
+.waste-centre .mini-stats dd.bad,
+.waste-open .mini-stats dd.bad,
+.waste-build .mini-stats dd.bad {
+  color: var(--terracotta);
+}
+
+.waste-gauges {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.waste-gauge {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+
+.waste-gauge .waste-bar {
+  grid-column: 1 / -1;
+}
+
+.waste-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 10%);
+}
+
+.waste-bar > div {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--gold);
+}
+
+.waste-bar-good > div {
+  background: var(--green);
+}
+
+.waste-bar-bad > div {
+  background: var(--terracotta);
+}
+
+.waste-check,
+.waste-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 8px 0;
+}
+
+.waste-field select {
+  max-width: 190px;
+}
+
+.waste-rows,
+.waste-contracts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.waste-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1.2fr) minmax(130px, 1fr) 84px minmax(150px, 1fr) minmax(
+      130px,
+      auto
+    );
+  gap: 6px 14px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.waste-row-name,
+.waste-row-price,
+.waste-auto {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.waste-auto select {
+  width: 100%;
+}
+
+.waste-contracts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.waste-contracts li > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+}
+
+.waste-sign {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.waste-sign-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}

@@ -38,3 +38,5 @@ export * from './collections';
 export * from './countries.config';
 export * from './countryProfiles';
 export * from './countries';
+export * from './waste.config';
+export * from './waste';

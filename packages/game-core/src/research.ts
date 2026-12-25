@@ -7,7 +7,7 @@
  *
  * Holding: a company worth the next threshold may start over as a holding. Plots, projects,
  * buildings, units, loans, managers and big investments go; the company starts again with START_CASH
- * in every province it has opened. Kept: provinces, gold and boosts, looks, the season and tasks,
+ * in every province it has opened. Kept: provinces, the opened waste business, gold and boosts, looks, the season and tasks,
  * the Ar-Ge tree, milestones and sanctions. Each reset adds a permanent star.
  */
 import {
@@ -245,6 +245,8 @@ export function foundHolding(state: GameState): GameState {
     contracts: {},
     investmentTier: 1,
     facilities: {},
+    // The centre goes; the business stays open (it may have been bought in the store).
+    waste: { ...state.waste, centre: null },
     insurance: noInsurance(),
     // The plots are new, so rival companies start afresh in the new market too.
     rivalry: newRivalry(state.seed, now, state.msPerGameDay),

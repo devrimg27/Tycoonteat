@@ -43,6 +43,7 @@ export function awayLines(summary: AwaySummary): string[] {
   if (summary.facilitiesOpened > 0) lines.push(tr.away.facilitiesOpened(summary.facilitiesOpened));
   if (summary.facilityIncome > 0n)
     lines.push(tr.away.facilityIncome(formatTL(summary.facilityIncome)));
+  if (summary.wasteIncome > 0n) lines.push(tr.away.wasteIncome(formatTL(summary.wasteIncome)));
   if (summary.dividendTotal > 0n) lines.push(tr.away.dividend(formatTL(summary.dividendTotal)));
   if (summary.contractsDone > 0) lines.push(tr.away.contracts(summary.contractsDone));
   if (summary.rivalPurchases > 0) lines.push(tr.away.rivals(summary.rivalPurchases));

@@ -36,6 +36,11 @@ import {
   type UnitType,
   RESEARCH_IDS,
   type ResearchId,
+  WASTE_MATERIALS,
+  isWasteTarget,
+  isWasteTerm,
+  type WasteMaterial,
+  type WasteTerm,
 } from '@tycoon/economy';
 import type { TaskPeriod } from './types';
 import { advance } from './advance';
@@ -48,6 +53,18 @@ import { foundHolding, speedUpResearch, startResearch } from './research';
 import { insureBuilding, insureSite, repairDamage } from './hazards';
 import { bidPlot, declinePoach, matchPoach } from './rivalry';
 import { buyLuxury, claimAchievement, claimSet } from './collections';
+import {
+  WASTE_PARTS,
+  buildWasteCentre,
+  endWasteContract,
+  improveWaste,
+  openWaste,
+  sellWaste,
+  setWasteTarget,
+  setWasteUpkeep,
+  signWaste,
+  type WastePart,
+} from './waste';
 import { acceptOrder, declineOrder } from './desk';
 import { acceptStateOffer, declineStateOffer, rushContract } from './stateWork';
 import { GameError } from './errors';
@@ -127,6 +144,14 @@ export type Intent =
   | { type: 'acceptOrder'; orderId: string }
   | { type: 'declineOrder'; orderId: string }
   | { type: 'buyLuxury'; id: LuxuryId }
+  | { type: 'openWaste' }
+  | { type: 'buildWasteCentre'; districtId: string }
+  | { type: 'improveWaste'; part: WastePart }
+  | { type: 'setWasteUpkeep'; on: boolean }
+  | { type: 'signWaste'; districtId: string; term: WasteTerm }
+  | { type: 'endWasteContract'; districtId: string }
+  | { type: 'sellWaste'; material: WasteMaterial }
+  | { type: 'setWasteTarget'; material: WasteMaterial; targetBp: number | null }
   | { type: 'claimSet'; id: SetId }
   | { type: 'claimAchievement'; id: AchievementId }
   | { type: 'repairDefect'; unitId: string }
@@ -377,6 +402,38 @@ export function parseIntent(raw: unknown): Intent {
     }
     case 'repairDefect':
       return { type, unitId: id(shape('unitId')['unitId'], 'unitId') };
+    case 'openWaste':
+      shape();
+      return { type };
+    case 'buildWasteCentre':
+    case 'endWasteContract':
+      return { type, districtId: id(shape('districtId')['districtId'], 'districtId') };
+    case 'improveWaste':
+      return { type, part: oneOf<WastePart>(shape('part')['part'], WASTE_PARTS, 'part') };
+    case 'setWasteUpkeep':
+      return { type, on: bool(shape('on')['on'], 'on') };
+    case 'signWaste': {
+      const f = shape('districtId', 'term');
+      if (!isWasteTerm(f['term'])) throw new GameError('INVALID_INPUT', 'term is not offered');
+      return { type, districtId: id(f['districtId'], 'districtId'), term: f['term'] };
+    }
+    case 'sellWaste':
+      return {
+        type,
+        material: oneOf<WasteMaterial>(shape('material')['material'], WASTE_MATERIALS, 'material'),
+      };
+    case 'setWasteTarget': {
+      const f = shape('material', 'targetBp');
+      const targetBp = f['targetBp'];
+      if (targetBp !== null && !isWasteTarget(targetBp)) {
+        throw new GameError('INVALID_INPUT', 'targetBp is not a target');
+      }
+      return {
+        type,
+        material: oneOf<WasteMaterial>(f['material'], WASTE_MATERIALS, 'material'),
+        targetBp,
+      };
+    }
     case 'buyLuxury':
       return { type, id: oneOf<LuxuryId>(shape('id')['id'], LUXURY_IDS, 'id') };
     case 'claimSet':
@@ -600,6 +657,22 @@ function reduce(state: GameState, intent: Intent): GameState {
       return declineStateOffer(state);
     case 'rushContract':
       return rushContract(state, intent.contractId);
+    case 'openWaste':
+      return openWaste(state);
+    case 'buildWasteCentre':
+      return buildWasteCentre(state, intent.districtId);
+    case 'improveWaste':
+      return improveWaste(state, intent.part);
+    case 'setWasteUpkeep':
+      return setWasteUpkeep(state, intent.on);
+    case 'signWaste':
+      return signWaste(state, intent.districtId, intent.term);
+    case 'endWasteContract':
+      return endWasteContract(state, intent.districtId);
+    case 'sellWaste':
+      return sellWaste(state, intent.material);
+    case 'setWasteTarget':
+      return setWasteTarget(state, intent.material, intent.targetBp);
     case 'buyLuxury':
       return buyLuxury(state, intent.id);
     case 'claimSet':

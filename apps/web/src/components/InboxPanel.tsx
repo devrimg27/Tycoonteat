@@ -71,6 +71,11 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   poach_offer: 'people',
   manager_kept: 'handshake',
   manager_poached: 'people',
+  waste_opened: 'recycle',
+  waste_built: 'recycle',
+  waste_ended: 'title',
+  waste_fine: 'alert',
+  waste_complaint: 'people',
 };
 
 /** Docked side panel with every notification, newest first. Never covers the screen. */
