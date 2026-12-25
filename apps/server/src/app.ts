@@ -7,12 +7,15 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import type { Redis } from 'ioredis';
 import {
   BP_ONE,
+  HOME_COUNTRY,
   MARKET,
   MARKET_ASSETS,
   STOCKS,
   STOCK_SYMBOLS,
   MEGA_TENDERS,
   TENDERS,
+  isAbroadCountry,
+  isCountryId,
   isMarketAsset,
   findProduct,
   isStockSymbol,
@@ -31,8 +34,10 @@ import {
   importOpen,
   requestHash,
   syncGame,
+  type ActionResult,
   type GameSnapshot,
 } from './games';
+import { countriesView, countrySlot, openCountryFor, transferMoney } from './countries';
 import { AdCallbackError, redeemAd, verifyAdCallback, type AdKeys } from './ads';
 import type { GoogleVerifier } from './google';
 import type { PlayStore } from './play';
@@ -189,6 +194,39 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return reply.code(status).type('application/json').send(body);
   }
 
+  /** Answers a versioned action on a game; `extra` goes with an applied one. */
+  async function sendResult(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    slot: string,
+    result: ActionResult,
+    extra: Record<string, unknown> = {},
+  ): Promise<FastifyReply> {
+    switch (result.kind) {
+      case 'applied':
+        return sendSnapshot(request, reply, slot, 200, result.snapshot, extra);
+      case 'replayed':
+        return sendSnapshot(request, reply, slot, 200, result.snapshot, { replayed: true });
+      case 'conflict':
+        return sendSnapshot(request, reply, slot, 409, result.snapshot, {
+          error: 'VERSION_CONFLICT',
+        });
+      case 'refused':
+        return sendSnapshot(request, reply, slot, 422, result.snapshot, { error: result.code });
+      case 'key_reused':
+        return fail(422, 'IDEMPOTENCY_KEY_REUSED');
+    }
+  }
+
+  /** The game version a request acted on. */
+  function bodyVersion(body: unknown): number {
+    const version = field(body, 'version');
+    if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) {
+      fail(400, 'BAD_REQUEST');
+    }
+    return version;
+  }
+
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ApiError) {
       return reply.code(error.status).send({ error: error.code });
@@ -256,7 +294,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   function startProvince(body: unknown): string | undefined {
     const value = field(body, 'provinceId');
     if (value === undefined) return undefined;
-    return findProvince(value)?.id ?? fail(400, 'UNKNOWN_PROVINCE');
+    const province = findProvince(value);
+    if (province?.country !== HOME_COUNTRY) fail(400, 'UNKNOWN_PROVINCE');
+    return province.id;
   }
 
   async function limitLogin(request: FastifyRequest, key: string): Promise<void> {
@@ -273,8 +313,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   }));
 
   /**
-   * A store purchase made on a device: checked at the store, granted to the main game once per
-   * purchase token. Only Google Play is supported; App Store receipts are refused.
+   * A store purchase made on a device: checked at the store, granted once per purchase token to
+   * the main game (a province abroad to that country's game, which must be open). Only Google Play is supported; App Store receipts are refused.
    */
   app.post('/api/store/purchase', { preHandler: authenticate }, async (request, reply) => {
     exactBody(request.body, ['platform', 'productId', 'purchaseToken', 'target']);
@@ -284,11 +324,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const product = findProduct(field(request.body, 'productId'));
     if (product === null) fail(400, 'UNKNOWN_PRODUCT');
     // A province is bought by size: the request names which province of that size to open.
+    // A country names which one.
     let target: string | undefined;
+    let slot = MAIN;
     if (product.type === 'province') {
       const province = findProvince(field(request.body, 'target'));
       if (province === null || province.size !== product.size) fail(400, 'BAD_TARGET');
       target = province.id;
+      slot = countrySlot(province.country);
+      if ((await findGame(db, request.accountId, slot)) === undefined) fail(409, 'NOT_OPENED');
+    } else if (product.type === 'country') {
+      const country = field(request.body, 'target');
+      if (!isAbroadCountry(country)) fail(400, 'BAD_TARGET');
+      target = country;
     } else if (field(request.body, 'target') !== undefined) {
       fail(400, 'UNKNOWN_FIELD');
     }
@@ -303,12 +351,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       now(),
       (e) => app.log.error(e),
       target,
+      slot,
     );
     switch (result.kind) {
       case 'granted':
-        return sendSnapshot(request, reply, MAIN, 200, result.snapshot, { granted: product.id });
+        return sendSnapshot(request, reply, slot, 200, result.snapshot, { granted: product.id });
       case 'replayed':
-        return sendSnapshot(request, reply, MAIN, 200, result.snapshot, { replayed: true });
+        return sendSnapshot(request, reply, slot, 200, result.snapshot, { replayed: true });
       case 'invalid':
         return fail(402, result.code);
       case 'taken':
@@ -440,11 +489,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return token === null ? null : resolveSession(db, redis, token, now());
   }
 
-  /** The game slot a request names: the main game, or this week's challenge (?slot=challenge). */
+  /**
+   * The game slot a request names: the main game, this week's challenge (?slot=challenge) or an
+   * opened country (?slot=de).
+   */
   async function slotOf(request: FastifyRequest): Promise<string> {
     const query = request.query as Record<string, unknown>;
     const asked = query['slot'];
     if (asked === undefined || asked === 'main') return MAIN;
+    if (isAbroadCountry(asked)) {
+      if ((await findGame(db, request.accountId, asked)) === undefined) fail(404, 'NOT_OPENED');
+      return asked;
+    }
     if (asked !== 'challenge') fail(400, 'BAD_REQUEST');
     const week = challengeWeek(now());
     if ((await findGame(db, request.accountId, week)) === undefined) fail(404, 'NOT_JOINED');
@@ -461,10 +517,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const slot = await slotOf(request);
     const key = idempotencyKey(request);
     exactBody(request.body, ['version', 'intent']);
-    const version = field(request.body, 'version');
-    if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) {
-      fail(400, 'BAD_REQUEST');
-    }
+    const version = bodyVersion(request.body);
     const intent = parseIntent(field(request.body, 'intent'));
     const bodyHash = requestHash(JSON.stringify(request.body));
     const result = await applyAction(
@@ -474,20 +527,56 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       now(),
       slot,
     );
-    switch (result.kind) {
-      case 'applied':
-        return sendSnapshot(request, reply, slot, 200, result.snapshot);
-      case 'replayed':
-        return sendSnapshot(request, reply, slot, 200, result.snapshot, { replayed: true });
-      case 'conflict':
-        return sendSnapshot(request, reply, slot, 409, result.snapshot, {
-          error: 'VERSION_CONFLICT',
-        });
-      case 'refused':
-        return sendSnapshot(request, reply, slot, 422, result.snapshot, { error: result.code });
-      case 'key_reused':
-        return fail(422, 'IDEMPOTENCY_KEY_REUSED');
-    }
+    return sendResult(request, reply, slot, result);
+  });
+
+  /** What the world screen shows: the next country's price, the branches and the rates. */
+  app.get('/api/countries', { preHandler: authenticate }, async (request, reply) =>
+    reply
+      .type('application/json')
+      .send(liveJson(await countriesView(db, request.accountId, now(), config.checkpointMs))),
+  );
+
+  /** Opens a country with in-game money (a bought one comes through the store). */
+  app.post('/api/countries/open', { preHandler: authenticate }, async (request, reply) => {
+    const key = idempotencyKey(request);
+    exactBody(request.body, ['version', 'country']);
+    const version = bodyVersion(request.body);
+    const country = field(request.body, 'country');
+    if (!isAbroadCountry(country)) fail(400, 'BAD_REQUEST');
+    const bodyHash = requestHash(JSON.stringify(request.body));
+    const input = { key, bodyHash, version, country };
+    return sendResult(
+      request,
+      reply,
+      MAIN,
+      await openCountryFor(db, request.accountId, input, now()),
+    );
+  });
+
+  /** Sends money between two of the player's countries; `version` is the sender's game's. */
+  app.post('/api/countries/transfer', { preHandler: authenticate }, async (request, reply) => {
+    const key = idempotencyKey(request);
+    exactBody(request.body, ['version', 'from', 'to', 'amount']);
+    const version = bodyVersion(request.body);
+    const from = field(request.body, 'from');
+    const to = field(request.body, 'to');
+    const raw = field(request.body, 'amount');
+    if (!isCountryId(from) || !isCountryId(to) || from === to) fail(400, 'BAD_REQUEST');
+    if (typeof raw !== 'string' || !/^[1-9][0-9]{0,29}$/.test(raw)) fail(400, 'BAD_REQUEST');
+    const slot = countrySlot(from);
+    if ((await findGame(db, request.accountId, slot)) === undefined) fail(404, 'NOT_OPENED');
+    const bodyHash = requestHash(JSON.stringify(request.body));
+    const input = { key, bodyHash, version, from, to, amount: BigInt(raw) };
+    const result = await transferMoney(db, request.accountId, input, now());
+    if (result.kind === 'not_opened') return fail(404, 'NOT_OPENED');
+    return sendResult(
+      request,
+      reply,
+      slot,
+      result,
+      result.kind === 'applied' ? { quote: JSON.parse(liveJson(result.quote)) as unknown } : {},
+    );
   });
 
   app.post(

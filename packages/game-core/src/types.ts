@@ -3,9 +3,11 @@
  * milliseconds since the game started (real milliseconds, see msPerGameDay).
  */
 import type {
+  AbroadCountry,
   Amenity,
   AchievementId,
   CosmeticId,
+  CountryId,
   LuxuryId,
   Region,
   SetId,
@@ -342,6 +344,9 @@ export type InboxKind =
   | 'purchase'
   | 'boost_ended'
   | 'province_opened'
+  | 'country_opened'
+  | 'money_sent'
+  | 'money_received'
   | 'ad_reward'
   | 'protest_started'
   | 'protest_settled'
@@ -534,6 +539,10 @@ export interface GameState {
   ledger: Ledger;
   /** Set in a weekly challenge game: the week and when the challenge ends. */
   challenge: Challenge | null;
+  /** The country the company works in: 'tr' for the main game, else a branch abroad. */
+  country: CountryId;
+  /** Main game only: the branches abroad, by country (see countries.ts). */
+  abroad: Partial<Record<AbroadCountry, Branch>>;
   /**
    * Real time (ms since 1970) minus the game clock: the server sets it on every request, so the
    * Turkey calendar (tasks, seasons, weekend events) can be read from the game clock.
@@ -564,6 +573,15 @@ export interface GameState {
   achievements: Record<AchievementId, number>;
   /** Holding stars earned by starting the company over (see foundHolding). */
   holding: HoldingState;
+}
+
+/** What the main game knows of a branch abroad: its own game keeps the rest. */
+export interface Branch {
+  openedAtMs: number;
+  /** Net worth of the branch in lira, at the rate when it was last seen. */
+  worth: bigint;
+  /** Average daily operating profit of the branch in lira, as last seen. */
+  dailyProfit: bigint;
 }
 
 /** What the company collected and the lifetime record behind it (kept through a holding reset). */

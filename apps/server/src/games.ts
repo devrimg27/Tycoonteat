@@ -3,9 +3,10 @@
  * passTime(), player actions arrive as intents and are applied with applyIntent().
  */
 import { createHash, randomInt } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import {
   GameError,
+  isSideGame,
   anchorRealClock,
   applyIntent,
   emptyPremium,
@@ -16,8 +17,12 @@ import {
   zeroStats,
   noResearchState,
   loadGame,
-  netWorth,
-  netWorthUsdCents,
+  earningPower,
+  newBranch,
+  openedCountries,
+  recordBranch,
+  toUsdCents,
+  totalWorth,
   newGame,
   newHazards,
   noInsurance,
@@ -30,13 +35,23 @@ import {
   type GameState,
   type Intent,
 } from '@tycoon/game-core';
-import { BOOST_KINDS, MILESTONE_KINDS, type MarketPrices, type StockPrices } from '@tycoon/economy';
+import {
+  BOOST_KINDS,
+  HOME_COUNTRY,
+  MILESTONE_KINDS,
+  isAbroadCountry,
+  type MarketPrices,
+  type StockPrices,
+} from '@tycoon/economy';
 import type { Db } from './db/client';
 import { accounts, games, idempotencyKeys } from './db/schema';
 import { readPrices } from './market';
 import { readStockPrices } from './stocks';
 
-/** The slot of an account's main game; a weekly challenge game's slot is its ISO week. */
+/**
+ * The slot of an account's main game; a weekly challenge game's slot is its ISO week, a branch
+ * abroad's is its country.
+ */
 export const MAIN = 'main';
 
 /** The shared prices a game is valued at (a challenge game keeps the market it started with). */
@@ -77,10 +92,12 @@ export function boostedUntil(state: GameState, realNowMs: number): number | null
 
 /** Columns that mirror a stored state (stored at real time `realNowMs`) for the rich list. */
 export function summary(state: GameState, realNowMs: number) {
+  const worth = totalWorth(state);
   return {
     companyName: state.company.name,
-    netWorth: netWorth(state).total,
-    netWorthUsdCents: netWorthUsdCents(state),
+    netWorth: worth,
+    netWorthUsdCents: toUsdCents(state, worth),
+    dailyProfit: state.country === HOME_COUNTRY ? 0n : earningPower(state),
     boostedUntilRealMs: boostedUntil(state, realNowMs),
     frame: state.cosmetics.frame,
     title: state.cosmetics.title,
@@ -126,6 +143,56 @@ export function advanced(
   prices: SharedPrices,
 ): GameState {
   return priced(passFrom(loadGame(row.state), row.savedAtRealMs, nowMs), prices);
+}
+
+/**
+ * The main game with every branch as it was last stored, at the main game's rates. Branches are
+ * read without a lock: what the main game knows of them is a record, never money.
+ */
+export async function withBranches(
+  db: Db | Tx,
+  accountId: string,
+  main: GameState,
+): Promise<GameState> {
+  const countries = openedCountries(main);
+  if (countries.length === 0) return main;
+  const rows = await db
+    .select({ slot: games.slot, worth: games.netWorth, dailyProfit: games.dailyProfit })
+    .from(games)
+    .where(and(eq(games.accountId, accountId), inArray(games.slot, countries)));
+  let next = main;
+  for (const { slot, ...books } of rows) {
+    if (isAbroadCountry(slot)) next = recordBranch(next, slot, books);
+  }
+  return next;
+}
+
+/** Creates the game of every country the main game has opened that has none yet. */
+export async function createBranches(
+  tx: Tx,
+  accountId: string,
+  main: GameState,
+  nowMs: number,
+): Promise<void> {
+  const prices = await readShared(tx);
+  for (const country of openedCountries(main)) {
+    if ((await findGame(tx, accountId, country)) !== undefined) continue;
+    const branch = newBranch(country, {
+      seed: randomInt(0, 2 ** 32),
+      companyName: main.company.name,
+      msPerGameDay: main.msPerGameDay,
+    });
+    const state = priced(anchorRealClock(branch, nowMs), prices);
+    await tx.insert(games).values({
+      accountId,
+      slot: country,
+      state: saveGame(state),
+      version: 0,
+      savedAtRealMs: nowMs,
+      importClosed: true,
+      ...summary(state, nowMs),
+    });
+  }
 }
 
 export function requestHash(body: string): string {
@@ -197,7 +264,8 @@ export async function syncGame(
   const row = await findGame(db, accountId, slot);
   if (row === undefined) throw new Error(`account ${accountId} has no game in ${slot}`);
   const before = loadGame(row.state);
-  const state = priced(passFrom(before, row.savedAtRealMs, nowMs), await readShared(db));
+  const passed = priced(passFrom(before, row.savedAtRealMs, nowMs), await readShared(db));
+  const state = await withBranches(db, accountId, passed);
   // A milestone the player is about to see is stored at once: its time depends on when it was
   // noticed, so a later recomputation from an older checkpoint could move it.
   const newMilestone = MILESTONE_KINDS.some(
@@ -276,7 +344,7 @@ export async function applyAction(
     const row = await lockGame(tx, accountId, slot);
     const seen = await previous(tx, accountId, input.key, input.bodyHash);
     if (seen === 'other') return { kind: 'key_reused' };
-    const state = advanced(row, nowMs, await readShared(tx));
+    const state = await withBranches(tx, accountId, advanced(row, nowMs, await readShared(tx)));
     const snapshot = (s: GameState, version: number): GameSnapshot => ({
       version,
       serverNowMs: nowMs,
@@ -331,6 +399,7 @@ export async function importLocalSave(
   // contract desk opens afresh, so no order comes in at a made-up price. The
   // record behind tasks, collections and achievements starts empty, as they give gold.
   const loaded = loadGame(input.save);
+  if (isSideGame(loaded)) throw new GameError('INVALID_INPUT', 'only a main game is imported');
   const local = {
     ...loaded,
     premium: emptyPremium(),
@@ -344,6 +413,8 @@ export async function importLocalSave(
     tasks: noTasks(),
     collections: noCollections(),
     achievements: noAchievements(),
+    // Countries are opened on the server only.
+    abroad: {},
   };
   return db.transaction(async (tx) => {
     const row = await lockGame(tx, accountId);

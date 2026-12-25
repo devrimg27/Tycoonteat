@@ -77,6 +77,7 @@ import { countBuild } from './collections';
 import { deskSource, orderComes, type DeskSource } from './desk';
 import { deliveryOf, stateLooks } from './stateWork';
 import { moodAt } from './mood';
+import { isSideGame } from './sideGame';
 import type {
   Building,
   Complaint,
@@ -839,7 +840,7 @@ function fileComplaint(world: World, unitId: string): void {
 function finishedWork(world: World, districtId: string, atMs: number): void {
   const { collections, card } = countBuild(world.collections, districtId);
   world.collections = collections;
-  if (card !== null && world.base.challenge === null) {
+  if (card !== null && !isSideGame(world.base)) {
     notify(world, atMs, 'card_earned', null, null, LANDMARKS[card.region][card.index]);
   }
 }

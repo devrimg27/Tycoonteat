@@ -52,7 +52,8 @@ export type GameErrorCode =
   | 'NO_POACH'
   | 'NO_STATE_OFFER'
   | 'NOT_LATE'
-  | 'DESK_FULL';
+  | 'DESK_FULL'
+  | 'BACKS_LOANS';
 
 export class GameError extends Error {
   readonly code: GameErrorCode;

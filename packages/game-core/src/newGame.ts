@@ -8,6 +8,8 @@ import { noAchievements, noCollections } from './collections';
 import { newDesk } from './desk';
 import { newStateWork } from './stateWork';
 import {
+  COUNTRIES,
+  HOME_COUNTRY,
   UNIT_TYPES,
   applyBp,
   equilibriumPrices,
@@ -19,6 +21,7 @@ import {
   randomInt,
   rollBp,
   SOIL_TYPES,
+  type CountryId,
   type DistrictDemand,
   type Rng,
   type SoilType,
@@ -55,14 +58,16 @@ import { noSanctions } from './sanctionsState';
 import { noHolding, noResearchState } from './research';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 export interface NewGameOptions {
   seed: number;
   companyName: string;
   /** Real milliseconds per game day; defaults to one minute. */
   msPerGameDay?: number;
-  /** Province the company starts in; defaults to DEFAULT_PROVINCE_ID (İstanbul). */
+  /** Country the company works in; defaults to Türkiye. Only newBranch opens a game abroad. */
+  country?: CountryId;
+  /** Province of that country the company starts in; İstanbul, or the capital's, by default. */
   provinceId?: string;
   /**
    * Only these districts (ids from DISTRICTS) instead of the whole province, and no starter
@@ -224,11 +229,13 @@ export function newGame(options: NewGameOptions): GameState {
     throw new GameError('INVALID_INPUT', 'companyName must not be empty');
   }
   const rng = createRng(options.seed);
+  const country = options.country ?? HOME_COUNTRY;
   const only = options.districtIds;
   let seeds: DistrictSeed[];
   if (only === undefined) {
-    const provinceId = options.provinceId ?? DEFAULT_PROVINCE_ID;
-    if (findProvince(provinceId) === null) {
+    const capital = country === HOME_COUNTRY ? DEFAULT_PROVINCE_ID : COUNTRIES[country].capital;
+    const provinceId = options.provinceId ?? capital;
+    if (findProvince(provinceId)?.country !== country) {
       throw new GameError('INVALID_INPUT', `unknown province ${provinceId}`);
     }
     seeds = provinceDistricts(provinceId);
@@ -289,6 +296,8 @@ export function newGame(options: NewGameOptions): GameState {
     premium: emptyPremium(),
     ledger: openLedger(startCash),
     challenge: null,
+    country,
+    abroad: {},
     realOffsetMs: DEFAULT_REAL_OFFSET_MS,
     stats: zeroStats(),
     tasks: noTasks(),

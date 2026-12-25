@@ -95,13 +95,20 @@ const OPERATING: readonly CashFlow[] = [
 const INVESTING: readonly CashFlow[] = [
   'facility_build',
   'luxury',
+  'country_open',
   'market_buy',
   'market_sell',
   'stock_buy',
   'stock_sell',
   'dividends',
 ];
-const FINANCING: readonly CashFlow[] = ['loan_in', 'loan_fees', 'loan_repay', 'interest'];
+const FINANCING: readonly CashFlow[] = [
+  'loan_in',
+  'loan_fees',
+  'loan_repay',
+  'interest',
+  'transfer',
+];
 
 export interface CashFlowSection {
   lines: { flow: CashFlow; amount: bigint }[];

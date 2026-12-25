@@ -1,0 +1,1 @@
+ALTER TABLE "games" ADD COLUMN "daily_profit" bigint DEFAULT 0 NOT NULL;

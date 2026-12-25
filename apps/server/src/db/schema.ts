@@ -43,8 +43,9 @@ export const sessions = pgTable(
 );
 
 /**
- * Saved games: the authoritative state. Every account has its main game (slot 'main') and one
- * game per weekly challenge it joined (slot = the ISO week, e.g. '2026-W51').
+ * Saved games: the authoritative state. Every account has its main game (slot 'main'), one
+ * game per weekly challenge it joined (slot = the ISO week, e.g. '2026-W51') and one per country
+ * abroad it opened (slot = the country, e.g. 'de').
  */
 export const games = pgTable(
   'games',
@@ -65,6 +66,13 @@ export const games = pgTable(
     /** Company name and net worth of the stored state, for the rich list and leaderboards. */
     companyName: text('company_name').notNull().default(''),
     netWorth: bigint('net_worth', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
+    /**
+     * Average daily operating profit of a branch abroad, in its own books (0 for other games): the
+     * main game's worth and country price count every branch.
+     */
+    dailyProfit: bigint('daily_profit', { mode: 'bigint' })
       .notNull()
       .default(sql`0`),
     /** A challenge game ends at this real time (null for a main game). */

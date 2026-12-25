@@ -30,15 +30,24 @@ export interface BankOffer {
   debt: bigint;
 }
 
-/** The company's credit score now. */
-export function companyCreditScore(state: GameState): number {
+/** The company's credit score if it had this equity and debt. */
+export function creditScoreWith(
+  state: Pick<GameState, 'reputationBp' | 'credit'>,
+  equity: bigint,
+  debt: bigint,
+): number {
   return creditScore({
     reputationBp: state.reputationBp,
-    equity: netWorth(state).total,
-    debt: outstandingDebt(state),
+    equity,
+    debt,
     repaidLoans: state.credit.repaidLoans,
     latePayments: state.credit.latePayments,
   });
+}
+
+/** The company's credit score now. */
+export function companyCreditScore(state: GameState): number {
+  return creditScoreWith(state, netWorth(state).total, outstandingDebt(state));
 }
 
 /** What the bank offers the company now. */

@@ -31,6 +31,7 @@ import { allocateId } from './ids';
 import { openLedger, withEntries } from './ledger';
 import { defaultPolicy } from './managers';
 import { districtOf, listDistrictPlots, rivalInterestFor } from './newGame';
+import { isSideGame } from './sideGame';
 import { netWorth } from './wealth';
 import type {
   ActiveResearch,
@@ -164,7 +165,7 @@ export function speedUpResearch(state: GameState): GameState {
   return finishResearch(paid);
 }
 
-export type HoldingBlocker = 'challenge' | 'max_stars' | 'net_worth' | 'holdings' | 'contracts';
+export type HoldingBlocker = 'side_game' | 'max_stars' | 'net_worth' | 'holdings' | 'contracts';
 
 export interface HoldingQuote {
   stars: number;
@@ -184,7 +185,7 @@ export function holdingQuote(state: GameState): HoldingQuote {
   const { total, luxuries } = netWorth(state);
   const worth = total - luxuries;
   const blockers: HoldingBlocker[] = [];
-  if (state.challenge !== null) blockers.push('challenge');
+  if (isSideGame(state)) blockers.push('side_game');
   if (threshold === null) blockers.push('max_stars');
   else if (worth < threshold) blockers.push('net_worth');
   // Lots and shares in the shared markets are sold first, so nothing vanishes from them.

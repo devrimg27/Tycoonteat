@@ -2,7 +2,7 @@
  * Collections and achievements. Finished work (a project, a contract, a facility) counts for its
  * region and earns landmark cards; luxury goods are bought with game money. A full set and a
  * reached achievement tier are claimed by the player, so advance() only counts. Both are kept
- * through a holding reset. A challenge game has neither.
+ * through a holding reset. Only the main game has them.
  */
 import {
   ACHIEVEMENT_IDS,
@@ -26,6 +26,7 @@ import { GameError } from './errors';
 import { findDistrict, findProvince } from './geo/provinces';
 import { allocateId } from './ids';
 import { withEntries } from './ledger';
+import { isSideGame } from './sideGame';
 import type { Collections, Contract, Facility, GameState, InboxKind, Project } from './types';
 import { netWorth } from './wealth';
 
@@ -108,9 +109,9 @@ export function setReady(collections: Collections, set: SetId): boolean {
   return have === need && !collections.sets.includes(set);
 }
 
-function notInChallenge(state: GameState): void {
-  if (state.challenge !== null) {
-    throw new GameError('INVALID_INPUT', 'challenge games have no collections or achievements');
+function mainGameOnly(state: GameState): void {
+  if (isSideGame(state)) {
+    throw new GameError('INVALID_INPUT', 'only the main game has collections and achievements');
   }
 }
 
@@ -140,7 +141,7 @@ function reward(
 
 /** Buys a luxury good at its price. It cannot be sold again. */
 export function buyLuxury(state: GameState, id: LuxuryId): GameState {
-  notInChallenge(state);
+  mainGameOnly(state);
   const { luxuries } = state.collections;
   if (luxuries.includes(id)) throw new GameError('ALREADY_OWNED', `${id} is owned`);
   const price = luxuryPrice(id);
@@ -151,7 +152,7 @@ export function buyLuxury(state: GameState, id: LuxuryId): GameState {
 
 /** Claims a full set: its bonus (while bonuses are left), gold and, for the first, a frame. */
 export function claimSet(state: GameState, set: SetId): GameState {
-  notInChallenge(state);
+  mainGameOnly(state);
   const { collections } = state;
   if (collections.sets.includes(set)) throw new GameError('ALREADY_OWNED', `${set} was claimed`);
   if (!setReady(collections, set)) throw new GameError('INVALID_INPUT', `${set} is not full`);
@@ -193,7 +194,7 @@ export function achievementValue(state: GameState, id: AchievementId): number {
 
 /** Claims the next tier of an achievement. */
 export function claimAchievement(state: GameState, id: AchievementId): GameState {
-  notInChallenge(state);
+  mainGameOnly(state);
   const tier = state.achievements[id] + 1;
   if (tier > 3) throw new GameError('ALREADY_OWNED', `${id} is complete`);
   if (achievementTier(id, achievementValue(state, id)) < tier) {

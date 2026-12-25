@@ -86,7 +86,7 @@ export async function readPrices(db: Conn): Promise<MarketPrices> {
 /** Players whose game changed within the activity window: each one deepens the market. */
 export async function activePlayers(db: Conn, nowMs: number): Promise<number> {
   const [row] = await db
-    .select({ n: sql<number>`count(*)::int` })
+    .select({ n: sql<number>`count(distinct ${games.accountId})::int` })
     .from(games)
     .where(gte(games.updatedAt, new Date(nowMs - MARKET.activeWindowMs)));
   return row?.n ?? 0;

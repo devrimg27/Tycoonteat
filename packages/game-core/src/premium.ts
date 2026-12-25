@@ -33,6 +33,7 @@ import {
   type BoostKind,
 } from '@tycoon/economy';
 import { collectIncome } from './accounts';
+import { grantCountry } from './countries';
 import { GameError, mustFind } from './errors';
 import { grantProvince, grantRegion } from './provinces';
 import { allocateId } from './ids';
@@ -185,7 +186,8 @@ function applyBoost(state: GameState, kind: BoostKind, days: number | null): Gam
  * Grants a store product the server has verified. Throws for unknown products, and for products
  * that would change nothing (the starter pack again, a boost already running for good), so the
  * store can leave such a purchase unacknowledged and the player is refunded. A province bought by
- * size needs the `target` province, which must be of that size and still closed.
+ * size needs the `target` province, which must be of that size and still closed; a country needs
+ * the `target` country, still closed.
  */
 export function grantProduct(state: GameState, productId: string, target?: unknown): GameState {
   const product = findProduct(productId);
@@ -208,6 +210,7 @@ export function grantProduct(state: GameState, productId: string, target?: unkno
   if (product.type === 'region') {
     return message(grantRegion(state, product.region), 'purchase', null, product.id);
   }
+  if (product.type === 'country') return grantCountry(state, target);
   if (product.type === 'season_pass') return grantSeasonPass(state);
   if (state.premium.starterBought) {
     throw new GameError('ALREADY_OWNED', 'the starter pack can be bought once');

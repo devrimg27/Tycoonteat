@@ -39,6 +39,7 @@ import {
 } from '@tycoon/economy';
 import { GameError } from './errors';
 import { allocateId } from './ids';
+import { isSideGame } from './sideGame';
 import { withEntries } from './ledger';
 import { netWorth } from './wealth';
 import type {
@@ -76,9 +77,9 @@ export function realAt(state: Pick<GameState, 'realOffsetMs'>, atMs: number): nu
   return atMs + state.realOffsetMs;
 }
 
-/** The weekend event running now, or null (always null in a challenge game). */
+/** The weekend event running now, or null (always null in a side game). */
 export function currentEvent(state: GameState): EventKind | null {
-  if (state.challenge !== null) return null;
+  if (isSideGame(state)) return null;
   return eventAt(realAt(state, state.nowMs))?.kind ?? null;
 }
 
@@ -235,7 +236,7 @@ export function refreshCalendar(
   open = true,
   adCash: AdCash = adCashOf(state),
 ): GameState {
-  if (state.challenge !== null) return state;
+  if (isSideGame(state)) return state;
   const real = realAt(state, state.nowMs);
   const day = adDay(real);
   const week = adWeek(real);
@@ -296,7 +297,7 @@ export function anchorRealClock(state: GameState, realMs: number): GameState {
  * and, when it differs, the last.
  */
 export function calendarBoundaries(state: GameState, targetMs: number): number[] {
-  if (state.challenge !== null) return [];
+  if (isSideGame(state)) return [];
   const firstDay = adDay(realAt(state, state.nowMs)) + 1;
   const first = dayStartMs(firstDay) - state.realOffsetMs;
   if (first > targetMs) return [];
@@ -306,8 +307,8 @@ export function calendarBoundaries(state: GameState, targetMs: number): number[]
 
 /** Buys the Sezon Kartı of the running season and pays the premium tiers already reached. */
 export function grantSeasonPass(state: GameState): GameState {
-  if (state.challenge !== null) {
-    throw new GameError('INVALID_INPUT', 'challenge games have no season');
+  if (isSideGame(state)) {
+    throw new GameError('INVALID_INPUT', 'only the main game has seasons');
   }
   if (state.season.pass) throw new GameError('ALREADY_OWNED', 'the season pass is owned');
   const passed = payTiers({ ...state, season: { ...state.season, pass: true } });

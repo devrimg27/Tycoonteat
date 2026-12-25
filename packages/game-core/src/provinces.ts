@@ -19,21 +19,34 @@ import {
   type ProvinceInfo,
 } from './geo/provinces';
 import { allocateId } from './ids';
-import { withEntries } from './ledger';
+import { flowOf, withEntries } from './ledger';
+import { isSideGame } from './sideGame';
 import { defaultPolicy } from './managers';
 import { districtOf, listDistrictPlots, rivalInterestFor } from './newGame';
-import { incomeStatement, periodRange } from './statements';
+import { incomeStatement, periodFlows, periodRange } from './statements';
 import type { GameState, InboxMessage } from './types';
 
 /**
  * The company's average operating profit per game day over the last twelve months (or since the
- * start, if younger); zero before a full game day has passed.
+ * start, if younger), counting the running month as a whole one.
  */
 export function dailyOperatingProfit(state: GameState): bigint {
+  return perDay(state, incomeStatement(state, 'last_12').operatingProfit);
+}
+
+/**
+ * The same average without what was spent on opening provinces: what the company's business earns,
+ * whatever it grows into.
+ */
+export function earningPower(state: GameState): bigint {
+  const spent = -flowOf(periodFlows(state, 'last_12'), 'expansion');
+  return perDay(state, incomeStatement(state, 'last_12').operatingProfit + spent);
+}
+
+/** An amount of the last twelve months as an average per game day of that period. */
+function perDay(state: GameState, amount: bigint): bigint {
   const { fromMs, toMs } = periodRange(state, 'last_12');
-  const days = Math.floor((toMs - fromMs) / state.msPerGameDay);
-  if (days < 1) return 0n;
-  return incomeStatement(state, 'last_12').operatingProfit / BigInt(days);
+  return amount / BigInt(Math.floor((toMs - fromMs) / state.msPerGameDay));
 }
 
 /** What opening a province in game takes, and whether the company has it. */
@@ -46,9 +59,10 @@ export interface ProvinceQuote {
   cashOk: boolean;
 }
 
-function provinceOrThrow(provinceId: unknown): ProvinceInfo {
+/** A province of the country the company works in. */
+function provinceOrThrow(state: Pick<GameState, 'country'>, provinceId: unknown): ProvinceInfo {
   const province = findProvince(provinceId);
-  if (province === null) {
+  if (province === null || province.country !== state.country) {
     throw new GameError('NOT_FOUND', `province ${String(provinceId)} not found`);
   }
   return province;
@@ -61,7 +75,7 @@ export function hasProvince(state: Pick<GameState, 'provinces'>, provinceId: str
 
 /** The in-game price and conditions of opening a province now. */
 export function provinceQuote(state: GameState, provinceId: string): ProvinceQuote {
-  const province = provinceOrThrow(provinceId);
+  const province = provinceOrThrow(state, provinceId);
   const price = provinceUnlockPrice(province.size, dailyOperatingProfit(state));
   const minReputationBp = provinceUnlockReputation(province.size);
   return {
@@ -127,7 +141,7 @@ function assertCanOpen(state: GameState, province: ProvinceInfo): void {
  * price of the quote (booked as an expansion expense).
  */
 export function unlockProvince(state: GameState, provinceId: string): GameState {
-  const province = provinceOrThrow(provinceId);
+  const province = provinceOrThrow(state, provinceId);
   assertCanOpen(state, province);
   const quote = provinceQuote(state, province.id);
   if (!quote.reputationOk) {
@@ -149,7 +163,7 @@ export function grantProvince(
   size: ProvinceSize,
   provinceId: unknown,
 ): GameState {
-  const province = provinceOrThrow(provinceId);
+  const province = provinceOrThrow(state, provinceId);
   if (province.size !== size) {
     throw new GameError('INVALID_INPUT', `${province.id} is ${province.size}, not ${size}`);
   }
@@ -159,8 +173,8 @@ export function grantProvince(
 
 /** Opens every province of a region bought in the store; at least one must still be closed. */
 export function grantRegion(state: GameState, region: Region): GameState {
-  if (state.challenge !== null) {
-    throw new GameError('INVALID_INPUT', 'a challenge game stays in its own district');
+  if (isSideGame(state)) {
+    throw new GameError('INVALID_INPUT', 'regions are opened in the main game only');
   }
   const closed = regionProvinces(region).filter((p) => !hasProvince(state, p.id));
   if (closed.length === 0) {

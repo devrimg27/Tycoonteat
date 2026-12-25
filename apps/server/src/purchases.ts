@@ -1,6 +1,7 @@
 /**
  * Store purchases. A device sends the store's purchase token after a purchase; the server looks it
- * up at the store, grants the product to the account's main game once per token, and then tells
+ * up at the store, grants the product to the account's main game (a province abroad to that country's
+ * game) once per token, and then tells
  * the store the product was delivered. A product the game refuses (the starter pack again, a boost
  * already running for good) is left undelivered, so Google refunds it.
  */
@@ -10,7 +11,16 @@ import type { Product } from '@tycoon/economy';
 import { GameError, grantProduct } from '@tycoon/game-core';
 import type { Db } from './db/client';
 import { purchases } from './db/schema';
-import { MAIN, advanced, lockGame, readShared, store, type GameSnapshot } from './games';
+import {
+  MAIN,
+  advanced,
+  createBranches,
+  lockGame,
+  readShared,
+  store,
+  withBranches,
+  type GameSnapshot,
+} from './games';
 import { PlayError, type PlayStore } from './play';
 
 export type PurchaseResult =
@@ -54,6 +64,7 @@ export async function redeemPlayPurchase(
   nowMs: number,
   onFinishError: (error: unknown) => void,
   target?: string,
+  slot: string = MAIN,
 ): Promise<PurchaseResult> {
   const hash = tokenHash('android', token);
   const [seen] = await db.select().from(purchases).where(eq(purchases.tokenHash, hash));
@@ -90,12 +101,13 @@ export async function redeemPlayPurchase(
           .returning();
         // Another request with the same token got there first: answer as a replay.
         if (claimed === undefined) return null;
-        const row = await lockGame(tx, accountId, MAIN);
-        const state = advanced(row, nowMs, await readShared(tx));
+        const row = await lockGame(tx, accountId, slot);
+        const state = await withBranches(tx, accountId, advanced(row, nowMs, await readShared(tx)));
         // A refusal throws, which rolls the claim back too: the purchase stays undelivered.
         const next = grantProduct(state, product.id, target);
         // Not a player action: the version stays, so the player's next action is not refused.
-        await store(tx, accountId, next, row.version, nowMs);
+        await store(tx, accountId, next, row.version, nowMs, {}, slot);
+        if (product.type === 'country') await createBranches(tx, accountId, next, nowMs);
         return { version: row.version, serverNowMs: nowMs, state: next };
       })
       .catch((e: unknown) => {
@@ -115,11 +127,11 @@ export async function redeemPlayPurchase(
     await finish(db, play, product, token).catch(onFinishError);
   }
   const game = await db.transaction(async (tx) => {
-    const locked = await lockGame(tx, accountId, MAIN);
+    const locked = await lockGame(tx, accountId, slot);
     return {
       version: locked.version,
       serverNowMs: nowMs,
-      state: advanced(locked, nowMs, await readShared(tx)),
+      state: await withBranches(tx, accountId, advanced(locked, nowMs, await readShared(tx))),
     };
   });
   return { kind: 'replayed', snapshot: game };

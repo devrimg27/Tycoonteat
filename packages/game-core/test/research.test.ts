@@ -228,7 +228,7 @@ describe('the holding', () => {
     expect(holdingQuote(last).blockers).toEqual(['max_stars']);
     expect(holdingQuote(last).threshold).toBeNull();
     const c = newChallengeGame('2026-W51', 'Yarış');
-    expect(holdingQuote(c).blockers).toContain('challenge');
+    expect(holdingQuote(c).blockers).toContain('side_game');
     expect(code(() => foundHolding({ ...s, cash: 0n }))).toBe('HOLDING_NOT_READY');
   });
 

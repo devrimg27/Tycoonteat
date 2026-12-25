@@ -1763,6 +1763,122 @@ export const PROVINCE_PRICES = {
 } as const;
 
 // ---------------------------------------------------------------------------
+// Countries abroad (countries.ts)
+// ---------------------------------------------------------------------------
+
+/** The company's home country. */
+export const HOME_COUNTRY = 'tr';
+
+/** Countries a company can open: the twelve largest economies, largest first. */
+export const ABROAD_COUNTRIES = [
+  'us',
+  'cn',
+  'de',
+  'jp',
+  'in',
+  'gb',
+  'fr',
+  'it',
+  'ca',
+  'br',
+  'ru',
+  'es',
+] as const;
+
+export interface CurrencyConfig {
+  symbol: string;
+  /** The live market rate the currency follows. */
+  follows: 'usd_try' | 'eur_try';
+  /** Worth of one unit in millionths of the dollar or euro it follows. */
+  micros: bigint;
+}
+
+/**
+ * Currencies abroad. The dollar and the euro are quoted live on the shared market; every other
+ * currency keeps its cross rate to the dollar (rounded real rates of late 2025) and so moves
+ * against the lira with it.
+ */
+export const CURRENCIES = {
+  usd: { symbol: '$', follows: 'usd_try', micros: 1_000_000n },
+  eur: { symbol: '€', follows: 'eur_try', micros: 1_000_000n },
+  gbp: { symbol: '£', follows: 'usd_try', micros: 1_320_000n },
+  cny: { symbol: 'CN¥', follows: 'usd_try', micros: 141_000n },
+  jpy: { symbol: '¥', follows: 'usd_try', micros: 6_500n },
+  inr: { symbol: '₹', follows: 'usd_try', micros: 11_300n },
+  cad: { symbol: 'C$', follows: 'usd_try', micros: 715_000n },
+  brl: { symbol: 'R$', follows: 'usd_try', micros: 186_000n },
+  rub: { symbol: '₽', follows: 'usd_try', micros: 12_500n },
+} as const satisfies Record<string, CurrencyConfig>;
+
+/** Each country's currency and the province (id) that opens with it: the one with its capital. */
+export const COUNTRIES = {
+  us: { currency: 'usd', capital: 'us-district-of-columbia' },
+  cn: { currency: 'cny', capital: 'cn-beijing' },
+  de: { currency: 'eur', capital: 'de-berlin' },
+  jp: { currency: 'jpy', capital: 'jp-tokyo' },
+  in: { currency: 'inr', capital: 'in-delhi' },
+  gb: { currency: 'gbp', capital: 'gb-greater-london' },
+  fr: { currency: 'eur', capital: 'fr-paris' },
+  it: { currency: 'eur', capital: 'it-rome' },
+  ca: { currency: 'cad', capital: 'ca-ontario' },
+  br: { currency: 'brl', capital: 'br-federal-district' },
+  ru: { currency: 'rub', capital: 'ru-moscow' },
+  es: { currency: 'eur', capital: 'es-community-of-madrid' },
+} as const satisfies Record<
+  (typeof ABROAD_COUNTRIES)[number],
+  { currency: keyof typeof CURRENCIES; capital: string }
+>;
+
+/**
+ * Opening a country in game: at least the floor (doubled for every country already opened), or
+ * this many game days of the company's average operating profit, whichever is higher, and the
+ * reputation shown. A game day is one real minute, so 14.400 days are ten real days. A country
+ * bought in the store skips all of it.
+ */
+export const COUNTRY_UNLOCK = {
+  days: 14_400,
+  /**
+   * ₺1 Mr. Every growing company is priced by its profit instead (see the simulation in
+   * game-core/test/countryBalance.test.ts); the floor stops one that stands still for a year, and
+   * so shows no profit, from opening a country for next to nothing.
+   */
+  floor: 100_000_000_000n,
+  floorGrowth: 2n,
+  reputationBp: 6_500,
+  /** Store price (kuruş) of one country of the player's choice. */
+  priceKurus: 2_999n,
+} as const;
+
+/**
+ * Moving money between countries: the bank keeps this share (bp) of what is sent. The cost of a
+ * round trip (6 %) covers what one player can move a rate by with a full position (under 3 % up
+ * and 3 % down), so nobody earns by pushing the rate between two transfers.
+ */
+export const TRANSFER = {
+  feeBp: 300,
+  /** Smallest transfer: ₺10.000, or as much in the sender's currency. */
+  min: 1_000_000n,
+} as const;
+
+/** How the market of a town abroad is built, where only its population is known. */
+export const ABROAD_GEO = {
+  /** People per km² assumed by town population: [at least, density], first match from the top. */
+  densityByPopulation: [
+    [1_000_000, 10_000],
+    [250_000, 4_000],
+    [100_000, 2_000],
+    [30_000, 800],
+    [10_000, 150],
+    [0, 40],
+  ] as const,
+  /** A province with a town of at least this many people counts as having urban rail. */
+  railFromPopulation: 1_000_000,
+  /** Largest share (bp) of a country's provinces that are large, and medium or larger. */
+  largeShareBp: 1_500,
+  mediumShareBp: 5_000,
+} as const;
+
+// ---------------------------------------------------------------------------
 // District development and rents (development.ts)
 // ---------------------------------------------------------------------------
 

@@ -10,10 +10,12 @@ import { newDesk } from './desk';
 import { newStateWork } from './stateWork';
 import {
   BP_ONE,
+  HOME_COUNTRY,
   buildingPoints,
   createRng,
   equilibriumPrices,
   facilityPoints,
+  isCountryId,
   listingPrices,
   type Quality,
 } from '@tycoon/economy';
@@ -472,6 +474,11 @@ export function migrateV17ToV18(raw: Record<string, unknown>): Record<string, un
   return { ...raw, collections: collectionsSoFar(work), achievements: noAchievements() };
 }
 
+/** Schema 18 → 19: countries abroad arrive. Every game so far is in Türkiye, with no branch. */
+export function migrateV18ToV19(raw: Record<string, unknown>): Record<string, unknown> {
+  return { ...raw, country: HOME_COUNTRY, abroad: {} };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -495,6 +502,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   15: migrateV15ToV16,
   16: migrateV16ToV17,
   17: migrateV17ToV18,
+  18: migrateV18ToV19,
 };
 
 const BIGINT_TAG = '$bigint';
@@ -614,6 +622,7 @@ const RECORD_FIELDS = [
   'desk',
   'collections',
   'achievements',
+  'abroad',
 ] as const;
 
 /** Checks the top-level shape of a migrated save so a corrupt file fails loudly on load. */
@@ -630,6 +639,9 @@ export function assertStateShape(
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
       throw new GameError('INVALID_INPUT', `Save field ${field} must be an object`);
     }
+  }
+  if (!isCountryId(raw['country'])) {
+    throw new GameError('INVALID_INPUT', 'Save field country must be a country');
   }
   if (typeof raw['cash'] !== 'bigint') {
     throw new GameError('INVALID_INPUT', 'Save field cash must be a bigint');

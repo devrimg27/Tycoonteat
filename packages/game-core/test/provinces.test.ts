@@ -56,9 +56,9 @@ function code(fn: () => unknown): GameErrorCode | 'none' {
 }
 
 describe('Turkey geography', () => {
-  it('has 81 provinces in plate order and 973 districts with unique ids', () => {
+  it('has 81 provinces of Türkiye and 973 districts with unique ids', () => {
     expect(PROVINCES).toHaveLength(81);
-    expect(PROVINCES.map((p) => p.plate)).toEqual(PROVINCES.map((_, i) => i + 1));
+    expect(PROVINCES.every((p) => p.country === 'tr')).toBe(true);
     expect(DISTRICTS).toHaveLength(973);
     expect(new Set(DISTRICTS.map((d) => d.id)).size).toBe(973);
     expect(PROVINCES.reduce((n, p) => n + p.districtIds.length, 0)).toBe(973);
