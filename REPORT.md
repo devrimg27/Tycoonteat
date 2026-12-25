@@ -2012,3 +2012,70 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web e2e
 cd apps/web && pnpm android:debug
 ```
+
+## Part 26 — The waste business (Atık işi)
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Economy** (`waste.config.ts`, `waste.ts`): prices of five materials over a price year drawn from
+  the seed, the yard's stock and sales over any number of days without stepping through them, centre
+  levels, filters, yard, municipal fees, upkeep, condition, smell and inspection findings, and the
+  store product `waste` (₺14,99).
+- **Game-core** (`waste.ts`, `wasteCentre.ts`): opening the business (game money or the store),
+  building and improving one recycling centre, contracts, selling by hand or from a set price,
+  upkeep, own site waste, inspections with complaints and fines, five messages, three ledger flows,
+  the income statement, balance sheet, net worth and the "Sen yokken" card. Save schema 21; a
+  holding reset takes the centre and keeps the business open.
+- **Server:** the store product is verified and granted once like the others. A local save never
+  brings the business in.
+- **Web:** the tab Şirketim → Atık işi (opening, building, the centre, contracts, yard and sales),
+  the pack in the Mağaza, messages, and the Finans and Genel lines.
+
+**Tests**
+
+| Package            | Result                               |
+| ------------------ | ------------------------------------ |
+| packages/economy   | 446 passed                           |
+| packages/game-core | 526 passed (+1 benchmark)            |
+| apps/server        | 123 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 250 passed                           |
+| Playwright e2e     | 146 passed (73 tests × 2 sizes)      |
+
+- The yard formula equals a day-by-day calculation for 300 random yards, and any split of the time
+  gives the same saved game.
+- A full first-level centre pays back in 120 to 500 game days in twelve different games; going
+  without upkeep always ends with less cash and reputation than paying for it.
+
+**Coverage:**
+
+- packages/economy: 100 % statements, functions and lines; 99.9 % branches.
+- packages/game-core: 100 % statements, functions and lines; 99.23 % branches.
+
+**Screenshots** (`reports/part-26/`, `1280x720` and `844x390`, checked visually):
+
+- `atik-acilis-*`, `atik-merkez-kur-*`, `atik-yapim-*`: opening the business and building a centre;
+- `atik-merkez-*`, `atik-sozlesmeler-*`, `atik-depo-*`: the centre, its contracts and the yard;
+- `atik-sikayet-*`, `mesajlar-atik-*`: a neglected centre in Kadıköy, its complaint and fine;
+- `finans-atik-*`, `magaza-atik-*`: the statements and the store pack.
+
+**Known limits**
+
+- One centre per company, in Türkiye's main game only; branches abroad have no waste business.
+- Quantities, prices and fees are rounded game design estimates, not official figures.
+- Each game has its own material prices; they do not move with the shared market on Piyasa.
+- A price year repeats every 360 game days, so a patient player can learn its shape.
+- Patron and the other boosts do not raise its income.
+- The store pack needs the product `waste` in Google Play Console (docs/RELEASE.md) before it can be
+  bought; the purchase itself was tested with a stand-in for Google Play.
+
+**Commands**
+
+```
+pnpm install
+docker compose up -d db redis
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+cd apps/web && pnpm android:debug
+```
