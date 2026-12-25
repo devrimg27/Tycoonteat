@@ -1949,7 +1949,7 @@ cd apps/web && pnpm android:debug
 
 ## Part 25 — What makes the countries differ
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
