@@ -1800,3 +1800,75 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web e2e
 cd apps/web && pnpm android:debug
 ```
+
+## Part 23 — Collections, achievements and titles
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Economy** (`collections.ts`; numbers in `LANDMARKS`, `LUXURIES`, `COLLECTIONS` and
+  `ACHIEVEMENTS` of `economy.config.ts`):
+  - 35 landmark cards (5 for each region) and 16 luxury goods in four sets;
+  - set bonuses of 1 % each on sales, rents or building costs, at most 5 % in all;
+  - 11 achievements with bronze, silver and gold tiers; 11 titles and 2 frames that are not on sale.
+- **Game-core** (`collections.ts`):
+  - finished projects, contracts and facilities count for their region inside `advance()`;
+  - buying goods, claiming sets and claiming tiers; the bonuses apply in sales, leases and projects;
+  - luxury goods in net worth, the balance sheet and the cash flow statement;
+  - kept through a holding reset; goods do not count towards the next star;
+  - save migration 17 → 18: a running company gets the cards for the work it already finished.
+- **Server:** the new intents are run by the server. A local import now starts the record behind
+  tasks, collections and achievements empty, because they give gold.
+- **Web:** tabs on Görevler (Görevler, **Koleksiyon**, **Başarımlar**) with counts of waiting
+  rewards, a drawing for every card and good, new inbox messages. A luxury good asks once before
+  it is bought.
+
+**Tests**
+
+| Package            | Result                               |
+| ------------------ | ------------------------------------ |
+| packages/economy   | 404 passed                           |
+| packages/game-core | 471 passed (+1 benchmark)            |
+| apps/server        | 113 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 228 passed                           |
+| Playwright e2e     | 132 passed (66 tests × 2 sizes)      |
+
+- The season browser test now lets the test server do the work of its tasks, as an import no
+  longer brings task progress in.
+- Fixed on the way: the random test of manager salaries allowed no rounding, so it failed about once
+  in 40 runs. It now allows half a salary step. The game itself was right.
+- The 60 fps test failed in one run while the linter ran beside it; alone and in the final full run
+  it passed.
+
+**Coverage:**
+
+- packages/economy: 100 % statements, functions and lines; 99.88 % branches.
+- packages/game-core: 100 % statements, functions and lines; 99.11 % branches.
+
+**Screenshots** (`reports/part-23/`, `1280x720` and `844x390`, checked visually):
+
+- `koleksiyon-*`, `koleksiyon-simge-*`, `koleksiyon-bolgeler-*`: bonuses and landmark cards;
+- `koleksiyon-luks-*`, `koleksiyon-luks-alt-*`: luxury goods, one set complete;
+- `basarimlar-*`, `basarimlar-unvan-*`, `basarimlar-alt-*`: achievements, a title worn;
+- `gorunum-*`: the new frames and titles among the looks;
+- `zenginler-unvan-*`: the title on the rich list.
+
+**Known limits**
+
+- A region's cards need finished work in that region, so regions without an opened province stay
+  empty. The 5 % limit can be reached without them: the four luxury sets and one region are enough.
+- The cards are simple drawings of the buildings, not photographs.
+- An older company gets cards for finished work still in its save; work from before a holding
+  reset is gone and does not count.
+- Advancing 30 real days with 5,000 units takes about 38 ms (limit 50 ms).
+
+**Commands**
+
+```
+pnpm install
+docker compose up -d db redis
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+cd apps/web && pnpm android:debug
+```

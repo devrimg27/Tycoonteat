@@ -2861,12 +2861,13 @@ td.bad,
 .ach-medal-gold {
   background: linear-gradient(135deg, #fff1b0, #d18f00);
 }
-.ach-medal.empty {
+.ach-medal.todo {
   opacity: 0.22;
 }
 
 .set-foot button:not(.primary),
-.collection-goods button:not(.primary) {
+.collection-goods button:not(.primary),
+.look button:not(.primary) {
   border: 1px solid rgb(255 200 58 / 45%);
   border-radius: 8px;
   background: rgb(255 200 58 / 12%);
@@ -2879,9 +2880,22 @@ td.bad,
   padding: 6px 12px;
 }
 .set-foot button:not(.primary):disabled,
-.collection-goods button:not(.primary):disabled {
+.collection-goods button:not(.primary):disabled,
+.look button:not(.primary):disabled {
   border-color: var(--line);
   background: rgb(0 0 0 / 20%);
   color: var(--muted);
   opacity: 0.75;
+}
+
+.look button:not(.primary) {
+  padding: 5px 10px;
+}
+/* On a phone the title stands under the company's name, so neither is cut. */
+@media (max-width: 1023px), (max-height: 559px) {
+  .rich-table .rich-title {
+    display: block;
+    width: fit-content;
+    margin: 1px 0 0;
+  }
 }

@@ -87,8 +87,10 @@ describe('candidates', () => {
         expect(a.level).toBeGreaterThanOrEqual(1);
         expect(a.level).toBeLessThanOrEqual(MANAGERS.maxCandidateLevel);
         const list = managerSalary(a.role, a.level, a.trait);
-        expect(a.monthlySalary * 10_000n).toBeGreaterThanOrEqual(list * 9_000n - 10_000n);
-        expect(a.monthlySalary * 10_000n).toBeLessThanOrEqual(list * 11_000n + 10_000n);
+        // Up to 10 % either way, then rounded to the salary step: half a step more at most.
+        const rounding = (MANAGERS.salaryStep / 2n + 1n) * 10_000n;
+        expect(a.monthlySalary * 10_000n).toBeGreaterThanOrEqual(list * 9_000n - rounding);
+        expect(a.monthlySalary * 10_000n).toBeLessThanOrEqual(list * 11_000n + rounding);
       }),
     );
   });

@@ -12,7 +12,7 @@ function Medals({ claimed }: { claimed: number }) {
   return (
     <span className="ach-medals" aria-label={tr.achievements.medals(claimed)} role="img">
       {TIERS.map((t, i) => (
-        <span key={t} className={`ach-medal ach-medal-${t}${i < claimed ? '' : ' empty'}`} />
+        <span key={t} className={`ach-medal ach-medal-${t}${i < claimed ? '' : ' todo'}`} />
       ))}
     </span>
   );
