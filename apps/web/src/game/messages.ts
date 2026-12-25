@@ -2,7 +2,6 @@
 import {
   ADS,
   RIVALS,
-  formatTL,
   isBoostKind,
   isResearchId,
   isContractKind,
@@ -22,6 +21,8 @@ import { isAchievementId, isSetId, landmarkName, setName } from './collections';
 import { formatPercentBp } from './format';
 import { taskName, taskOf, taskReward } from './seasons';
 import { productName } from './store';
+import { formatMoney } from './money';
+import { countryName } from './countries';
 
 function districtName(state: GameState, districtId: string | undefined): string {
   return (districtId === undefined ? undefined : state.districts[districtId]?.name) ?? '';
@@ -56,7 +57,7 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return tr.messages.constructionStarted(
         districtName(state, project?.districtId),
         project?.unitIds.length ?? 0,
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     }
     case 'site_event': {
@@ -67,7 +68,7 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return tr.messages.siteEvent(
         districtName(state, project?.districtId),
         tr.siteEvents[kind],
-        cost > 0n ? formatTL(cost) : '',
+        cost > 0n ? formatMoney(cost) : '',
         event?.delayDays ?? 0,
       );
     }
@@ -81,7 +82,7 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return tr.messages.complaint(
         unit ? tr.unitType[unit.type] : '',
         districtName(state, unit?.districtId),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     }
     case 'construction_done': {
@@ -96,11 +97,11 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return tr.messages.unitSold(
         unit ? tr.unitType[unit.type] : '',
         districtName(state, unit?.districtId),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     }
     case 'rent_collected':
-      return tr.messages.rentCollected(formatTL(message.amount ?? 0n));
+      return tr.messages.rentCollected(formatMoney(message.amount ?? 0n));
     case 'reputation': {
       const delta = Number(message.detail ?? 0);
       const district = districtName(state, state.projects[ref]?.districtId);
@@ -112,30 +113,30 @@ export function messageText(state: GameState, message: InboxMessage): string {
     case 'office_closed':
       return tr.messages.officeClosed(districtName(state, state.projects[ref]?.districtId));
     case 'loan_taken':
-      return tr.messages.loanTaken(formatTL(message.amount ?? 0n));
+      return tr.messages.loanTaken(formatMoney(message.amount ?? 0n));
     case 'loan_repaid':
-      return tr.messages.loanRepaid(formatTL(message.amount ?? 0n));
+      return tr.messages.loanRepaid(formatMoney(message.amount ?? 0n));
     case 'loan_late':
-      return tr.messages.loanLate(formatTL(message.amount ?? 0n));
+      return tr.messages.loanLate(formatMoney(message.amount ?? 0n));
     case 'manager_report': {
       const counts = digestCounts(message.detail);
       const parts = DECISION_KINDS.filter((k) => counts[k] > 0)
         .map((k) => tr.messages.decisionCount[k](counts[k]))
         .join(', ');
       const spent = message.amount ?? 0n;
-      return tr.messages.managerReport(parts, spent > 0n ? formatTL(spent) : '');
+      return tr.messages.managerReport(parts, spent > 0n ? formatMoney(spent) : '');
     }
     case 'manager_level':
       return tr.messages.managerLevel(
         state.managers[ref]?.name ?? '',
         Number(message.detail ?? 0),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     case 'plot_bought':
       return tr.messages.plotBought(
         tr.plots.number(idNumber(ref)),
         districtName(state, state.plots[ref]?.districtId),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     case 'rival_bought': {
       const plot = state.plots[ref];
@@ -143,7 +144,7 @@ export function messageText(state: GameState, message: InboxMessage): string {
         rivalLabel(message.detail),
         tr.plots.number(idNumber(ref)),
         districtName(state, plot?.districtId),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     }
     case 'contract_won': {
@@ -153,7 +154,7 @@ export function messageText(state: GameState, message: InboxMessage): string {
           contract.client,
           tr.tenders.kinds[contract.kind],
           districtName(state, contract.districtId),
-          formatTL(contract.bid),
+          formatMoney(contract.bid),
         );
       }
       const won = contract?.tenderId.startsWith('state:')
@@ -162,7 +163,7 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return won(
         contract ? tr.tenders.kinds[contract.kind] : '',
         districtName(state, contract?.districtId),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     }
     case 'contract_done': {
@@ -172,13 +173,13 @@ export function messageText(state: GameState, message: InboxMessage): string {
           contract.client,
           tr.tenders.kinds[contract.kind],
           districtName(state, contract.districtId),
-          formatTL(message.amount ?? 0n),
+          formatMoney(message.amount ?? 0n),
         );
       }
       return tr.messages.contractDone(
         contract ? tr.tenders.kinds[contract.kind] : '',
         districtName(state, contract?.districtId),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     }
     case 'order_delayed': {
@@ -197,7 +198,7 @@ export function messageText(state: GameState, message: InboxMessage): string {
         contract ? tr.tenders.kinds[contract.kind] : '',
         districtName(state, contract?.districtId),
         message.detail ?? '',
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     }
     case 'state_offer': {
@@ -206,17 +207,23 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return tr.messages.stateOffer(
         isContractKind(kind) ? tr.tenders.kinds[kind] : '',
         districtName(state, districtId),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     }
     case 'dividend':
-      return tr.messages.dividend(message.detail ?? '', formatTL(message.amount ?? 0n));
+      return tr.messages.dividend(message.detail ?? '', formatMoney(message.amount ?? 0n));
     case 'tier_opened':
-      return tr.messages.tierOpened(Number(message.detail ?? 0), formatTL(message.amount ?? 0n));
+      return tr.messages.tierOpened(Number(message.detail ?? 0), formatMoney(message.amount ?? 0n));
     case 'facility_started':
-      return tr.messages.facilityStarted(facilityName(state, ref), formatTL(message.amount ?? 0n));
+      return tr.messages.facilityStarted(
+        facilityName(state, ref),
+        formatMoney(message.amount ?? 0n),
+      );
     case 'facility_opened':
-      return tr.messages.facilityOpened(facilityName(state, ref), formatTL(message.amount ?? 0n));
+      return tr.messages.facilityOpened(
+        facilityName(state, ref),
+        formatMoney(message.amount ?? 0n),
+      );
     case 'purchase':
       return tr.messages.purchase(productName(message.detail ?? ''));
     case 'task_done': {
@@ -264,15 +271,15 @@ export function messageText(state: GameState, message: InboxMessage): string {
         findProvince(province ?? '')?.name ?? province ?? '',
         (Number(magnitude ?? 0) / 10).toLocaleString('tr-TR', { minimumFractionDigits: 1 }),
         Number(damaged ?? 0),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     }
     case 'insurance_paid':
-      return tr.messages.insurancePaid(formatTL(message.amount ?? 0n));
+      return tr.messages.insurancePaid(formatMoney(message.amount ?? 0n));
     case 'holding_founded':
       return tr.messages.holdingFounded(
         Number(message.detail ?? 0),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     case 'boost_ended':
       return tr.messages.boostEnded(
@@ -281,53 +288,71 @@ export function messageText(state: GameState, message: InboxMessage): string {
     case 'ad_reward':
       return message.detail === 'patron'
         ? tr.messages.adPatron(ADS.patronDays)
-        : tr.messages.adCash(formatTL(message.amount ?? 0n));
+        : tr.messages.adCash(formatMoney(message.amount ?? 0n));
     case 'province_opened':
       return tr.messages.provinceOpened(
         findProvince(ref)?.name ?? ref,
-        message.amount === null ? null : formatTL(message.amount),
+        message.amount === null ? null : formatMoney(message.amount),
+      );
+    case 'country_opened':
+      return tr.messages.countryOpened(
+        countryName(message.detail),
+        message.amount === null ? null : formatMoney(message.amount),
+      );
+    case 'money_sent':
+      return tr.messages.moneySent(countryName(message.detail), formatMoney(message.amount ?? 0n));
+    case 'money_received':
+      return tr.messages.moneyReceived(
+        countryName(message.detail),
+        formatMoney(message.amount ?? 0n),
       );
     case 'protest_started': {
       const who = tr.investments.who[message.detail === 'villagers' ? 'villagers' : 'residents'];
       return tr.messages.protestStarted(
         who.charAt(0).toLocaleUpperCase('tr') + who.slice(1),
         facilityName(state, ref),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     }
     case 'protest_settled':
-      return tr.messages.protestSettled(facilityName(state, ref), formatTL(message.amount ?? 0n));
+      return tr.messages.protestSettled(
+        facilityName(state, ref),
+        formatMoney(message.amount ?? 0n),
+      );
     case 'protest_court':
       return tr.messages.protestCourt(
         facilityName(state, ref),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
         message.detail === 'auto',
       );
     case 'protest_cheated':
-      return tr.messages.protestCheated(facilityName(state, ref), formatTL(message.amount ?? 0n));
+      return tr.messages.protestCheated(
+        facilityName(state, ref),
+        formatMoney(message.amount ?? 0n),
+      );
     case 'court_verdict':
       return message.detail === 'won'
         ? tr.messages.courtWon(facilityName(state, ref))
-        : tr.messages.courtLost(facilityName(state, ref), formatTL(message.amount ?? 0n));
+        : tr.messages.courtLost(facilityName(state, ref), formatMoney(message.amount ?? 0n));
     case 'inspection_clean':
       return tr.messages.inspectionClean(facilityName(state, ref));
     case 'cheat_caught':
       return tr.messages.cheatCaught(
         facilityName(state, ref),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
         Number(message.detail ?? 0),
       );
     case 'facility_unsealed':
       return tr.messages.facilityUnsealed(facilityName(state, ref));
     case 'ban_appeal':
-      return tr.messages.banAppeal(message.detail === 'won', formatTL(message.amount ?? 0n));
+      return tr.messages.banAppeal(message.detail === 'won', formatMoney(message.amount ?? 0n));
     case 'ban_compensation':
-      return tr.messages.banCompensation(formatTL(message.amount ?? 0n));
+      return tr.messages.banCompensation(formatMoney(message.amount ?? 0n));
     case 'improvement_started':
       return tr.messages.improvementStarted(
         districtName(state, ref),
         improvementName(message.detail),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     case 'improvement_done':
       return tr.messages.improvementDone(districtName(state, ref), improvementName(message.detail));
@@ -338,35 +363,35 @@ export function messageText(state: GameState, message: InboxMessage): string {
         rivalLabel(message.detail),
         tr.plots.number(idNumber(ref)),
         districtName(state, state.plots[ref]?.districtId),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     case 'auction_won':
       return tr.messages.auctionWon(
         tr.plots.number(idNumber(ref)),
         districtName(state, state.plots[ref]?.districtId),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     case 'auction_lost':
       return tr.messages.auctionLost(
         rivalLabel(message.detail),
         tr.plots.number(idNumber(ref)),
         districtName(state, state.plots[ref]?.districtId),
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     case 'rival_bankrupt':
       return tr.messages.rivalBankrupt(rivalLabel(ref), Number(message.amount ?? 0n));
     case 'rival_refounded':
-      return tr.messages.rivalRefounded(rivalLabel(ref), formatTL(message.amount ?? 0n));
+      return tr.messages.rivalRefounded(rivalLabel(ref), formatMoney(message.amount ?? 0n));
     case 'poach_offer':
       return tr.messages.poachOffer(
         rivalLabel(message.detail),
         state.managers[ref]?.name ?? '',
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     case 'manager_kept':
       return tr.messages.managerKept(
         state.managers[ref]?.name ?? '',
-        formatTL(message.amount ?? 0n),
+        formatMoney(message.amount ?? 0n),
       );
     case 'manager_poached': {
       const [rivalId, ...name] = (message.detail ?? '').split(':');

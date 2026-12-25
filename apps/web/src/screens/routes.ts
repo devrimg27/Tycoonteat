@@ -11,11 +11,12 @@ export const SCREENS = [
   'rich',
   'tasks',
   'store',
+  'world',
 ] as const;
 export type ScreenId = (typeof SCREENS)[number];
 
-/** Screens in the left menu; the Mağaza opens from the gold chip in the top bar. */
-export const NAV_SCREENS = SCREENS.filter((id) => id !== 'store');
+/** Screens in the left menu; Mağaza opens from the gold chip and Dünya from the Arsalar map. */
+export const NAV_SCREENS = SCREENS.filter((id) => id !== 'store' && id !== 'world');
 
 export const SCREEN_META: Record<ScreenId, { label: string; icon: IconName; hash: string }> = {
   city: { label: tr.nav.city, icon: 'city', hash: '#/sehrim' },
@@ -26,6 +27,7 @@ export const SCREEN_META: Record<ScreenId, { label: string; icon: IconName; hash
   rich: { label: tr.nav.rich, icon: 'rich', hash: '#/zenginler' },
   tasks: { label: tr.nav.tasks, icon: 'tasks', hash: '#/gorevler' },
   store: { label: tr.nav.store, icon: 'store', hash: '#/magaza' },
+  world: { label: tr.world.title, icon: 'world', hash: '#/dunya' },
 };
 
 /** Screen for a location hash (sub-paths such as #/projeler/pr4 included); unknown hashes open Şehrim. */

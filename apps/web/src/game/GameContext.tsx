@@ -13,12 +13,19 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { MarketAsset, StockSymbol } from '@tycoon/economy';
+import type {
+  AbroadCountry,
+  CountryId,
+  MarketAsset,
+  StockSymbol,
+  TransferQuote,
+} from '@tycoon/economy';
 import type { GameErrorCode, GameState, Intent } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
 import { StartScreen } from '../components/StartScreen';
 import {
   ApiError,
+  purchaseSlot,
   type Account,
   type Fill,
   type GameServer,
@@ -27,6 +34,7 @@ import {
   type StockFill,
   type TokenStore,
 } from './api';
+import { setMoneyCountry } from './money';
 import type { SaveStorage } from './storage';
 import type { StorePurchase } from '../native/bridge';
 
@@ -57,6 +65,7 @@ export type ClientErrorCode =
   | 'ALREADY_BID'
   | 'NOT_JOINED'
   | 'MAIN_GAME_ONLY'
+  | 'NOT_OPENED'
   | 'PURCHASE_INVALID'
   | 'PURCHASE_PENDING'
   | 'PURCHASE_USED'
@@ -73,12 +82,12 @@ export interface GameApi {
   state: GameState;
   version: number;
   account: Account;
-  /** The game on screen: the main game or this week's challenge. */
+  /** The game on screen: the main game, this week's challenge or a country abroad. */
   slot: Slot;
   /** The server and this device's token, for the shared boards (rich list, stocks, tenders). */
   server: GameServer;
   token: string;
-  /** Plays the main game or this week's challenge (joining it on first use). */
+  /** Plays another game of the account (joining this week's challenge on first use). */
   switchSlot: (slot: Slot) => Promise<ErrorCode | null>;
   /**
    * Sends a player action to the server. Resolves to the new state, or to null when the action
@@ -89,9 +98,13 @@ export interface GameApi {
   trade: (asset: MarketAsset, quantity: bigint) => Promise<TradeOutcome>;
   /** Sends a stock order (shares; negative sells). Main game only. */
   stockTrade: (symbol: StockSymbol, quantity: bigint) => Promise<StockTradeOutcome>;
+  /** Opens a country with in-game money, from the main game. */
+  openCountry: (country: AbroadCountry) => Promise<ErrorCode | null>;
+  /** Sends money (in this country's books) from the country on screen to another one. */
+  transfer: (to: CountryId, amount: bigint) => Promise<TransferOutcome>;
   /**
    * Sends a store purchase to the server, which checks it with the store and grants it to the
-   * main game. Resolves to an error code or null (granted, or granted before).
+   * main game (a province abroad to its country's game). Resolves to an error code or null (granted, or granted before).
    */
   redeem: (purchase: StorePurchase) => Promise<ErrorCode | null>;
   /**
@@ -115,6 +128,8 @@ export interface GameApi {
 export type TradeOutcome =
   | { ok: true; fill: Fill | null }
   | { ok: false; /** For MARKET_CAP: the most the market takes now. */ maxQuantity: bigint | null };
+
+export type TransferOutcome = { ok: true; quote: TransferQuote | null } | { ok: false };
 
 export type StockTradeOutcome =
   { ok: true; fill: StockFill | null } | { ok: false; maxQuantity: bigint | null };
@@ -228,6 +243,7 @@ export function GameProvider({
   const busyRef = useRef(0);
 
   const show = useCallback((next: Loaded) => {
+    setMoneyCountry(next.snapshot.state.country);
     loadedRef.current = next;
     setLoaded(next);
   }, []);
@@ -310,8 +326,13 @@ export function GameProvider({
         // A transition lets React render the new state in slices, so animations keep their frames.
         startTransition(() => setLoaded(next));
       } catch (e) {
-        // A new week began while the challenge was on screen: back to the main game.
-        if (e instanceof ApiError && e.code === 'NOT_JOINED' && current.slot !== 'main') {
+        // A new week began while the challenge was on screen, or the company started over
+        // elsewhere without this branch: back to the main game.
+        if (
+          e instanceof ApiError &&
+          (e.code === 'NOT_JOINED' || e.code === 'NOT_OPENED') &&
+          current.slot !== 'main'
+        ) {
           try {
             const main = await server.getGame(current.token);
             show({ ...current, slot: 'main', snapshot: main });
@@ -349,6 +370,8 @@ export function GameProvider({
   const send = useCallback(
     <T extends Snapshot>(
       call: (current: Loaded, key: string) => Promise<T>,
+      /** The game the answer holds; without it, the one on screen. */
+      answers?: Slot,
     ): Promise<{ ok: true; result: T } | { ok: false; error: unknown }> => {
       busyRef.current += 1;
       const run = async (): Promise<{ ok: true; result: T } | { ok: false; error: unknown }> => {
@@ -358,8 +381,12 @@ export function GameProvider({
           if (current === null) return { ok: false, error: null };
           try {
             const result = await call(current, key);
-            // The slot may have changed while the call ran: keep the game on screen.
-            if (loadedRef.current?.slot !== current.slot) return { ok: true, result };
+            // The answer may be another game's, or the slot changed meanwhile: keep the screen.
+            const slot = loadedRef.current?.slot;
+            if (slot !== current.slot || (answers !== undefined && answers !== slot)) {
+              setError(null);
+              return { ok: true, result };
+            }
             show({ ...current, snapshot: result });
             setError(null);
             return { ok: true, result };
@@ -428,20 +455,58 @@ export function GameProvider({
     [server, send],
   );
 
-  const redeem = useCallback(
-    async (purchase: StorePurchase): Promise<ErrorCode | null> => {
+  const openCountry = useCallback(
+    async (country: AbroadCountry): Promise<ErrorCode | null> => {
       if (loadedRef.current?.slot !== 'main') {
         setError('MAIN_GAME_ONLY');
         return 'MAIN_GAME_ONLY';
       }
-      const outcome = await send((current) =>
-        server.redeem(
+      const outcome = await send((current, key) =>
+        server.openCountry(current.token, current.snapshot.version, country, key),
+      );
+      return outcome.ok ? null : codeOf(outcome.error);
+    },
+    [server, send],
+  );
+
+  const transfer = useCallback(
+    async (to: CountryId, amount: bigint): Promise<TransferOutcome> => {
+      const { slot } = loadedRef.current ?? {};
+      if (slot === undefined || slot === 'challenge') {
+        setError('MAIN_GAME_ONLY');
+        return { ok: false };
+      }
+      const outcome = await send((current, key) =>
+        server.transfer(
           current.token,
-          purchase.platform,
-          purchase.productId,
-          purchase.token,
-          purchase.target,
+          current.snapshot.version,
+          current.snapshot.state.country,
+          to,
+          amount,
+          key,
         ),
+      );
+      return outcome.ok ? { ok: true, quote: outcome.result.quote } : { ok: false };
+    },
+    [server, send],
+  );
+
+  const redeem = useCallback(
+    async (purchase: StorePurchase): Promise<ErrorCode | null> => {
+      if (loadedRef.current?.slot === 'challenge') {
+        setError('MAIN_GAME_ONLY');
+        return 'MAIN_GAME_ONLY';
+      }
+      const outcome = await send(
+        (current) =>
+          server.redeem(
+            current.token,
+            purchase.platform,
+            purchase.productId,
+            purchase.token,
+            purchase.target,
+          ),
+        purchaseSlot(purchase.productId, purchase.target),
       );
       return outcome.ok ? null : codeOf(outcome.error);
     },
@@ -458,7 +523,7 @@ export function GameProvider({
         const snapshot =
           slot === 'challenge'
             ? await server.joinChallenge(current.token)
-            : await server.getGame(current.token);
+            : await server.getGame(current.token, slot);
         show({ ...current, slot, snapshot });
         setError(null);
         return null;
@@ -580,6 +645,8 @@ export function GameProvider({
         act,
         trade,
         stockTrade,
+        openCountry,
+        transfer,
         redeem,
         error,
         dismissError,

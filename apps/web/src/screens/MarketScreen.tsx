@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { UNIT_TYPES, formatTL, formatTLFull } from '@tycoon/economy';
+import { UNIT_TYPES } from '@tycoon/economy';
 import { ExchangeView } from '../components/ExchangeView';
 import { Icon } from '../components/Icon';
 import { StocksView } from '../components/StocksView';
@@ -12,6 +12,8 @@ import { useMarket } from '../game/marketFeed';
 import { districtMonthlyDemand } from '../game/plots';
 import { listingsByDistrict } from '../game/ticker';
 import { tr } from '../i18n/tr';
+import { formatMoney, formatMoneyFull } from '../game/money';
+import { modelNote } from '../game/countries';
 
 /** Bar width in percent of the largest value (integer maths on bigint prices). */
 export function barPercent(value: bigint, max: bigint): number {
@@ -35,7 +37,8 @@ export function marketTab(hash: string): MarketTab {
   return 'exchange';
 }
 
-/** Tabs that trade on the shared market: closed in a challenge game, whose market is frozen. */
+/** Tabs that trade on the shared market: closed in a challenge game, whose market is frozen, and
+ * abroad, where the main game's holdings are not. */
 const SHARED_TABS: readonly MarketTab[] = ['exchange', 'stocks', 'tenders'];
 
 function useMarketTab() {
@@ -52,7 +55,7 @@ export function MarketScreen() {
   const { state, slot } = useGame();
   const { snapshot } = useMarket();
   const tab = useMarketTab();
-  const closed = slot === 'challenge' && SHARED_TABS.includes(tab);
+  const closed = slot !== 'main' && SHARED_TABS.includes(tab);
   const usd = snapshot?.prices.usd_try ?? state.market.usd_try;
   return (
     <section className="screen" aria-labelledby="market-title">
@@ -77,7 +80,7 @@ export function MarketScreen() {
       </nav>
       {closed ? (
         <p className="notice" data-testid="market-closed">
-          {tr.challenge.marketClosed}
+          {slot === 'challenge' ? tr.challenge.marketClosed : tr.world.marketClosed}
         </p>
       ) : tab === 'housing' ? (
         <HousingView />
@@ -123,7 +126,7 @@ function HousingView() {
             ))}
           </select>
         </label>
-        <p className="muted small">{tr.geo.modelNote}</p>
+        <p className="muted small">{modelNote(state.country)}</p>
       </div>
       <div className="card-grid two">
         <article className="card chart-card">
@@ -140,7 +143,7 @@ function HousingView() {
                     }}
                   />
                 </div>
-                <span className="bar-value">{formatTL(d.demand['2+1'].pricePerM2)}</span>
+                <span className="bar-value">{formatMoney(d.demand['2+1'].pricePerM2)}</span>
               </li>
             ))}
           </ul>
@@ -191,10 +194,10 @@ function HousingView() {
                   <span className="dot" style={{ background: districtColor(d.id) }} />
                   {d.name}
                 </td>
-                <td className="num">{formatTLFull(d.landBasePricePerM2)}</td>
+                <td className="num">{formatMoneyFull(d.landBasePricePerM2)}</td>
                 {UNIT_TYPES.map((t) => (
                   <td key={t} className="num">
-                    {formatTLFull(d.demand[t].pricePerM2)}
+                    {formatMoneyFull(d.demand[t].pricePerM2)}
                   </td>
                 ))}
                 <td className="num">{districtMonthlyDemand(state, d.id)}</td>

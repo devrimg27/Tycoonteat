@@ -1,5 +1,5 @@
 /** Contracts being built: progress, margin and, when one is late, its fee and the extra crews. */
-import { formatTL, marginBp } from '@tycoon/economy';
+import { marginBp } from '@tycoon/economy';
 import { idNumber, type Contract } from '@tycoon/game-core';
 import { useGame } from '../game/GameContext';
 import { formatChangeBp } from '../game/exchange';
@@ -8,6 +8,7 @@ import { contractDelay } from '../game/stateWork';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
 import { districtName } from './TendersView';
+import { formatMoney } from '../game/money';
 
 export function RunningContracts({
   contracts,
@@ -48,7 +49,8 @@ export function RunningContracts({
                   <div style={{ width: `${Math.round(done * 100)}%` }} />
                 </div>
                 <span className="small">
-                  {formatTL(c.bid)} · {tr.tenders.margin(formatChangeBp(marginBp(c.bid, c.cost)))}
+                  {formatMoney(c.bid)} ·{' '}
+                  {tr.tenders.margin(formatChangeBp(marginBp(c.bid, c.cost)))}
                   {c.shareBp < 10_000 && ` · ${tr.tenders.share(formatPercentBp(c.shareBp))}`}
                   {c.tenderId.startsWith('state:') && (
                     <span className="tag tag-green state-tag">{tr.stateWork.stateTag}</span>
@@ -61,7 +63,7 @@ export function RunningContracts({
                   <div className="contract-delay" data-testid="contract-delay">
                     <span className="small bad">
                       <Icon name="alert" size={13} /> {tr.stateWork.delayed(delay.days)} ·{' '}
-                      {tr.stateWork.lateFee(formatTL(delay.fee))}
+                      {tr.stateWork.lateFee(formatMoney(delay.fee))}
                     </span>
                     <button
                       type="button"
@@ -70,7 +72,7 @@ export function RunningContracts({
                       onClick={() => void act({ type: 'rushContract', contractId: c.id })}
                       data-testid="contract-rush"
                     >
-                      {tr.stateWork.rush(formatTL(delay.rush))}
+                      {tr.stateWork.rush(formatMoney(delay.rush))}
                     </button>
                   </div>
                 )}

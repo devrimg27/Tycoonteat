@@ -8,8 +8,6 @@ import {
   BUYER_NEGOTIATION,
   DEMAND,
   SALES_OFFICE,
-  formatTL,
-  formatTLFull,
   officeMonthlyPayroll,
   salesOfficeCost,
 } from '@tycoon/economy';
@@ -29,6 +27,7 @@ import { buyerDialogue, buyerTraitHint, pickLine, traitName } from '../i18n/dial
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
 import { OwnerAvatar, moodFor } from './OwnerAvatar';
+import { formatMoney, formatMoneyFull } from '../game/money';
 
 const PRICE_STEP_BP = 100;
 const ASK_STEP_BP = 50;
@@ -87,7 +86,7 @@ function Pricing({ state, project }: { state: GameState; project: Project }) {
               <span className="muted small price-quote">{tr.sales.noneLeft}</span>
             ) : (
               <span className="price-quote">
-                <strong>{formatTL(q.price)}</strong>
+                <strong>{formatMoney(q.price)}</strong>
                 <span className="muted small">{tr.sales.sellsIn(q.days)}</span>
               </span>
             )}
@@ -144,7 +143,7 @@ function Office({
           </button>
         </div>
         <span className="muted small">
-          {tr.sales.payroll(formatTL(officeMonthlyPayroll(office.agents)))}
+          {tr.sales.payroll(formatMoney(officeMonthlyPayroll(office.agents)))}
         </span>
       </div>
       <div className="office-row">
@@ -193,7 +192,7 @@ function BuyerTalkPanel({
   const unit = state.units[talk.unitId];
   const lines = buyerDialogue[n.trait];
   const seed = idNumber(talk.unitId) + n.patience;
-  const bid = formatTL(n.currentAsk);
+  const bid = formatMoney(n.currentAsk);
   const outcome = talk.lastOutcome;
   const line =
     outcome?.kind === 'counter'
@@ -245,11 +244,11 @@ function BuyerTalkPanel({
         <strong data-testid="buyer-bid">{bid}</strong>
       </div>
       {talk.lastAsk !== null && (
-        <p className="muted small">{tr.sales.lastAsk(formatTL(talk.lastAsk))}</p>
+        <p className="muted small">{tr.sales.lastAsk(formatMoney(talk.lastAsk))}</p>
       )}
       <label className="offer-label" htmlFor="ask-slider">
         <span className="muted small">{tr.sales.yourAsk}</span>
-        <strong data-testid="buyer-ask">{formatTLFull(ask)}</strong>
+        <strong data-testid="buyer-ask">{formatMoneyFull(ask)}</strong>
         <span className="muted small">{tr.sales.ofBid(formatPercentBp(bp))}</span>
       </label>
       <input
@@ -310,7 +309,7 @@ export function SalesPanel({ project }: { project: Project }) {
                 onClick={() => act({ type: 'openSalesOffice', projectId: project.id })}
               >
                 <Icon name="company" size={15} />{' '}
-                {tr.sales.openOffice(formatTL(salesOfficeCost(project.unitIds.length)))}
+                {tr.sales.openOffice(formatMoney(salesOfficeCost(project.unitIds.length)))}
               </button>
             </>
           ) : (
@@ -322,7 +321,7 @@ export function SalesPanel({ project }: { project: Project }) {
               data-testid="talk-result"
             >
               {result.kind === 'sold'
-                ? tr.sales.sold(formatTL(result.price), DEMAND.minDaysToSell)
+                ? tr.sales.sold(formatMoney(result.price), DEMAND.minDaysToSell)
                 : tr.sales.left}
             </p>
           )}

@@ -66,7 +66,7 @@ test('the map of Turkey: districts, a closed province opened in game, store pack
   await shot('arsalar-kadikoy');
 
   // All of Turkey, then a closed province.
-  await page.getByTestId('map-turkey').click();
+  await page.getByTestId('map-country').click();
   const turkey = page.getByRole('group', { name: 'Türkiye haritası: il seç' });
   await turkey.getByRole('button', { name: 'Bayburt' }).click();
   const card = page.getByTestId('province-card');

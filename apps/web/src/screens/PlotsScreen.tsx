@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { formatTL, surveyCost, type SurveyKind } from '@tycoon/economy';
+import { useMemo, useState } from 'react';
+import { surveyCost, type SurveyKind } from '@tycoon/economy';
 import {
-  PROVINCES,
   auctionTotal as auctionTotalOf,
+  countryProvinces,
   idNumber,
   marketDistrict,
   type GameState,
@@ -12,11 +12,14 @@ import { Icon, type IconName } from '../components/Icon';
 import { DevelopmentCard } from '../components/DevelopmentCard';
 import { DistrictPicker } from '../components/DistrictPicker';
 import { ProvinceCard } from '../components/ProvinceCard';
-import { TurkeyMap } from '../components/TurkeyMap';
+import { ProvinceMap } from '../components/ProvinceMap';
+import { useCountryMap } from '../game/maps';
+import { SCREEN_META } from './routes';
 import { NegotiationPanel } from '../components/NegotiationPanel';
 import { OwnerAvatar, moodFor } from '../components/OwnerAvatar';
 import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
+import { modelNote } from '../game/countries';
 import { byTurkishName, featuredDistricts, provinceStatus, type ProvinceStatus } from '../game/geo';
 import { formatArea, formatDistance, formatEmsal, formatPercentBp } from '../game/format';
 import {
@@ -28,9 +31,10 @@ import {
   sellerNow,
 } from '../game/plots';
 import { projectHash } from '../game/projects';
-import { auctionView, liraInput, suggestedBid } from '../game/rivalry';
+import { auctionView, suggestedBid } from '../game/rivalry';
 import { traitName } from '../i18n/dialogue.tr';
 import { tr } from '../i18n/tr';
+import { formatMoney, moneyInput, wholeUnits } from '../game/money';
 
 function soilText(plot: Plot): string {
   if (plot.survey === null) return tr.plots.noSurvey;
@@ -64,7 +68,7 @@ function AuctionBox({ state, plot }: { state: GameState; plot: Plot }) {
   const view = auctionView(state, plot);
   const [text, setText] = useState('');
   if (view === null) return null;
-  const typed = liraInput(text);
+  const typed = moneyInput(text);
   const amount = typed ?? suggestedBid(view);
   const tooLow = typed !== null && typed < view.minBid;
   const total = auctionTotalOf(amount);
@@ -92,14 +96,14 @@ function AuctionBox({ state, plot }: { state: GameState; plot: Plot }) {
             : text_.nobody}
         {' · '}
         {view.leader === null ? text_.opening : text_.leading}{' '}
-        <strong data-testid="auction-leading">{formatTL(view.leading)}</strong>
+        <strong data-testid="auction-leading">{formatMoney(view.leading)}</strong>
       </p>
       {view.leader !== 'player' && (
         <div className="auction-bid">
           <input
             inputMode="numeric"
             aria-label={text_.amount}
-            placeholder={(suggestedBid(view) / 100n).toString()}
+            placeholder={wholeUnits(view.minBid).toString()}
             value={text}
             onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, ''))}
             data-testid="auction-amount"
@@ -121,12 +125,12 @@ function AuctionBox({ state, plot }: { state: GameState; plot: Plot }) {
       )}
       <p className={`small ${tooLow || noCash ? 'bad' : 'muted'}`}>
         {tooLow
-          ? text_.minBid(formatTL(view.minBid))
+          ? text_.minBid(formatMoney(view.minBid))
           : noCash
             ? text_.noCash
             : view.lastDay
               ? text_.endsSoon
-              : text_.total(formatTL(total))}
+              : text_.total(formatMoney(total))}
       </p>
     </div>
   );
@@ -191,7 +195,7 @@ function PlotCard({
             {mine ? tr.plots.paid : rivalOwned ? tr.plots.rivalPrice : tr.plots.ask}
           </span>
           <strong>
-            {formatTL(
+            {formatMoney(
               mine
                 ? (plot.purchasePrice ?? 0n)
                 : rivalOwned
@@ -240,7 +244,7 @@ function PlotCard({
           {(['cheap', 'detailed'] as const).map((kind) => (
             <button key={kind} type="button" className="ghost" onClick={() => onSurvey(kind)}>
               {kind === 'cheap' ? tr.plots.surveyCheapShort : tr.plots.surveyDetailedShort}{' '}
-              <span className="muted">{formatTL(surveyCost(kind, plot.spec.areaM2))}</span>
+              <span className="muted">{formatMoney(surveyCost(kind, plot.spec.areaM2))}</span>
             </button>
           ))}
         </div>
@@ -304,11 +308,11 @@ function DistrictInfo({ state, districtId }: { state: GameState; districtId: str
       <dl className="rows">
         <div>
           <dt>{tr.market.landPrice}</dt>
-          <dd>{formatTL(district.landBasePricePerM2)}</dd>
+          <dd>{formatMoney(district.landBasePricePerM2)}</dd>
         </div>
         <div>
           <dt>{tr.market.pricePerM2(tr.unitType['2+1'])}</dt>
-          <dd>{formatTL(district.demand['2+1'].pricePerM2)}</dd>
+          <dd>{formatMoney(district.demand['2+1'].pricePerM2)}</dd>
         </div>
         <div>
           <dt>{tr.plots.demand}</dt>
@@ -330,25 +334,30 @@ function DistrictInfo({ state, districtId }: { state: GameState; districtId: str
 /** Plots shown at first; more on request, so a big province does not draw hundreds of cards. */
 const PAGE = 24;
 
-const PROVINCE_NAMES: Record<string, string> = Object.fromEntries(
-  PROVINCES.map((p) => [p.id, p.name]),
-);
-
 export function PlotsScreen() {
   const { state, act } = useGame();
+  const map = useCountryMap(state.country);
+  const provinces = useMemo(
+    () => [...countryProvinces(state.country)].sort(byTurkishName),
+    [state.country],
+  );
+  const names = useMemo(
+    () => Object.fromEntries(provinces.map((p) => [p.id, p.name])),
+    [provinces],
+  );
   const [province, setProvince] = useState(() => {
     const first = featuredDistricts(state)[0];
     return (
       (first === undefined ? null : state.districts[first]?.provinceId) ?? state.provinces.start
     );
   });
-  /** The map shows one province's districts, or all of Turkey (null). */
+  /** The map shows one province's districts, or the whole country (null). */
   const [focus, setFocus] = useState<string | null>(province);
   const [district, setDistrict] = useState<string | null>(null);
   const [dealPlot, setDealPlot] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
   const status: Record<string, ProvinceStatus> = Object.fromEntries(
-    PROVINCES.map((p) => [p.id, provinceStatus(state, p.id)]),
+    provinces.map((p) => [p.id, provinceStatus(state, p.id)]),
   );
   const open = status[province] !== 'locked';
   const districts = mapDistricts(state).filter((d) => state.districts[d.id]?.provinceId === focus);
@@ -383,7 +392,7 @@ export function PlotsScreen() {
       setFocus(p);
     }
   };
-  const provinceName = PROVINCE_NAMES[province] ?? '';
+  const provinceName = names[province] ?? '';
   return (
     <section className="screen" aria-labelledby="plots-title">
       <div className="screen-head">
@@ -409,45 +418,59 @@ export function PlotsScreen() {
                   type="button"
                   className={`chip${focus === null ? ' active' : ''}`}
                   onClick={() => setFocus(null)}
-                  data-testid="map-turkey"
+                  data-testid="map-country"
                 >
-                  {tr.plots.backToTurkey}
+                  {tr.world.countries[state.country]}
                 </button>
                 <select
                   aria-label={tr.plots.province}
                   value={province}
                   onChange={(e) => chooseProvince(e.target.value)}
                 >
-                  {[...PROVINCES].sort(byTurkishName).map((p) => (
+                  {provinces.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                       {status[p.id] === 'locked' ? ' 🔒' : ''}
                     </option>
                   ))}
                 </select>
+                {state.challenge === null && (
+                  <a
+                    className="chip world-link"
+                    href={SCREEN_META.world.hash}
+                    data-testid="open-world"
+                  >
+                    <Icon name="world" size={14} /> {tr.world.title}
+                  </a>
+                )}
               </div>
-              <TurkeyMap
-                status={status}
-                names={PROVINCE_NAMES}
-                label={
-                  focus === null
-                    ? tr.plots.mapLabel
-                    : tr.plots.provinceMapLabel(PROVINCE_NAMES[focus] ?? '')
-                }
-                selectedProvince={province}
-                onSelectProvince={chooseProvince}
-                focus={focus}
-                districts={districts}
-                selectedDistrict={district}
-                onSelectDistrict={(id) => chooseDistrict(id)}
-              />
+              {map === null ? (
+                <div className="province-map map-loading muted small">{tr.plots.mapLoading}</div>
+              ) : (
+                <ProvinceMap
+                  map={map}
+                  status={status}
+                  names={names}
+                  label={
+                    focus === null
+                      ? tr.plots.mapLabel(tr.world.countries[state.country])
+                      : tr.plots.provinceMapLabel(names[focus] ?? '')
+                  }
+                  selectedProvince={province}
+                  onSelectProvince={chooseProvince}
+                  focus={focus}
+                  districts={districts}
+                  selectedDistrict={district}
+                  onSelectDistrict={(id) => chooseDistrict(id)}
+                />
+              )}
               <p className="muted small map-note">
                 {open
                   ? tr.plots.showing(
                       plots.length,
                       district === null ? provinceName : (state.districts[district]?.name ?? ''),
                     )
-                  : tr.geo.modelNote}
+                  : modelNote(state.country)}
               </p>
             </div>
             {district !== null && <DistrictInfo state={state} districtId={district} />}

@@ -12,7 +12,6 @@ import {
   TARGET_BUYERS,
   UNIT_TYPES,
   buildableAreaM2,
-  formatTL,
   sgkPremium,
   type Amenity,
   type UnitType,
@@ -41,6 +40,7 @@ import {
 import { tr } from '../i18n/tr';
 import { BuildingArt } from './BuildingArt';
 import { Icon, type IconName } from './Icon';
+import { formatMoney } from '../game/money';
 
 function ChoiceRow<T extends string>({
   label,
@@ -193,7 +193,7 @@ function DesignForm({ state, plot }: { state: GameState; plot: Plot }) {
                 </div>
                 <span className="small muted">
                   {row !== undefined && row.forSale > 0
-                    ? tr.design.avgPrice(formatTL(row.averagePrice))
+                    ? tr.design.avgPrice(formatMoney(row.averagePrice))
                     : ' '}
                 </span>
               </div>
@@ -272,8 +272,12 @@ function DesignForm({ state, plot }: { state: GameState; plot: Plot }) {
           </p>
         )}
         <dl className="rows preview-rows">
-          <PreviewRow label={tr.design.cost} id="cost" value={formatTL(preview.cost)} />
-          <PreviewRow label={tr.design.sgk} id="sgk" value={formatTL(sgkPremium(preview.cost))} />
+          <PreviewRow label={tr.design.cost} id="cost" value={formatMoney(preview.cost)} />
+          <PreviewRow
+            label={tr.design.sgk}
+            id="sgk"
+            value={formatMoney(sgkPremium(preview.cost))}
+          />
           <PreviewRow
             label={tr.design.duration}
             id="duration"
@@ -281,7 +285,11 @@ function DesignForm({ state, plot }: { state: GameState; plot: Plot }) {
               dayNumber(state, state.nowMs + preview.durationDays * state.msPerGameDay),
             )}`}
           />
-          <PreviewRow label={tr.design.netRevenue} id="net" value={formatTL(preview.netRevenue)} />
+          <PreviewRow
+            label={tr.design.netRevenue}
+            id="net"
+            value={formatMoney(preview.netRevenue)}
+          />
           <PreviewRow
             label={tr.design.sellOut}
             id="sellout"
@@ -296,22 +304,22 @@ function DesignForm({ state, plot }: { state: GameState; plot: Plot }) {
           <PreviewRow
             label={tr.design.landCost}
             id="land"
-            value={formatTL(plot.purchasePrice ?? 0n)}
+            value={formatMoney(plot.purchasePrice ?? 0n)}
           />
           <PreviewRow
             label={tr.design.profit}
             id="profit"
-            value={formatTL(preview.profit)}
+            value={formatMoney(preview.profit)}
             tone={preview.profit >= 0n ? 'good' : 'bad'}
           />
           <PreviewRow
             label={tr.design.profitAfterTax}
             id="after-tax"
-            value={formatTL(preview.profitAfterTax)}
+            value={formatMoney(preview.profitAfterTax)}
             tone={preview.profitAfterTax >= 0n ? 'good strong' : 'bad strong'}
           />
           {design.saleMode === 'hold' && (
-            <PreviewRow label={tr.design.rent} id="rent" value={formatTL(preview.monthlyRent)} />
+            <PreviewRow label={tr.design.rent} id="rent" value={formatMoney(preview.monthlyRent)} />
           )}
         </dl>
         <div className="risks">

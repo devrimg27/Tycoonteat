@@ -13,7 +13,6 @@ import {
   SANCTIONS,
   annualYieldBp,
   detectionChanceBp,
-  formatTL,
   investmentPaybackDays,
   siteRule,
   tierKinds,
@@ -43,6 +42,7 @@ import { useGame } from '../game/GameContext';
 import { formatCount, formatPercentBp } from '../game/format';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
+import { formatMoney } from '../game/money';
 
 /** Whole game days until a facility opens (0 once open). */
 export function daysToOpen(state: Pick<GameState, 'nowMs' | 'msPerGameDay'>, f: Facility): number {
@@ -138,11 +138,11 @@ function FacilityCard({ kind, unlocked }: { kind: InvestmentKind; unlocked: bool
       <dl className="mini-stats">
         <div>
           <dt>{tr.investments.cost}</dt>
-          <dd>{formatTL(quote.cost)}</dd>
+          <dd>{formatMoney(quote.cost)}</dd>
         </div>
         <div>
           <dt>{tr.investments.monthly}</dt>
-          <dd className="good">{formatTL(quote.monthlyIncome)}</dd>
+          <dd className="good">{formatMoney(quote.monthlyIncome)}</dd>
         </div>
         <div>
           <dt>{tr.investments.payback}</dt>
@@ -242,7 +242,7 @@ function ProtestCard({ facility }: { facility: Facility }) {
         <Icon name="alert" size={14} /> {t.open(whoText(protest.villagers), name, district)}
       </strong>
       <p className="small">
-        {t.openText(daysUntil(state, protest.dueAtMs), formatTL(protest.settlement))}
+        {t.openText(daysUntil(state, protest.dueAtMs), formatMoney(protest.settlement))}
       </p>
       <div className="protest-options">
         {options.map((o) => (
@@ -256,7 +256,7 @@ function ProtestCard({ facility }: { facility: Facility }) {
               }
               data-testid={`answer-${o.answer}`}
             >
-              {o.title} · {formatTL(quote[o.answer])}
+              {o.title} · {formatMoney(quote[o.answer])}
             </button>
             <p className="muted small">{o.text}</p>
           </div>
@@ -326,7 +326,7 @@ function BanCard() {
             onClick={() => void act({ type: 'appealBan' })}
             data-testid="ban-appeal"
           >
-            {t.appeal} · {formatTL(fee)}
+            {t.appeal} · {formatMoney(fee)}
           </button>
           <p className="muted small">
             {appealUsed ? t.used : t.appealText(formatPercentBp(SANCTIONS.appealWinBp))}
@@ -340,7 +340,7 @@ function BanCard() {
             onClick={() => void act({ type: 'compensateBan' })}
             data-testid="ban-compensate"
           >
-            {t.compensate} · {formatTL(cost)}
+            {t.compensate} · {formatMoney(cost)}
           </button>
           <p className="muted small">
             {compensationUsed
@@ -358,7 +358,7 @@ export function facilityLine(state: GameState, f: Facility): string {
   const name = tr.investments.kinds[f.kind];
   const district = districtLabel(state, f.districtId);
   if (f.status === 'open')
-    return tr.investments.runningAt(name, district, formatTL(f.monthlyIncome));
+    return tr.investments.runningAt(name, district, formatMoney(f.monthlyIncome));
   if (f.status === 'sealed') {
     return tr.investments.sealed(name, district, daysUntil(state, f.sealedUntilMs ?? state.nowMs));
   }
@@ -385,7 +385,7 @@ function NextTierCard() {
       ok: check.reputationOk,
       text: tr.investments.needReputation(formatPercentBp(check.minReputationBp)),
     },
-    { ok: check.cashOk, text: tr.investments.needCash(formatTL(check.fee)) },
+    { ok: check.cashOk, text: tr.investments.needCash(formatMoney(check.fee)) },
   ];
   const ready = needs.every((n) => n.ok);
   return (
@@ -409,7 +409,7 @@ function NextTierCard() {
         disabled={!ready}
         onClick={() => void act({ type: 'openTier', tier: check.tier })}
       >
-        {tr.investments.openTier} · {formatTL(check.fee)}
+        {tr.investments.openTier} · {formatMoney(check.fee)}
       </button>
     </article>
   );
@@ -427,12 +427,12 @@ function YourFacilities() {
         <div>
           <dt>{tr.investments.totalMonthly}</dt>
           <dd className="good" data-testid="facilities-monthly">
-            {formatTL(facilitiesMonthlyIncome(state))}
+            {formatMoney(facilitiesMonthlyIncome(state))}
           </dd>
         </div>
         <div>
           <dt>{tr.investments.totalValue}</dt>
-          <dd>{formatTL(facilitiesValue(state))}</dd>
+          <dd>{formatMoney(facilitiesValue(state))}</dd>
         </div>
       </dl>
       {list.length === 0 ? (

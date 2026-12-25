@@ -7,6 +7,7 @@ import { findProvince, provinceQuote } from '@tycoon/game-core';
 import { useGame } from '../game/GameContext';
 import { formatCount, formatPercentBp } from '../game/format';
 import { provinceStatus } from '../game/geo';
+import { formatMoney } from '../game/money';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
 
@@ -40,11 +41,11 @@ export function ProvinceCard({
       </header>
       <dl className="rows">
         <div>
-          <dt>{tr.geo.population}</dt>
+          <dt>{province.region === null ? tr.world.population : tr.geo.population}</dt>
           <dd>{formatCount(province.population)}</dd>
         </div>
         <div>
-          <dt>{tr.geo.districts}</dt>
+          <dt>{province.region === null ? tr.world.towns : tr.geo.districts}</dt>
           <dd>{province.districtIds.length}</dd>
         </div>
         {province.villages > 0 && (
@@ -57,10 +58,12 @@ export function ProvinceCard({
           <dt>{tr.geo.rail}</dt>
           <dd>{province.rail ? tr.geo.yes : tr.geo.no}</dd>
         </div>
-        <div>
-          <dt>{tr.geo.region}</dt>
-          <dd>{tr.geo.regions[province.region]}</dd>
-        </div>
+        {province.region !== null && (
+          <div>
+            <dt>{tr.geo.region}</dt>
+            <dd>{tr.geo.regions[province.region]}</dd>
+          </div>
+        )}
       </dl>
       {status === 'locked' ? (
         <>
@@ -72,9 +75,9 @@ export function ProvinceCard({
               onClick={() => act({ type: 'unlockProvince', provinceId: province.id })}
               data-testid="unlock-province"
             >
-              {tr.geo.openWithCash(formatTL(quote.price))}
+              {tr.geo.openWithCash(formatMoney(quote.price))}
             </button>
-            {product !== undefined && slot === 'main' && (
+            {product !== undefined && slot !== 'challenge' && (
               <a className="button" href={`#/magaza/il/${province.id}`} data-testid="buy-province">
                 <span className="gold-coin" aria-hidden="true" />
                 {tr.geo.buyInStore(formatTL(product.priceKurus))}

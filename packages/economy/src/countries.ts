@@ -20,7 +20,16 @@ import {
 } from './economy.config';
 import type { MarketPrices } from './exchange';
 import { stepValue, type ProvinceSize } from './geo';
-import { applyBp, formatMoneyCompact, formatTL, maxMoney, mulDiv, type Kurus } from './money';
+import {
+  applyBp,
+  formatMoneyCompact,
+  formatMoneyFull,
+  formatTL,
+  formatTLFull,
+  maxMoney,
+  mulDiv,
+  type Kurus,
+} from './money';
 import { assertInt } from './validate';
 
 export type AbroadCountry = (typeof ABROAD_COUNTRIES)[number];
@@ -83,6 +92,25 @@ export function currencyUnits(country: AbroadCountry, amount: bigint): bigint {
 export function formatMoneyOf(country: CountryId, amount: bigint): string {
   if (country === HOME_COUNTRY) return formatTL(amount);
   return formatMoneyCompact(currencyUnits(country, amount), currencyOf(country).symbol, 1n);
+}
+
+/** The same without shortening: "₺1.840.000", "$43.300". */
+export function formatMoneyFullOf(country: CountryId, amount: bigint): string {
+  if (country === HOME_COUNTRY) return formatTLFull(amount);
+  return formatMoneyFull(currencyUnits(country, amount), currencyOf(country).symbol, 1n);
+}
+
+/** The smallest amount in a country's books that is at least `units` whole units of its money. */
+export function fromUnits(country: CountryId, units: bigint): bigint {
+  if (country === HOME_COUNTRY) return units * 100n;
+  return (units * referenceRate(country) + 999_999n) / 1_000_000n;
+}
+
+/** The fewest whole units of a country's money that cover an amount in its books. */
+export function coveringUnits(country: CountryId, amount: bigint): bigint {
+  if (country === HOME_COUNTRY) return (amount + 99n) / 100n;
+  const rate = referenceRate(country);
+  return (amount * 1_000_000n + rate - 1n) / rate;
 }
 
 export interface TransferQuote {

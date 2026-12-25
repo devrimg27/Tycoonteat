@@ -18,6 +18,7 @@ import type {
   LuxurySetId,
   SetEffect,
   CosmeticId,
+  CountryId,
   EventKind,
   ImprovementKind,
   ProvinceSize,
@@ -175,12 +176,12 @@ export const tr = {
     negotiate: 'Pazarlık et',
     refusing: (days: number) => `Görüşmüyor (${days} gün)`,
     floorForLandTag: (share: string) => `Kat karşılığı ${share}`,
-    mapLabel: 'Türkiye haritası: il seç',
+    mapLabel: (country: string) => `${country} haritası: il seç`,
+    mapLoading: 'Harita yükleniyor…',
     provinceMapLabel: (province: string) => `${province} haritası: ilçe seç`,
     showing: (n: number, district: string) => `${district} · ${n} arsa`,
     moreTitle: (shown: number, total: number) => `${shown} / ${total} arsa gösteriliyor`,
     more: 'Daha fazla göster',
-    backToTurkey: 'Türkiye',
     district: 'İlçe',
     otherDistricts: 'Diğer ilçeler…',
     province: 'İl',
@@ -733,6 +734,8 @@ export const tr = {
       insurance: 'Sigorta primleri (DASK, şantiye)',
       insurance_payout: 'Sigorta ödemeleri',
       luxury: 'Lüks eşya alımı',
+      country_open: 'Ülke açılışları',
+      transfer: 'Ülkeler arası para transferi',
     } satisfies Record<CashFlow, string>,
     expenses: {
       agents: 'Satış danışmanları',
@@ -1134,6 +1137,12 @@ export const tr = {
       `Holding kuruldu (${stars}. yıldız)! Eski şirketin ${worth} servetle kapandı; yeni şirketin ₺10 Mn ile başlıyor.`,
     seasonPass: (season: number) =>
       `Sezon ${season} Kartı açıldı: ulaştığın seviyelerin kart ödülleri hesabına geçti.`,
+    countryOpened: (country: string, paid: string | null) =>
+      paid === null
+        ? `${country} açıldı: başkentinde ilk şuben hazır. Kasası boş, Dünya ekranından para gönder.`
+        : `${country} açıldı (${paid}): başkentinde ilk şuben hazır. Kasası boş, Dünya ekranından para gönder.`,
+    moneySent: (country: string, amount: string) => `${country} şubesine ${amount} gönderildi.`,
+    moneyReceived: (country: string, amount: string) => `${country} kasasından ${amount} geldi.`,
     provinceOpened: (province: string, paid: string | null) =>
       paid === null
         ? `${province} artık senin pazarın: ilçeleri ve arsaları açıldı.`
@@ -1426,6 +1435,80 @@ export const tr = {
       closed === 0 ? 'Bölgenin bütün illeri açık.' : `${closed} kapalı ili birden açar`,
     allOpen: 'Bu büyüklükte kapalı il kalmadı.',
   },
+  world: {
+    title: 'Dünya',
+    countries: {
+      tr: 'Türkiye',
+      us: 'ABD',
+      cn: 'Çin',
+      de: 'Almanya',
+      jp: 'Japonya',
+      in: 'Hindistan',
+      gb: 'İngiltere',
+      fr: 'Fransa',
+      it: 'İtalya',
+      ca: 'Kanada',
+      br: 'Brezilya',
+      ru: 'Rusya',
+      es: 'İspanya',
+    } satisfies Record<CountryId, string>,
+    intro: 'Her ülkenin kendi kasası, kendi parası ve kendi işleri vardır.',
+    here: 'Buradasın',
+    capital: 'Başkent',
+    provinces: 'İl / eyalet',
+    towns: 'Büyük şehir',
+    population: 'Şehir nüfusu',
+    rate: 'Kur',
+    worth: 'Buradaki servetin',
+    branches: 'Yurt dışı şubeler',
+    dailyProfit: 'Günlük kâr',
+    mapOf: (country: string) => `${country} haritası`,
+    followsEuro: 'Parası euro: kuru Piyasa’daki euroyla birlikte değişir.',
+    followsDollar: 'Kuru Piyasa’daki dolarla birlikte değişir.',
+    goTo: (country: string) => `Bu ülkede oyna: ${country}`,
+    backHome: 'Türkiye’ye dön',
+    ownCash: 'Üstteki nakit bu ülkenin kasasıdır.',
+    emptyCash: (symbol: string) =>
+      `Ülke başkentiyle açılır, diğer illeri sonra tek tek açarsın. Kasası (${symbol}) boş başlar: iş yapmak için buradan para göndermen gerekir.`,
+    confirm: (country: string, price: string) =>
+      `${country} için kasandan ${price} çıkacak. Bu para şubenin kasasına girmez ve geri alınmaz.`,
+    confirmYes: 'Evet, ülkeyi aç',
+    cancel: 'Vazgeç',
+    openFromHome:
+      'Oyun parasıyla ülke açmak için önce Türkiye’ye dön: bedel oradaki kasadan ödenir.',
+    priceNote:
+      'Fiyat şirketinin son 12 aylık günlük ortalama kârına göre değişir ve her yeni ülkede en düşük fiyat iki katına çıkar.',
+    marketClosed:
+      'Döviz, borsa ve ihaleler Türkiye’den yönetilir. Bu ülkede yalnızca konut piyasası var.',
+    tasksClosed: 'Görevler, sezon, koleksiyon ve başarımlar Türkiye’deki ana oyununda.',
+    storeTitle: 'Yeni ülke',
+    storeAbroad:
+      'Güçlendirmeler, altın, reklamlar ve Sezon Kartı Türkiye’deki ana oyununa aittir. Buradan bu ülkenin illerini ve yeni ülke açabilirsin.',
+    pack: 'Ülke paketi',
+    packText:
+      'Seçtiğin bir ülkeyi başkentiyle açar; itibar şartı yoktur. Kasası boş başlar, içinde oyun parası yoktur.',
+    chooseCountry: 'Açılacak ülke',
+    allOpen: 'Bütün ülkeler açık.',
+    provincePackText: (country: string) => `${country} içinde seçtiğin bir il`,
+    modelNote:
+      'Şehir nüfusları GeoNames verisidir. Arsa ve konut fiyatları nüfustan modellenir, gerçek ilan fiyatı değildir.',
+    sources:
+      'Haritalar: Natural Earth. Şehirler ve nüfuslar: GeoNames (CC BY 4.0). Dolar ve euro canlı oyun piyasasını izler, diğer paralar dolara göre sabittir.',
+    transfer: {
+      title: 'Para gönder',
+      to: 'Alan ülke',
+      amount: (symbol: string) => `Tutar (${symbol})`,
+      all: 'Tümü',
+      max: (amount: string) => `En fazla ${amount}`,
+      min: (amount: string) => `En az ${amount} gönderilebilir.`,
+      fee: (pct: string) => `Banka kesintisi (${pct})`,
+      received: 'Karşı kasaya girecek',
+      send: 'Gönder',
+      done: (country: string, amount: string) =>
+        amount === '' ? `Para ${country} kasasına geçti.` : `${country} kasasına ${amount} geçti.`,
+      note: 'Önizlemedir: transfer sunucuda o anki kurdan yapılır.',
+    },
+  },
   store: {
     title: 'Mağaza',
     gold: 'Altın',
@@ -1560,8 +1643,10 @@ export const tr = {
     LOW_REPUTATION: 'İhaleye girmek için itibarın yetersiz.',
     PROVINCE_CLOSED: 'Bu ihale henüz açmadığın bir ilde. Önce ili aç.',
     UNKNOWN_PROVINCE: 'Böyle bir il yok.',
-    BAD_TARGET: 'Bu paketle bu il açılamaz.',
+    BAD_TARGET: 'Bu paketle burası açılamaz.',
     ALREADY_BID: 'Bu ihaleye zaten teklif verdin.',
+    NOT_OPENED: 'Bu ülke henüz açılmadı.',
+    BACKS_LOANS: 'Bu ülkedeki kredine karşılık duran para başka ülkeye gönderilemez.',
     NOT_JOINED: 'Bu haftanın yarışmasına katılmadın.',
     MAIN_GAME_ONLY: 'Bu işlem yalnızca ana oyunda yapılabilir.',
     INSUFFICIENT_GOLD: 'Yeterli altının yok.',
@@ -1691,7 +1776,7 @@ export const tr = {
       keeps:
         'Kalanlar: açtığın iller, altın ve boostlar, görünümler, sezon ve görevler, Ar-Ge ağacı, koleksiyon ve başarımlar. Gidenler: arsalar, projeler, daireler, krediler, yöneticiler ve büyük yatırımlar.',
       blockers: {
-        challenge: 'Yarışma oyununda holding kurulamaz.',
+        side_game: 'Holding yalnızca Türkiye’deki ana oyunda kurulur.',
         max_stars: 'Bütün yıldızları topladın.',
         net_worth: 'Servetin henüz eşiğe ulaşmadı (lüks eşyalar sayılmaz).',
         holdings: 'Önce piyasadaki döviz, emtia ve hisselerini sat.',

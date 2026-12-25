@@ -90,6 +90,41 @@ describe('Mağaza', () => {
     expect(screen.getByText(tr.store.fair)).toBeTruthy();
   });
 
+  it('opens a bought country, then a bought province there from inside it', async () => {
+    const tokens = new Map([
+      ['tok-country', 'country'],
+      ['tok-province_large', 'province_large'],
+    ]);
+    const server = memoryServer(3, 1_000, (s) => s, tokens);
+    renderStore(server, fakeStore());
+    const pack = await screen.findByTestId('pack-country');
+    fireEvent.change(within(pack).getByRole('combobox'), { target: { value: 'fr' } });
+    const buy = within(pack).getByTestId('buy-country') as HTMLButtonElement;
+    await waitFor(() => expect(buy.disabled).toBe(false));
+    fireEvent.click(buy);
+    await screen.findByText('Ülke paketi hesabına geçti.');
+    const game = server.games.get('a1')!;
+    expect(Object.keys(game.state.abroad)).toEqual(['fr']);
+
+    act(() => {
+      window.location.hash = '#/dunya';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    fireEvent.click(await screen.findByTestId('pick-fr'));
+    fireEvent.click(screen.getByTestId('go-country'));
+    await screen.findByTestId('country-banner');
+    act(() => {
+      window.location.hash = '#/magaza';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    const large = (await screen.findByTestId('buy-province_large')) as HTMLButtonElement;
+    await waitFor(() => expect(large.disabled).toBe(false));
+    fireEvent.click(large);
+    await screen.findByText(/hesabına geçti/);
+    expect(game.abroad!.fr!.state.provinces.unlocked).toHaveLength(2);
+    expect(game.state.provinces.unlocked).toEqual(['istanbul']);
+  });
+
   it('says so when the server has no store', async () => {
     renderStore(memoryServer(), fakeStore());
     expect((await screen.findByTestId('store-off')).textContent).toContain(tr.store.storeOff);

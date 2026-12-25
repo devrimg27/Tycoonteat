@@ -1,10 +1,12 @@
-import { formatTL, formatUSD } from '@tycoon/economy';
+import { formatUSD } from '@tycoon/economy';
 import { useMemo } from 'react';
-import { activeBoosts, gameDay, netWorthUsdCents, unreadMessages } from '@tycoon/game-core';
+import { activeBoosts, gameDay, unreadMessages } from '@tycoon/game-core';
 import { useBoard } from '../game/boards';
 import { useGame } from '../game/GameContext';
 import { RICH_LIST_MS, loadChallenge, loadRichList, myEntry } from '../screens/RichListScreen';
 import { formatCount, formatPercentBp } from '../game/format';
+import { formatMoney, moneySymbol, worthUsdCents } from '../game/money';
+import type { Slot } from '../game/api';
 import { tr } from '../i18n/tr';
 import { SCREEN_META } from '../screens/routes';
 import { BossAvatar } from './Avatar';
@@ -29,7 +31,7 @@ function Stat({
   return (
     <div className={`stat tone-${tone}${coin ? ' stat-cash' : ''}`}>
       <span className="stat-icon" aria-hidden={coin}>
-        {coin ? '₺' : <Icon name={icon} size={16} />}
+        {coin ? moneySymbol() : <Icon name={icon} size={16} />}
       </span>
       <div className="stat-text">
         <dt>{label}</dt>
@@ -40,7 +42,7 @@ function Stat({
 }
 
 /** The company's place: on the rich list, or on this week's board in the challenge. */
-function useRank(slot: 'main' | 'challenge'): number | null {
+function useRank(slot: Slot): number | null {
   const rich = useBoard(loadRichList, RICH_LIST_MS);
   const challenge = useBoard(loadChallenge, RICH_LIST_MS);
   if (slot === 'challenge') {
@@ -64,7 +66,7 @@ export function TopBar({
   // Net worth reads cash, plots, projects, units, districts, loans (interest by whole days),
   // holdings, shares and contracts; the state is new on every sync but these change less often.
   const worthUsd = useMemo(
-    () => netWorthUsdCents(state),
+    () => worthUsdCents(state),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       state.cash,
@@ -78,6 +80,7 @@ export function TopBar({
       state.stocks,
       state.shares,
       state.contracts,
+      state.abroad,
       day,
     ],
   );
@@ -116,7 +119,7 @@ export function TopBar({
         <Stat
           icon="cash"
           label={tr.top.cash}
-          value={formatTL(state.cash)}
+          value={formatMoney(state.cash)}
           testId="cash"
           tone="green"
           coin

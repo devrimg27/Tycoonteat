@@ -1,10 +1,10 @@
 /**
- * Map of Turkey from real province boundaries. Provinces are coloured by status (start, opened,
+ * Map of a country from real province boundaries. Provinces are coloured by status (start, opened,
  * closed) and can be tapped; with `focus` the map zooms into one province and shows its districts
  * as markers, with the company's plots and sites on them.
  */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { PROVINCE_OUTLINES, TURKEY_VIEWBOX } from '../assets/map/turkey';
+import type { CountryMap } from '../assets/map/types';
 import { districtPoints, provinceBox, type ProvinceStatus } from '../game/geo';
 
 export interface MapDistrict {
@@ -18,7 +18,8 @@ export interface MapDistrict {
   activeSites: number;
 }
 
-export interface TurkeyMapProps {
+export interface ProvinceMapProps {
+  map: CountryMap;
   /** Status of every province; missing ids count as closed. */
   status: Readonly<Record<string, ProvinceStatus>>;
   /** Accessible name of the map. */
@@ -62,7 +63,8 @@ function onEnter(event: KeyboardEvent, action: () => void) {
   }
 }
 
-export function TurkeyMap({
+export function ProvinceMap({
+  map,
   status,
   label,
   names,
@@ -72,10 +74,10 @@ export function TurkeyMap({
   districts = [],
   selectedDistrict = null,
   onSelectDistrict,
-}: TurkeyMapProps) {
-  const box = focus === null ? TURKEY_VIEWBOX : provinceBox(focus);
+}: ProvinceMapProps) {
+  const box = focus === null ? map.viewBox : provinceBox(map, focus);
   // Strokes follow the zoom so borders look the same at any scale.
-  const scale = box.width / TURKEY_VIEWBOX.width;
+  const scale = box.width / map.viewBox.width;
   const svg = useRef<SVGSVGElement>(null);
   /** Map units per screen pixel: markers and labels keep their size on screen at any zoom. */
   const px = box.width / useWidth(svg);
@@ -88,15 +90,16 @@ export function TurkeyMap({
     return d.ownedPlots > 0 || d.activeSites > 0 ? 1 : 0;
   };
   const points =
-    focus === null ? [] : districtPoints(focus).sort((a, b) => rank(a.id) - rank(b.id));
+    focus === null ? [] : districtPoints(map, focus).sort((a, b) => rank(a.id) - rank(b.id));
   return (
     <svg
       ref={svg}
-      className={`turkey-map${focus === null ? '' : ' zoomed'}`}
+      className={`province-map${focus === null ? '' : ' zoomed'}`}
       viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
       role="group"
       aria-label={label}
       preserveAspectRatio="xMidYMid meet"
+      style={focus === null ? { aspectRatio: `${box.width} / ${box.height}` } : undefined}
     >
       <rect
         x={box.x}
@@ -106,7 +109,21 @@ export function TurkeyMap({
         className="map-sea"
         aria-hidden="true"
       />
-      {PROVINCE_OUTLINES.map(([id, path, lx, ly]) => {
+      {focus === null &&
+        map.insets.map(([x, y, width, height]) => (
+          <rect
+            key={`${x}-${y}`}
+            x={x}
+            y={y}
+            width={width}
+            height={height}
+            rx={8}
+            strokeWidth={px}
+            className="map-inset"
+            aria-hidden="true"
+          />
+        ))}
+      {map.outlines.map(([id, path, lx, ly]) => {
         const state = status[id] ?? 'locked';
         const selected = selectedProvince === id;
         const dimmed = focus !== null && focus !== id;
@@ -164,8 +181,9 @@ export function TurkeyMap({
         );
       })}
       {focus === null &&
-        PROVINCE_OUTLINES.filter(([id]) => selectedProvince === id || status[id] === 'start').map(
-          ([id, , lx, ly]) => (
+        map.outlines
+          .filter(([id]) => selectedProvince === id || status[id] === 'start')
+          .map(([id, , lx, ly]) => (
             <text
               key={`label-${id}`}
               x={lx}
@@ -177,8 +195,7 @@ export function TurkeyMap({
             >
               {names[id]}
             </text>
-          ),
-        )}
+          ))}
     </svg>
   );
 }

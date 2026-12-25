@@ -26,9 +26,17 @@ import { memorySave, memoryServer, memoryStorage, memoryTokens } from '../test/m
 
 const KEY = 'tycoon.preview.v1';
 
+interface KeptGame {
+  json: string;
+  version: number;
+  savedAt: number;
+}
+
 interface Kept {
-  main: { json: string; version: number; savedAt: number };
-  challenge?: { json: string; version: number; savedAt: number };
+  main: KeptGame;
+  challenge?: KeptGame;
+  /** The games of the countries abroad, by country. */
+  abroad?: Record<string, KeptGame>;
   prices: Record<string, string>;
   stockPrices: Record<string, string>;
   positions: Record<string, string>;
@@ -59,17 +67,19 @@ if (kept !== null) {
     g.version = kept.main.version;
     g.savedAt = kept.main.savedAt;
     g.importOpen = false;
-    if (kept.challenge !== undefined) {
-      g.challenge = {
-        state: loadGame(kept.challenge.json),
-        version: kept.challenge.version,
-        savedAt: kept.challenge.savedAt,
-        importOpen: false,
-        email: null,
-        password: null,
-        keys: new Map(),
-      };
-    }
+    const game = (k: KeptGame) => ({
+      state: loadGame(k.json),
+      version: k.version,
+      savedAt: k.savedAt,
+      importOpen: false,
+      email: null,
+      password: null,
+      keys: new Map<string, number>(),
+    });
+    if (kept.challenge !== undefined) g.challenge = game(kept.challenge);
+    g.abroad = Object.fromEntries(
+      Object.entries(kept.abroad ?? {}).map(([country, k]) => [country, game(k)]),
+    );
     for (const [k, v] of Object.entries(kept.prices))
       (server.prices as Record<string, bigint>)[k] = BigInt(v);
     for (const [k, v] of Object.entries(kept.stockPrices))
@@ -86,19 +96,21 @@ function keep(): void {
   const g = must(server.games.get(id), 'game');
   const strings = (o: Record<string, bigint>) =>
     Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.toString()]));
+  const game = (of: { state: typeof g.state; version: number; savedAt: number }): KeptGame => ({
+    json: saveGame(of.state),
+    version: of.version,
+    savedAt: of.savedAt,
+  });
   const value: Kept = {
-    main: { json: saveGame(g.state), version: g.version, savedAt: g.savedAt },
+    main: game(g),
+    abroad: Object.fromEntries(
+      Object.entries(g.abroad ?? {}).map(([country, branch]) => [country, game(branch)]),
+    ),
     prices: strings(server.prices),
     stockPrices: strings(server.stockPrices),
     positions: strings(Object.fromEntries(server.positions.get(id) ?? new Map())),
   };
-  if (g.challenge !== undefined) {
-    value.challenge = {
-      json: saveGame(g.challenge.state),
-      version: g.challenge.version,
-      savedAt: g.challenge.savedAt,
-    };
-  }
+  if (g.challenge !== undefined) value.challenge = game(g.challenge);
   try {
     localStorage.setItem(KEY, JSON.stringify(value));
   } catch {

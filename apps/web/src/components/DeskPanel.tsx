@@ -2,7 +2,7 @@
  * Projeler → İş masası: private clients' orders at a fixed price with a due date, and the private
  * jobs being built. Accepting pays the cost now; the client pays on delivery.
  */
-import { DESK, formatTL } from '@tycoon/economy';
+import { DESK } from '@tycoon/economy';
 import { deskView, ownMaterialSavingBp, type OrderView } from '../game/desk';
 import { useGame } from '../game/GameContext';
 import { formatChangeBp } from '../game/exchange';
@@ -11,6 +11,7 @@ import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
 import { RunningContracts } from './RunningContracts';
 import { districtName } from './TendersView';
+import { formatMoney } from '../game/money';
 
 function OrderCard({ order, full }: { order: OrderView; full: boolean }) {
   const { act } = useGame();
@@ -31,11 +32,11 @@ function OrderCard({ order, full }: { order: OrderView; full: boolean }) {
         </div>
         <div>
           <dt>{tr.stateWork.cost}</dt>
-          <dd>{formatTL(order.cost)}</dd>
+          <dd>{formatMoney(order.cost)}</dd>
         </div>
         <div>
           <dt>{text.price}</dt>
-          <dd>{formatTL(order.price)}</dd>
+          <dd>{formatMoney(order.price)}</dd>
         </div>
         <div>
           <dt>{tr.stateWork.profit}</dt>
@@ -43,7 +44,7 @@ function OrderCard({ order, full }: { order: OrderView; full: boolean }) {
         </div>
         <div>
           <dt>{text.bonus}</dt>
-          <dd className="good">+{formatTL(order.bonus)}</dd>
+          <dd className="good">+{formatMoney(order.bonus)}</dd>
         </div>
       </dl>
       {!order.affordable && <p className="small bad">{tr.stateWork.noCash}</p>}

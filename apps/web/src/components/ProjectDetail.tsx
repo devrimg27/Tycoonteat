@@ -3,7 +3,7 @@
  * actions the player can take on them (sell, rent, repair or disclose a defect).
  */
 import { useState } from 'react';
-import { BP_ONE, SPEED_UP, formatTL, goldSpeedUpCost, type SiteEventKind } from '@tycoon/economy';
+import { BP_ONE, SPEED_UP, goldSpeedUpCost, type SiteEventKind } from '@tycoon/economy';
 import {
   goldSpeedUpMaxDays,
   buildingDamage,
@@ -37,6 +37,7 @@ import { SCREEN_META } from '../screens/routes';
 import { BuildingArt } from './BuildingArt';
 import { Icon, type IconName } from './Icon';
 import { SalesPanel } from './SalesPanel';
+import { formatMoney } from '../game/money';
 
 const EVENT_ICON: Record<SiteEventKind, IconName> = {
   rebar_jump: 'cash',
@@ -102,7 +103,7 @@ export function leaseText(state: GameState, unit: Unit): string {
   if (lease.startMs > state.nowMs) {
     return tr.detail.searching(Math.ceil((lease.startMs - state.nowMs) / state.msPerGameDay));
   }
-  return tr.detail.rentedAt(formatTL(lease.askedRent), Math.floor(lease.occupancyBp / 100));
+  return tr.detail.rentedAt(formatMoney(lease.askedRent), Math.floor(lease.occupancyBp / 100));
 }
 
 /** The rent bar of a project's units: a rent level, an example quote and a bulk update. */
@@ -141,7 +142,7 @@ function RentBar({
       {quote !== null && (
         <span className="small muted" data-testid="rent-preview">
           {tr.detail.rentPreview(
-            formatTL(quote.askedRent),
+            formatMoney(quote.askedRent),
             Math.floor(quote.occupancyBp / 100),
             quote.vacancyDays,
           )}
@@ -202,7 +203,7 @@ function UnitRow({
           <span className="tag tag-red">{tr.detail.complaintDone}</span>
         )}
       </td>
-      <td className="num">{amount === null ? '—' : formatTL(amount)}</td>
+      <td className="num">{amount === null ? '—' : formatMoney(amount)}</td>
       <td>
         {flag !== '' && <span className={`tag ${open ? 'tag-red' : 'tag-blue'}`}>{flag}</span>}
       </td>
@@ -254,7 +255,7 @@ function UnitRow({
                 onClick={() => act({ type: 'repairDefect', unitId: unit.id })}
               >
                 <Icon name="wrench" size={14} />
-                {tr.detail.repair(formatTL(repairCost(state, unit)))}
+                {tr.detail.repair(formatMoney(repairCost(state, unit)))}
               </button>
               <button
                 type="button"
@@ -312,11 +313,11 @@ function Timeline({ state, project }: { state: GameState; project: Project }) {
           {tr.detail.totalCost}
         </dt>
         <dd>
-          {formatTL(project.cost + extraCosts(project))}
+          {formatMoney(project.cost + extraCosts(project))}
           {extraCosts(project) > 0n && (
             <span className="muted small">
               {' '}
-              ({tr.detail.extra} {formatTL(extraCosts(project))})
+              ({tr.detail.extra} {formatMoney(extraCosts(project))})
             </span>
           )}
         </dd>
@@ -352,7 +353,7 @@ function SiteInsurance({ state, project }: { state: GameState; project: Project 
   if (policy !== undefined) {
     return (
       <p className="small good" data-testid="site-insured">
-        <Icon name="heart" size={13} /> {tr.risk.site.insured(formatTL(policy.paid))}
+        <Icon name="heart" size={13} /> {tr.risk.site.insured(formatMoney(policy.paid))}
       </p>
     );
   }
@@ -367,7 +368,7 @@ function SiteInsurance({ state, project }: { state: GameState; project: Project 
         data-testid="site-insure"
       >
         <Icon name="heart" size={14} />
-        {tr.risk.site.buy(formatTL(premium))}
+        {tr.risk.site.buy(formatMoney(premium))}
       </button>
       <p className="muted small">{tr.detail.siteInsuranceHint}</p>
     </div>
@@ -392,7 +393,7 @@ function DamageNotice({ state, project }: { state: GameState; project: Project }
         onClick={() => act({ type: 'repairDamage', buildingId })}
         data-testid="damage-repair"
       >
-        {tr.risk.dask.repair(formatTL(damage.repairCost))}
+        {tr.risk.dask.repair(formatMoney(damage.repairCost))}
       </button>
     </div>
   );
@@ -419,7 +420,7 @@ function SpeedUp({ state, project }: { state: GameState; project: Project }) {
             onClick={() => act({ type: 'speedUpProject', projectId: project.id })}
           >
             <Icon name="crane" size={14} />
-            {tr.detail.speedUp(formatTL(speedUpQuote(state, project)))}
+            {tr.detail.speedUp(formatMoney(speedUpQuote(state, project)))}
           </button>
           <p className="muted small">
             {tr.detail.speedUpHint(SPEED_UP.maxPerProject - project.speedUps)}
@@ -587,7 +588,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
                       <span>{tr.siteEvents[event.kind]}</span>
                       <span className="muted small">
                         {tr.inbox.day(dayNumber(state, event.atMs))}
-                        {event.extraCost > 0n && ` · +${formatTL(event.extraCost)}`}
+                        {event.extraCost > 0n && ` · +${formatMoney(event.extraCost)}`}
                         {event.delayDays > 0 && ` · ${tr.detail.delay(event.delayDays)}`}
                       </span>
                     </div>

@@ -3,13 +3,7 @@
  * (each plot filled with the buyer group's unit pattern, scaled to the cash left).
  */
 import { useState } from 'react';
-import {
-  QUALITY_LEVELS,
-  SALE_MODES,
-  SUBCONTRACTOR_TIERS,
-  TARGET_BUYERS,
-  formatTL,
-} from '@tycoon/economy';
+import { QUALITY_LEVELS, SALE_MODES, SUBCONTRACTOR_TIERS, TARGET_BUYERS } from '@tycoon/economy';
 import {
   canSpeedUp,
   idNumber,
@@ -22,6 +16,7 @@ import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
+import { formatMoney } from '../game/money';
 
 /** Sites that can be sped up now and the overtime for all of them. */
 export function speedUpSummary(state: GameState): { count: number; cost: bigint } {
@@ -92,7 +87,7 @@ export function BulkActions() {
       </h2>
       <div className="bulk-grid">
         <div className="bulk-speed">
-          <p className="small">{tr.bulk.speedAllHint(speed.count, formatTL(speed.cost))}</p>
+          <p className="small">{tr.bulk.speedAllHint(speed.count, formatMoney(speed.cost))}</p>
           <button
             type="button"
             className="primary"
@@ -164,7 +159,7 @@ export function BulkActions() {
                 />
               </div>
               <p className="small" data-testid="bulk-total">
-                {tr.bulk.total(planned.length, formatTL(total))}
+                {tr.bulk.total(planned.length, formatMoney(total))}
                 {plan.length > planned.length && (
                   <span className="bad"> {tr.bulk.skipped(plan.length - planned.length)}</span>
                 )}

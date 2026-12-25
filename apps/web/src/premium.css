@@ -1335,17 +1335,23 @@ td.bad,
   cursor: not-allowed;
 }
 
-/* ---------- Türkiye map (Part 15) ---------- */
+/* ---------- Province maps (Part 15, countries in Part 24) ---------- */
 
-.turkey-map {
+.province-map {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1000 / 423;
+  /* Tall countries (Britain, Japan) stay within the screen. */
+  max-height: min(70vh, 520px);
   border-radius: 10px;
 }
 
-.turkey-map.zoomed {
+.map-inset {
+  fill: none;
+  stroke: rgb(255 246 234 / 35%);
+}
+
+.province-map.zoomed {
   aspect-ratio: 4 / 3;
 }
 
@@ -1395,7 +1401,7 @@ td.bad,
   stroke-width: 1.6px;
 }
 
-.turkey-map.zoomed .map-province.selected path {
+.province-map.zoomed .map-province.selected path {
   stroke-width: 0.5px;
 }
 
@@ -2898,4 +2904,112 @@ td.bad,
     width: fit-content;
     margin: 1px 0 0;
   }
+}
+
+/* ---------- Countries abroad (Part 24) ---------- */
+
+.flag {
+  flex: none;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgb(255 246 234 / 30%);
+  vertical-align: middle;
+}
+
+.notice.country-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: linear-gradient(90deg, rgb(47 143 128 / 45%), rgb(51 36 26 / 90%));
+  border: 1px solid var(--glass-border);
+  color: var(--ink);
+}
+
+.country-banner-name,
+.country-banner-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.map-loading {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+}
+
+.world-link {
+  white-space: nowrap;
+}
+
+.world-layout {
+  display: grid;
+  grid-template-columns: minmax(170px, 230px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.world-side {
+  display: grid;
+  gap: 12px;
+}
+
+.country-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.country-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.country-row .country-row-text {
+  display: grid;
+  min-width: 0;
+}
+
+.country-row .small {
+  color: var(--muted);
+}
+
+.country-row.open .small {
+  color: var(--green);
+}
+
+.country-row.active {
+  border-color: var(--gold);
+  background: var(--yellow-soft);
+}
+
+.country-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.country-map .province-map {
+  max-height: 300px;
+}
+
+.transfer-route {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.country-pack {
+  max-width: 420px;
 }

@@ -3,11 +3,11 @@
  * plots and tenders. Money and debt (interest paid up to now), plots they hold, how angry each is
  * with the company, and which ones went bankrupt and when they come back.
  */
-import { formatTL } from '@tycoon/economy';
 import { useGame } from '../game/GameContext';
 import { grudgePercent, rivalRows } from '../game/rivalry';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
+import { formatMoney } from '../game/money';
 
 export function RivalsPanel() {
   const { state } = useGame();
@@ -36,15 +36,15 @@ export function RivalsPanel() {
                 <dl className="rival-facts">
                   <div>
                     <dt>{text.cash}</dt>
-                    <dd>{formatTL(r.cash)}</dd>
+                    <dd>{formatMoney(r.cash)}</dd>
                   </div>
                   <div>
                     <dt>{text.debt}</dt>
-                    <dd>{formatTL(r.debt)}</dd>
+                    <dd>{formatMoney(r.debt)}</dd>
                   </div>
                   <div>
                     <dt>{text.equity}</dt>
-                    <dd className={r.equity < 0n ? 'bad' : undefined}>{formatTL(r.equity)}</dd>
+                    <dd className={r.equity < 0n ? 'bad' : undefined}>{formatMoney(r.equity)}</dd>
                   </div>
                   <div>
                     <dt>{text.plots}</dt>

@@ -3,11 +3,11 @@
  * demand), the crises running now, the last earthquakes, DASK per building (buy, renew, repair
  * damage) and şantiye all-risk per site. Crises come without warning; this tab only shows them.
  */
-import { formatTL } from '@tycoon/economy';
 import { useGame } from '../game/GameContext';
 import { buildingRows, crisisRows, cycleView, quakeRows, siteRows } from '../game/hazards';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
+import { formatMoney } from '../game/money';
 
 function CycleCard() {
   const { state } = useGame();
@@ -87,7 +87,7 @@ function CrisisCard() {
               <span className="small">
                 {q.damaged === 0
                   ? text.quakes.noDamage
-                  : text.quakes.damage(q.damaged, formatTL(q.loss), formatTL(q.paid))}
+                  : text.quakes.damage(q.damaged, formatMoney(q.loss), formatMoney(q.paid))}
               </span>
             </li>
           ))}
@@ -118,7 +118,7 @@ function DaskCard() {
             <li key={row.id} data-testid={`dask-${row.id}`}>
               <strong>{row.name}</strong>
               <span className="small">
-                {text.risk[row.risk]} · {text.value(formatTL(row.quote.value))}
+                {text.risk[row.risk]} · {text.value(formatMoney(row.quote.value))}
               </span>
               {row.damage !== null ? (
                 <>
@@ -132,7 +132,7 @@ function DaskCard() {
                     onClick={() => act({ type: 'repairDamage', buildingId: row.id })}
                     data-testid={`repair-${row.id}`}
                   >
-                    {text.repair(formatTL(row.damage.repairCost))}
+                    {text.repair(formatMoney(row.damage.repairCost))}
                   </button>
                 </>
               ) : null}
@@ -149,7 +149,7 @@ function DaskCard() {
                   onClick={() => act({ type: 'insureBuilding', buildingId: row.id })}
                   data-testid={`dask-buy-${row.id}`}
                 >
-                  {(row.daysLeft === null ? text.buy : text.renew)(formatTL(row.quote.premium))}
+                  {(row.daysLeft === null ? text.buy : text.renew)(formatMoney(row.quote.premium))}
                 </button>
               ) : null}
             </li>
@@ -180,7 +180,7 @@ function SiteCard() {
             <li key={row.id} data-testid={`site-${row.id}`}>
               <strong>{row.name}</strong>
               {row.insured ? (
-                <span className="tag tag-green">{text.insured(formatTL(row.paid))}</span>
+                <span className="tag tag-green">{text.insured(formatMoney(row.paid))}</span>
               ) : (
                 <button
                   type="button"
@@ -189,7 +189,7 @@ function SiteCard() {
                   onClick={() => act({ type: 'insureSite', projectId: row.id })}
                   data-testid={`site-buy-${row.id}`}
                 >
-                  {text.buy(formatTL(row.premium))}
+                  {text.buy(formatMoney(row.premium))}
                 </button>
               )}
             </li>

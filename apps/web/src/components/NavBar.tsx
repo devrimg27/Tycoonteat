@@ -33,7 +33,7 @@ export function NavBar({ current }: { current: ScreenId }) {
           <a
             key={id}
             href={meta.hash}
-            className={`nav-item${id === current ? ' active' : ''}`}
+            className={`nav-item${id === (current === 'world' ? 'plots' : current) ? ' active' : ''}`}
             aria-current={id === current ? 'page' : undefined}
           >
             <Icon name={meta.icon} size={22} />

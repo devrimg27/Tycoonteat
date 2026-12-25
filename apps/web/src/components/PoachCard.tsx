@@ -3,11 +3,11 @@
  * rival's grudge grows), or let the manager go now. With no answer the manager leaves when the
  * offer runs out.
  */
-import { formatTL } from '@tycoon/economy';
 import { useGame } from '../game/GameContext';
 import { poachView, raisePercent } from '../game/rivalry';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
+import { formatMoney } from '../game/money';
 
 export function PoachCard() {
   const { state, act } = useGame();
@@ -26,7 +26,7 @@ export function PoachCard() {
         {text.body(
           view.rivalName,
           view.managerName,
-          formatTL(view.salary),
+          formatMoney(view.salary),
           raisePercent(view.raiseBp),
         )}
       </p>

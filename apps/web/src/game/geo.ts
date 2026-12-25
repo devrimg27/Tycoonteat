@@ -1,12 +1,12 @@
-/** Display helpers for Turkey's provinces and districts: map boxes, open provinces, pickers. */
+/** Display helpers for a country's provinces and districts: map boxes, open provinces, pickers. */
 import {
   findProvince,
   marketDistrictAt,
-  PROVINCES,
+  countryProvinces,
   type GameState,
   type ProvinceInfo,
 } from '@tycoon/game-core';
-import { DISTRICT_POINTS, PROVINCE_OUTLINES, TURKEY_VIEWBOX } from '../assets/map/turkey';
+import type { CountryMap } from '../assets/map/types';
 
 export interface Box {
   x: number;
@@ -15,24 +15,27 @@ export interface Box {
   height: number;
 }
 
-const OUTLINE_BY_ID = new Map(PROVINCE_OUTLINES.map((o) => [o[0], o]));
-
 /** The SVG outline path of a province ('' for an unknown id). */
-export function provinceOutline(provinceId: string): string {
-  return OUTLINE_BY_ID.get(provinceId)?.[1] ?? '';
+export function provinceOutline(map: CountryMap, provinceId: string): string {
+  return map.outlines.find(([id]) => id === provinceId)?.[1] ?? '';
 }
 
-/** Width over height of the map zoomed into one province: taller than Turkey, so it fills more. */
+/** Width over height of the map zoomed into one province: taller than Türkiye, so it fills more. */
 export const ZOOM_ASPECT = 4 / 3;
 
 /**
  * The part of the map a province fills, padded by `pad` of its size and widened to `aspect`
  * (width over height) so it fills the zoomed frame. Unknown ids get the whole map.
  */
-export function provinceBox(provinceId: string, pad = 0.12, aspect = ZOOM_ASPECT): Box {
-  const path = provinceOutline(provinceId);
+export function provinceBox(
+  map: CountryMap,
+  provinceId: string,
+  pad = 0.12,
+  aspect = ZOOM_ASPECT,
+): Box {
+  const path = provinceOutline(map, provinceId);
   const numbers = path.match(/-?\d+(?:\.\d+)?/g);
-  if (numbers === null) return { ...TURKEY_VIEWBOX };
+  if (numbers === null) return { ...map.viewBox };
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -55,8 +58,11 @@ export function provinceBox(provinceId: string, pad = 0.12, aspect = ZOOM_ASPECT
 }
 
 /** Map position of each district marker of a province, by district id. */
-export function districtPoints(provinceId: string): { id: string; x: number; y: number }[] {
-  return (DISTRICT_POINTS[provinceId] ?? []).map(([slug, x, y]) => ({
+export function districtPoints(
+  map: CountryMap,
+  provinceId: string,
+): { id: string; x: number; y: number }[] {
+  return (map.points[provinceId] ?? []).map(([slug, x, y]) => ({
     id: `${provinceId}-${slug}`,
     x,
     y,
@@ -87,7 +93,9 @@ export function byTurkishName(a: { name: string }, b: { name: string }): number 
 
 /** Provinces the company has not opened, alphabetically (Turkish order). */
 export function closedProvinces(state: GameState): ProvinceInfo[] {
-  return PROVINCES.filter((p) => !state.provinces.unlocked.includes(p.id)).sort(byTurkishName);
+  return countryProvinces(state.country)
+    .filter((p) => !state.provinces.unlocked.includes(p.id))
+    .sort(byTurkishName);
 }
 
 /** Districts of a province that are in the game, in the game's order. */

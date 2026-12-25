@@ -3,17 +3,25 @@
  * intents and shows the state it gets back.
  */
 import {
+  HOME_COUNTRY,
   isCosmeticId,
+  type AbroadCountry,
   type CosmeticId,
+  type CountryId,
+  type FxRates,
   type MarketAsset,
   type StockSymbol,
   type ContractKind,
+  type TransferQuote,
 } from '@tycoon/economy';
 import {
   applyPatch,
   decodeBigints,
   encodeIntent,
+  findProvince,
   restoreGame,
+  type Branch,
+  type CountryQuote,
   type GameState,
   type Intent,
   type StatePatch,
@@ -47,8 +55,29 @@ export interface Fill {
   impactBp: number;
 }
 
-/** Which game of the account: the main game or this week's challenge. */
-export type Slot = 'main' | 'challenge';
+/** Which game of the account: the main game, this week's challenge or a country abroad. */
+export type Slot = 'main' | 'challenge' | AbroadCountry;
+
+/** The game a country is played in. */
+export function countrySlot(country: CountryId): Slot {
+  return country === HOME_COUNTRY ? 'main' : country;
+}
+
+/** The game a store purchase changes: a province abroad opens in its country's game. */
+export function purchaseSlot(productId: string, target: string | undefined): Slot {
+  if (!productId.startsWith('province_') || target === undefined) return 'main';
+  return countrySlot(findProvince(target)?.country ?? HOME_COUNTRY);
+}
+
+/** The company's countries, whichever one is on screen (amounts in lira). */
+export interface CountriesView {
+  /** What the next country costs in game. */
+  quote: CountryQuote;
+  /** Net worth of the game in Türkiye alone. */
+  homeWorth: bigint;
+  abroad: Partial<Record<AbroadCountry, Branch>>;
+  rates: FxRates;
+}
 
 /** A filled stock order. */
 export interface StockFill {
@@ -253,6 +282,23 @@ export interface GameServer {
   challenge(token: string | null): Promise<ChallengeBoard>;
   /** Joins this week's challenge (or returns the game already joined). */
   joinChallenge(token: string): Promise<Snapshot>;
+  countries(token: string): Promise<CountriesView>;
+  /** Opens a country with the main game's money; `version` is the main game's. */
+  openCountry(
+    token: string,
+    version: number,
+    country: AbroadCountry,
+    key: string,
+  ): Promise<Snapshot>;
+  /** Sends money (in the sender's books) to another country; the answer is the sender's game. */
+  transfer(
+    token: string,
+    version: number,
+    from: CountryId,
+    to: CountryId,
+    amount: bigint,
+    key: string,
+  ): Promise<Snapshot & { quote: TransferQuote | null }>;
   /**
    * Sends a store purchase (the store's purchase token) for the server to check and grant to the
    * main game. Sending the same token again is safe: it is granted once.
@@ -269,6 +315,39 @@ export interface GameServer {
 type Raw = Record<string, unknown>;
 
 const big = (v: unknown): bigint => BigInt(v as string);
+
+
+/** The countries of a server answer. */
+export function parseCountries(raw: Raw): CountriesView {
+  const quote = raw['quote'] as Raw;
+  const rates = raw['rates'] as Raw;
+  const abroad = Object.entries(raw['abroad'] as Record<string, Raw>).map(([country, b]) => [
+    country,
+    {
+      openedAtMs: b['openedAtMs'] as number,
+      worth: big(b['worth']),
+      dailyProfit: big(b['dailyProfit']),
+    },
+  ]);
+  return {
+    quote: {
+      price: big(quote['price']),
+      minReputationBp: quote['minReputationBp'] as number,
+      reputationOk: quote['reputationOk'] === true,
+      cashOk: quote['cashOk'] === true,
+    },
+    homeWorth: big(raw['homeWorth']),
+    abroad: Object.fromEntries(abroad) as CountriesView['abroad'],
+    rates: { usd_try: big(rates['usd_try']), eur_try: big(rates['eur_try']) },
+  };
+}
+
+/** What a transfer paid and brought, or null when the answer repeats an earlier one. */
+function parseTransferQuote(raw: unknown): TransferQuote | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const q = raw as Raw;
+  return { sent: big(q['sent']), fee: big(q['fee']), received: big(q['received']) };
+}
 const bigOrNull = (v: unknown): bigint | null => (v === null ? null : big(v));
 
 function parseRichEntry(raw: unknown): RichEntry {
@@ -463,6 +542,7 @@ interface SyncedBody {
   error?: unknown;
   maxQuantity?: unknown;
   fill?: unknown;
+  quote?: unknown;
   sync?: { id: string; from?: string };
   state?: unknown;
   patch?: StatePatch;
@@ -598,8 +678,7 @@ export function httpServer(
     google: (idToken, companyName, token) =>
       json(call('POST', '/auth/google', { token, body: JSON.stringify({ idToken, companyName }) })),
     logout: async (token) => {
-      held.delete(heldKey(token, 'main'));
-      held.delete(heldKey(token, 'challenge'));
+      for (const key of [...held.keys()]) if (key.startsWith(`${token}\n`)) held.delete(key);
       await call('POST', '/auth/logout', { token });
     },
     getGame: (token, slot = 'main') => gameOf(token, slot),
@@ -667,9 +746,27 @@ export function httpServer(
       parseChallengeBoard(await json(call('GET', '/challenge', { token }))),
     joinChallenge: async (token) =>
       (await synced(token, 'challenge', 'POST', '/challenge/join')).snapshot,
+    countries: async (token) => parseCountries(await json(call('GET', '/countries', { token }))),
+    openCountry: async (token, version, country, key) =>
+      (
+        await synced(token, 'main', 'POST', '/countries/open', {
+          key,
+          body: JSON.stringify({ version, country }),
+        })
+      ).snapshot,
+    transfer: async (token, version, from, to, amount, key) => {
+      const { snapshot, body } = await synced(
+        token,
+        countrySlot(from),
+        'POST',
+        '/countries/transfer',
+        { key, body: JSON.stringify({ version, from, to, amount: amount.toString() }) },
+      );
+      return { ...snapshot, quote: parseTransferQuote(body.quote) };
+    },
     redeem: async (token, platform, productId, purchaseToken, target) =>
       (
-        await synced(token, 'main', 'POST', '/store/purchase', {
+        await synced(token, purchaseSlot(productId, target), 'POST', '/store/purchase', {
           body: JSON.stringify({ platform, productId, purchaseToken, target }),
         })
       ).snapshot,

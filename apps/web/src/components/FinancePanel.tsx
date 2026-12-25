@@ -3,7 +3,6 @@
  * now; income statement and cash flow for a chosen period; profitability of every project.
  */
 import { useState } from 'react';
-import { formatTL } from '@tycoon/economy';
 import {
   PERIODS,
   balanceSheet,
@@ -17,9 +16,10 @@ import {
 import { useGame } from '../game/GameContext';
 import { projectHash } from '../game/projects';
 import { tr } from '../i18n/tr';
+import { formatMoney } from '../game/money';
 
 function signed(value: bigint): string {
-  return value < 0n ? `−${formatTL(-value)}` : formatTL(value);
+  return value < 0n ? `−${formatMoney(-value)}` : formatMoney(value);
 }
 
 function tone(value: bigint): string {
@@ -197,10 +197,10 @@ function ProjectsCard() {
                         {tr.finance.projectName(district, idNumber(p.projectId))}
                       </a>
                     </td>
-                    <td className="num">{formatTL(p.spent)}</td>
-                    <td className="num">{formatTL(p.received)}</td>
-                    <td className="num">{formatTL(p.receivable)}</td>
-                    <td className="num">{formatTL(p.stock)}</td>
+                    <td className="num">{formatMoney(p.spent)}</td>
+                    <td className="num">{formatMoney(p.received)}</td>
+                    <td className="num">{formatMoney(p.receivable)}</td>
+                    <td className="num">{formatMoney(p.stock)}</td>
                     <td className={`num ${tone(p.cashProfit)}`}>{signed(p.cashProfit)}</td>
                     <td className={`num ${tone(p.projectedProfit)}`}>
                       {signed(p.projectedProfit)}

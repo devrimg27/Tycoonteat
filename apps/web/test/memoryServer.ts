@@ -31,6 +31,7 @@ import {
   type StockSymbol,
   type ContractKind,
   type TenderSpec,
+  type AbroadCountry,
 } from '@tycoon/economy';
 import {
   CHALLENGE,
@@ -50,11 +51,19 @@ import {
   loadGame,
   newGame,
   passTime,
+  branchBooks,
+  countryQuote,
+  newBranch,
+  openCountry,
+  recordBranch,
+  sendMoney,
   type GameState,
   type Intent,
 } from '@tycoon/game-core';
 import {
   ApiError,
+  countrySlot,
+  purchaseSlot,
   type Account,
   type ChallengeBoard,
   type GameServer,
@@ -78,6 +87,8 @@ interface Stored {
   keys: Map<string, number>;
   /** This account's game in this week's challenge, once joined. */
   challenge?: Stored;
+  /** The games of its countries abroad. */
+  abroad?: Partial<Record<AbroadCountry, Stored>>;
 }
 
 /** A consortium of the memory server: members by account id with their shares. */
@@ -174,8 +185,34 @@ export function memoryServer(
     if (id === undefined) throw new ApiError(401, 'UNAUTHORIZED');
     return [id, games.get(id)!];
   };
+  const stored = (state: GameState): Stored => ({
+    state,
+    version: 0,
+    savedAt: clock.now,
+    importOpen: false,
+    email: null,
+    password: null,
+    keys: new Map(),
+  });
+  /** The game now; a main game knows its branches as they stand. */
+  const current = (g: Stored): GameState => {
+    let state = passTime(g.state, clock.now - g.savedAt);
+    for (const [country, branch] of Object.entries(g.abroad ?? {}) as [AbroadCountry, Stored][]) {
+      state = recordBranch(state, country, branchBooks(current(branch)));
+    }
+    return state;
+  };
+  /** Makes the game of every country the main game has opened. */
+  const openBranches = (g: Stored): void => {
+    for (const country of Object.keys(g.state.abroad) as AbroadCountry[]) {
+      g.abroad ??= {};
+      g.abroad[country] ??= stored(
+        newBranch(country, { seed: seed + 1, companyName: g.state.company.name }),
+      );
+    }
+  };
   const snapshot = (g: Stored): Snapshot => {
-    const state = passTime(g.state, clock.now - g.savedAt);
+    const state = current(g);
     return {
       version: g.version,
       serverNowMs: clock.now,
@@ -184,8 +221,13 @@ export function memoryServer(
   };
   const slotGame = (g: Stored, slot: Slot): Stored => {
     if (slot === 'main') return g;
-    if (g.challenge === undefined) throw new ApiError(404, 'NOT_JOINED');
-    return g.challenge;
+    if (slot === 'challenge') {
+      if (g.challenge === undefined) throw new ApiError(404, 'NOT_JOINED');
+      return g.challenge;
+    }
+    const branch = g.abroad?.[slot];
+    if (branch === undefined) throw new ApiError(404, 'NOT_OPENED');
+    return branch;
   };
   const viewerOf = (token: string | null): string | null =>
     token === null ? null : (tokens.get(token) ?? null);
@@ -230,13 +272,14 @@ export function memoryServer(
     config: async () => ({ googleClientId: null, store: store !== undefined }),
     redeem: async (token, _platform, productId, purchaseToken, target) => {
       enter('redeem');
-      const [id, g] = gameOf(token);
+      const [id, main] = gameOf(token);
       if (store === undefined) throw new ApiError(503, 'STORE_DISABLED');
       if (store.get(purchaseToken) !== productId) throw new ApiError(402, 'PURCHASE_INVALID');
       const owner = redeemed.get(purchaseToken);
       if (owner !== undefined && owner !== id) throw new ApiError(409, 'PURCHASE_TAKEN');
+      const g = slotGame(main, purchaseSlot(productId, target));
       if (owner === id) return snapshot(g);
-      const now = passTime(g.state, clock.now - g.savedAt);
+      const now = current(g);
       try {
         g.state = grantProduct(now, productId, target);
       } catch (e) {
@@ -245,6 +288,7 @@ export function memoryServer(
       }
       g.savedAt = clock.now;
       redeemed.set(purchaseToken, id);
+      openBranches(main);
       return snapshot(g);
     },
     guest: async (companyName, provinceId) => {
@@ -668,16 +712,56 @@ export function memoryServer(
     joinChallenge: async (token) => {
       enter('joinChallenge');
       const [, g] = gameOf(token);
-      g.challenge ??= {
-        state: newChallengeGame(isoWeek(clock.now), g.state.company.name),
-        version: 0,
-        savedAt: clock.now,
-        importOpen: false,
-        email: null,
-        password: null,
-        keys: new Map(),
-      };
+      g.challenge ??= stored(newChallengeGame(isoWeek(clock.now), g.state.company.name));
       return snapshot(g.challenge);
+    },
+    countries: async (token) => {
+      enter('countries');
+      const state = snapshot(gameOf(token)[1]).state;
+      return {
+        quote: countryQuote(state),
+        homeWorth: netWorth(state).total,
+        abroad: state.abroad,
+        rates: { usd_try: state.market.usd_try, eur_try: state.market.eur_try },
+      };
+    },
+    openCountry: async (token, version, country, key) => {
+      enter('openCountry');
+      const [, g] = gameOf(token);
+      if (g.keys.has(key)) return snapshot(g);
+      if (version !== g.version) throw new ApiError(409, 'VERSION_CONFLICT', snapshot(g));
+      try {
+        g.state = openCountry(current(g), country);
+      } catch (e) {
+        if (e instanceof GameError) throw new ApiError(422, e.code, snapshot(g));
+        throw e;
+      }
+      g.savedAt = clock.now;
+      g.version += 1;
+      g.importOpen = false;
+      g.keys.set(key, g.version);
+      openBranches(g);
+      return snapshot(g);
+    },
+    transfer: async (token, version, from, to, amount, key) => {
+      enter('transfer');
+      const [, main] = gameOf(token);
+      const sender = slotGame(main, countrySlot(from));
+      const receiver = slotGame(main, countrySlot(to));
+      if (sender.keys.has(key)) return { ...snapshot(sender), quote: null };
+      if (version !== sender.version) throw new ApiError(409, 'VERSION_CONFLICT', snapshot(sender));
+      try {
+        const sent = sendMoney(current(sender), current(receiver), amount, prices);
+        sender.state = sent.from;
+        receiver.state = sent.to;
+        sender.savedAt = receiver.savedAt = clock.now;
+        sender.version += 1;
+        sender.keys.set(key, sender.version);
+        return { ...snapshot(sender), quote: sent.quote };
+      } catch (e) {
+        if (e instanceof GameError) throw new ApiError(422, e.code, snapshot(sender));
+        throw e;
+      }
     },
     importSave: async (token, save, savedAtRealMs, key) => {
       enter('importSave');

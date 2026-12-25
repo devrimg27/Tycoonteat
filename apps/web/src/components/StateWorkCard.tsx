@@ -2,7 +2,6 @@
  * Piyasa → İhaleler: the state's trust in the company and its direct offer. A trusted company is
  * offered big, long public work at a fixed profit; it accepts (paying the cost now) or declines.
  */
-import { formatTL } from '@tycoon/economy';
 import { useGame } from '../game/GameContext';
 import { formatArea, formatPercentBp } from '../game/format';
 import { formatChangeBp } from '../game/exchange';
@@ -10,6 +9,7 @@ import { stateWorkView, yearsAndDays } from '../game/stateWork';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
 import { districtName } from './TendersView';
+import { formatMoney } from '../game/money';
 
 export function durationText(days: number): string {
   const d = yearsAndDays(days);
@@ -64,11 +64,11 @@ export function StateWorkCard() {
             </div>
             <div>
               <dt>{text.cost}</dt>
-              <dd>{formatTL(offer.cost)}</dd>
+              <dd>{formatMoney(offer.cost)}</dd>
             </div>
             <div>
               <dt>{text.price}</dt>
-              <dd data-testid="state-offer-price">{formatTL(offer.price)}</dd>
+              <dd data-testid="state-offer-price">{formatMoney(offer.price)}</dd>
             </div>
             <div>
               <dt>{text.profit}</dt>

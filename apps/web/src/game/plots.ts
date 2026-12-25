@@ -8,7 +8,7 @@ import {
   type Plot,
   type Seller,
 } from '@tycoon/game-core';
-import type { MapDistrict } from '../components/TurkeyMap';
+import type { MapDistrict } from '../components/ProvinceMap';
 
 /** Map data: owned and market plots and active sites per district. */
 export function mapDistricts(state: GameState): MapDistrict[] {

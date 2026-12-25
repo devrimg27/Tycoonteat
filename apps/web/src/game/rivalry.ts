@@ -17,6 +17,7 @@ import {
   type Plot,
 } from '@tycoon/game-core';
 import { rivalName } from './plots';
+import { moneyInput, wholeUnits } from './money';
 
 export interface AuctionView {
   kind: 'rival' | 'liquidation';
@@ -133,14 +134,9 @@ export function poachView(state: GameState): PoachView | null {
   };
 }
 
-/** A whole-lira amount typed by the player, as kuruş, or null. */
-export function liraInput(text: string): bigint | null {
-  return /^[1-9][0-9]{0,13}$/.test(text) ? BigInt(text) * 100n : null;
-}
-
-/** The suggested next bid: the minimum, rounded up to whole lira. */
+/** The suggested next bid: the minimum, rounded up to whole units of the country's money. */
 export function suggestedBid(view: AuctionView): bigint {
-  return ((view.minBid + 99n) / 100n) * 100n;
+  return moneyInput(wholeUnits(view.minBid).toString()) as bigint;
 }
 
 /** Not used for money: shown as "%25" in the poach card. */

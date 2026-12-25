@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { markNavigationStart, recordScreenRendered } from './game/renderTiming';
 import { AwayCard } from './components/AwayCard';
 import { ChallengeBanner } from './components/ChallengeBanner';
+import { CountryBanner } from './components/CountryBanner';
 import { ErrorNotice } from './components/ErrorNotice';
 import { InboxPanel } from './components/InboxPanel';
 import { MilestoneCard } from './components/MilestoneCard';
@@ -16,6 +17,8 @@ import { ProjectsScreen } from './screens/ProjectsScreen';
 import { RichListScreen } from './screens/RichListScreen';
 import { StoreScreen } from './screens/StoreScreen';
 import { TasksScreen } from './screens/TasksScreen';
+import { WorldScreen } from './screens/WorldScreen';
+import { useGame } from './game/GameContext';
 import { handleBack, useBackLayer } from './native/back';
 import { useBridge } from './native/BridgeContext';
 import { screenFromHash, type ScreenId } from './screens/routes';
@@ -29,6 +32,7 @@ const SCREEN_COMPONENTS: Record<ScreenId, () => React.JSX.Element> = {
   rich: RichListScreen,
   tasks: TasksScreen,
   store: StoreScreen,
+  world: WorldScreen,
 };
 
 /** Records render timing once the screen is committed (see e2e/perf.spec.ts). */
@@ -55,6 +59,7 @@ function useHashScreen(): ScreenId {
 /** The game shell: top bar, left nav, current screen, docked inbox and the news ticker. */
 export function App() {
   const screen = useHashScreen();
+  const { slot } = useGame();
   const [inboxOpen, setInboxOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   // Every navigation (screens and sub-views such as a project detail) starts at the top.
@@ -80,8 +85,9 @@ export function App() {
       <NavBar current={screen} />
       <main className="content" ref={mainRef}>
         <ChallengeBanner />
+        <CountryBanner screen={screen} />
         <ErrorNotice />
-        <Screen key={screen} />
+        <Screen key={`${screen}-${slot}`} />
         <ScreenTimer screen={screen} />
       </main>
       {inboxOpen && <InboxPanel onClose={closeInbox} />}

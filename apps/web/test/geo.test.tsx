@@ -12,6 +12,7 @@ import {
 } from '@tycoon/game-core';
 import { App } from '../src/App';
 import { TURKEY_VIEWBOX } from '../src/assets/map/turkey';
+import { TURKEY } from '../src/game/maps';
 import { boot, GameProvider } from '../src/game/GameContext';
 import {
   closedProvinces,
@@ -83,26 +84,31 @@ function rich(): GameState {
 
 describe('map helpers', () => {
   it('frames a province at the map’s aspect ratio, and the whole map for unknown ids', () => {
-    const box = provinceBox('istanbul');
+    const box = provinceBox(TURKEY, 'istanbul');
     expect(box.width / box.height).toBeCloseTo(ZOOM_ASPECT);
     expect(box.width).toBeLessThan(TURKEY_VIEWBOX.width / 4);
     // A tall province widens its box instead.
-    const tall = provinceBox('hatay');
+    const tall = provinceBox(TURKEY, 'hatay');
     expect(tall.width / tall.height).toBeCloseTo(ZOOM_ASPECT);
     // Turkey's own shape when asked.
-    const wide = provinceBox('istanbul', 0.12, TURKEY_VIEWBOX.width / TURKEY_VIEWBOX.height);
+    const wide = provinceBox(
+      TURKEY,
+      'istanbul',
+      0.12,
+      TURKEY_VIEWBOX.width / TURKEY_VIEWBOX.height,
+    );
     expect(wide.width / wide.height).toBeCloseTo(TURKEY_VIEWBOX.width / TURKEY_VIEWBOX.height);
-    expect(provinceBox('atlantis')).toEqual(TURKEY_VIEWBOX);
-    expect(provinceOutline('atlantis')).toBe('');
+    expect(provinceBox(TURKEY, 'atlantis')).toEqual(TURKEY_VIEWBOX);
+    expect(provinceOutline(TURKEY, 'atlantis')).toBe('');
     // Every district marker of a province lies in its box.
-    for (const p of districtPoints('istanbul')) {
+    for (const p of districtPoints(TURKEY, 'istanbul')) {
       expect(p.x).toBeGreaterThan(box.x);
       expect(p.x).toBeLessThan(box.x + box.width);
       expect(p.y).toBeGreaterThan(box.y);
       expect(p.y).toBeLessThan(box.y + box.height);
     }
     expect(
-      districtPoints('istanbul')
+      districtPoints(TURKEY, 'istanbul')
         .map((p) => p.id)
         .sort(),
     ).toEqual(
@@ -110,7 +116,7 @@ describe('map helpers', () => {
         .map((d) => d.id)
         .sort(),
     );
-    expect(districtPoints('atlantis')).toEqual([]);
+    expect(districtPoints(TURKEY, 'atlantis')).toEqual([]);
   });
 
   it('knows the start, open and closed provinces', () => {
@@ -270,7 +276,7 @@ describe('Arsalar across Turkey', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Daha fazla göster' }));
     expect(screen.getAllByRole('button', { name: 'Pazarlık et' }).length).toBeGreaterThan(before);
     // The whole country: a closed province shows how to open it.
-    fireEvent.click(screen.getByTestId('map-turkey'));
+    fireEvent.click(screen.getByTestId('map-country'));
     expect(screen.getByRole('group', { name: 'Türkiye haritası: il seç' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Bayburt' }));
     const card = screen.getByTestId('province-card');

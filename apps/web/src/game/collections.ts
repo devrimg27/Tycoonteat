@@ -23,7 +23,13 @@ import {
   type SetEffect,
   type SetId,
 } from '@tycoon/economy';
-import { achievementValue, setProgress, setReady, type GameState } from '@tycoon/game-core';
+import {
+  achievementValue,
+  setProgress,
+  setReady,
+  type GameState,
+  isSideGame,
+} from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
 import { formatCount } from './format';
 import { claimableTasks } from './seasons';
@@ -175,12 +181,12 @@ export function achievementFigure(id: AchievementId, value: number): string {
 }
 
 export function claimableSets(state: GameState): number {
-  if (state.challenge !== null) return 0;
+  if (isSideGame(state)) return 0;
   return SET_IDS.filter((set) => setReady(state.collections, set)).length;
 }
 
 export function claimableAchievements(state: GameState): number {
-  if (state.challenge !== null) return 0;
+  if (isSideGame(state)) return 0;
   return achievementViews(state).filter((a) => a.ready).length;
 }
 

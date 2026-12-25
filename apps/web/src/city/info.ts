@@ -1,9 +1,10 @@
 /** Text and links of the card shown for a tapped lot in the city view. */
-import { RIVALS, formatTL } from '@tycoon/economy';
+import { RIVALS } from '@tycoon/economy';
 import type { District, GameState, Plot, Unit } from '@tycoon/game-core';
 import { projectHash } from '../game/projects';
 import { tr } from '../i18n/tr';
 import type { CityLot, Neighbour } from './scene';
+import { formatMoney } from '../game/money';
 
 export interface LotInfo {
   title: string;
@@ -108,7 +109,7 @@ export function neighbourInfo(state: GameState, n: Neighbour): LotInfo {
     title: number,
     district,
     floors: 0,
-    stage: tr.city.forSale(formatTL(ask)),
+    stage: tr.city.forSale(formatMoney(ask)),
     href: '#/arsalar',
     action: tr.plots.negotiate,
   };

@@ -13,7 +13,7 @@ import {
   type CosmeticId,
   type CosmeticKind,
 } from '@tycoon/economy';
-import { netWorth, type GameState } from '@tycoon/game-core';
+import { netWorth, type GameState, isSideGame } from '@tycoon/game-core';
 import { useEffect, useMemo, useState } from 'react';
 import { AchievementsPanel } from '../components/AchievementsPanel';
 import { CollectionPanel } from '../components/CollectionPanel';
@@ -325,15 +325,15 @@ export function TasksScreen() {
       <div className="screen-head">
         <h1 id="tasks-title">{tr.seasons.title}</h1>
         <p className="muted">
-          {state.challenge === null
+          {!isSideGame(state)
             ? `${tr.seasons.season(state.season.index + 1)} · ${tr.seasons.endsIn(formatLeft(seasonLeftMs(state)))}`
             : tr.seasons.subtitle}
         </p>
       </div>
-      {state.challenge === null && <Tabs tab={tab} state={state} />}
-      {state.challenge !== null ? (
+      {!isSideGame(state) && <Tabs tab={tab} state={state} />}
+      {isSideGame(state) ? (
         <p className="notice info" role="note" data-testid="tasks-challenge">
-          {tr.seasons.challenge}
+          {state.challenge !== null ? tr.seasons.challenge : tr.world.tasksClosed}
         </p>
       ) : tab === 'collection' ? (
         <CollectionPanel />

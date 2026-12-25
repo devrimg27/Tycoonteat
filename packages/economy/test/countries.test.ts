@@ -9,11 +9,14 @@ import {
   abroadProvinceSize,
   assumedAreaKm2,
   countryUnlockPrice,
+  coveringUnits,
   currencyOf,
   currencyUnits,
   findProduct,
+  formatMoneyFullOf,
   formatMoneyOf,
   fromHome,
+  fromUnits,
   isAbroadCountry,
   isCountryId,
   liveRate,
@@ -96,7 +99,7 @@ describe('countries', () => {
     expect(() => transferQuote('tr', 'us', TRANSFER.min - 1n, LEVEL)).toThrow(RangeError);
   });
 
-  it('never returns more than was sent, whatever a single player does to the rate between', () => {
+  it('never returns more than was sent, whatever a single player does to the rate between', async () => {
     for (const asset of ['usd_try', 'eur_try'] as const) {
       const country = asset === 'usd_try' ? 'us' : 'de';
       const limit = positionLimit(asset);
@@ -104,7 +107,7 @@ describe('countries', () => {
       // push the rate up, bring the money home. A thin market (no other player) is the worst case.
       const low = moved(asset, -limit);
       const high = moved(asset, limit);
-      fc.assert(
+      await fc.assert(
         fc.property(fc.bigInt({ min: tl(100_000), max: tl(1_000_000_000_000) }), (amount) => {
           const out = transferQuote('tr', country, amount, { ...LEVEL, [asset]: low });
           const home = transferQuote(country, 'tr', out.received, { ...LEVEL, [asset]: high });
@@ -136,5 +139,25 @@ describe('countries', () => {
     expect(sizes.filter((s) => s === 'medium')).toHaveLength(7);
     expect(sizes.filter((s) => s === 'small')).toHaveLength(10);
     expect(abroadProvinceSize(0, 1)).toBe('large');
+  });
+});
+
+describe('whole units of a currency', () => {
+  it('writes amounts in full', () => {
+    expect(formatMoneyFullOf('tr', 184_000_000n)).toBe('₺1.840.000');
+    expect(formatMoneyFullOf('us', fromUnits('us', 1_840_000n))).toBe('$1.840.000');
+  });
+
+  it('turns typed units into books and back', () => {
+    expect(fromUnits('tr', 5n)).toBe(500n);
+    expect(coveringUnits('tr', 401n)).toBe(5n);
+    for (const country of ABROAD_COUNTRIES) {
+      for (const units of [1n, 7n, 12_345n, 9_876_543_210n]) {
+        const books = fromUnits(country, units);
+        expect(currencyUnits(country, books)).toBe(units);
+        // What covers an amount is never less than it.
+        expect(fromUnits(country, coveringUnits(country, books + 1n))).toBeGreaterThan(books);
+      }
+    }
   });
 });

@@ -3,7 +3,7 @@
  * slider and actions on the right. All maths comes from packages/economy via game-core reducers.
  */
 import { useState } from 'react';
-import { NEGOTIATION, formatTL, formatTLFull, titleDeedFee } from '@tycoon/economy';
+import { NEGOTIATION, titleDeedFee } from '@tycoon/economy';
 import { idNumber, type GameState, type Intent, type Plot } from '@tycoon/game-core';
 import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
@@ -13,6 +13,7 @@ import { dialogue, pickLine, traitHint, traitName } from '../i18n/dialogue.tr';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
 import { OwnerAvatar, moodFor } from './OwnerAvatar';
+import { formatMoney, formatMoneyFull } from '../game/money';
 
 type Topic = 'greeting' | 'offer' | 'floor';
 type Closed = { kind: 'cash'; price: bigint } | { kind: 'floor'; shareBp: number };
@@ -26,7 +27,7 @@ function ownerLine(state: GameState, plot: Plot, topic: Topic): string {
   if (seller === null) return '';
   const lines = dialogue[seller.negotiator.trait];
   const seed = idNumber(plot.id) + seller.negotiator.patience;
-  const ask = formatTL(seller.negotiator.currentAsk);
+  const ask = formatMoney(seller.negotiator.currentAsk);
   const daysLeft = refusalDaysLeft(state, seller);
   if (daysLeft > 0) {
     if (seller.lastOutcome?.kind === 'refused') return pickLine(lines.refused, seed)(ask);
@@ -63,7 +64,7 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
           <p className="muted">{heading}</p>
           <p data-testid="deal-price">
             {done.kind === 'cash'
-              ? tr.deal.bought(formatTL(done.price))
+              ? tr.deal.bought(formatMoney(done.price))
               : tr.deal.boughtFloor(formatPercentBp(done.shareBp))}
           </p>
           <button type="button" className="primary" onClick={onClose}>
@@ -133,7 +134,7 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
           {ownerLine(state, plot, topic)}
         </p>
         {seller.lastOffer !== null && talking && (
-          <p className="muted small">{tr.deal.lastOffer(formatTL(seller.lastOffer))}</p>
+          <p className="muted small">{tr.deal.lastOffer(formatMoney(seller.lastOffer))}</p>
         )}
         {!talking && <p className="muted small">{tr.deal.refusingNote}</p>}
         <dl className="facts deal-facts">
@@ -162,13 +163,13 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
       <div className="card deal-offer">
         <div className="ask-row">
           <span className="muted small">{tr.deal.ask}</span>
-          <strong data-testid="deal-ask">{formatTL(ask)}</strong>
+          <strong data-testid="deal-ask">{formatMoney(ask)}</strong>
         </div>
         <label className="offer-label" htmlFor="offer-slider">
           <span className="muted small">{tr.deal.yourOffer}</span>
-          <strong data-testid="deal-offer">{formatTLFull(offer)}</strong>
+          <strong data-testid="deal-offer">{formatMoneyFull(offer)}</strong>
           <span className="muted small">
-            {tr.deal.ofAsk(formatPercentBp(bp))} · {tr.deal.fee(formatTL(fee))}
+            {tr.deal.ofAsk(formatPercentBp(bp))} · {tr.deal.fee(formatMoney(fee))}
           </span>
         </label>
         <input
@@ -218,7 +219,10 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
         {talking && (offerShort || askShort) && (
           <div className="deal-short" role="note" data-testid="deal-short">
             <p className="small">
-              {tr.deal.shortOfCash(formatTL(needs(offerShort ? offer : ask)), formatTL(state.cash))}
+              {tr.deal.shortOfCash(
+                formatMoney(needs(offerShort ? offer : ask)),
+                formatMoney(state.cash),
+              )}
             </p>
             <p className="muted small">{tr.deal.shortOfCashHint}</p>
           </div>

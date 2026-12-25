@@ -4,7 +4,7 @@
  * running with its gold speed-up). Every figure comes from the game state.
  */
 import { useState } from 'react';
-import { HOLDING, RESEARCH, formatTL } from '@tycoon/economy';
+import { HOLDING, RESEARCH } from '@tycoon/economy';
 import { useGame } from '../game/GameContext';
 import { formatLeft } from '../game/seasons';
 import {
@@ -16,6 +16,7 @@ import {
 } from '../game/research';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
+import { formatMoney } from '../game/money';
 
 function Stars({ stars }: { stars: number }) {
   return (
@@ -54,7 +55,7 @@ function HoldingCard() {
       ) : (
         <>
           <p className="small" data-testid="holding-threshold">
-            {text.nextStar(formatTL(quote.threshold))}
+            {text.nextStar(formatMoney(quote.threshold))}
           </p>
           <div
             className="task-bar holding-bar"
@@ -153,7 +154,7 @@ function Branch({ row }: { row: ResearchRow }) {
           onClick={() => act({ type: 'startResearch', id: row.id })}
           data-testid={`research-start-${row.id}`}
         >
-          {tr.research.start(formatTL(quote.cost), quote.days)}
+          {tr.research.start(formatMoney(quote.cost), quote.days)}
         </button>
       )}
     </li>

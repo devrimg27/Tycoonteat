@@ -8,7 +8,8 @@ import type { StartChoice } from '../game/GameContext';
 import { formatCount } from '../game/format';
 import { byTurkishName } from '../game/geo';
 import { tr } from '../i18n/tr';
-import { TurkeyMap } from './TurkeyMap';
+import { ProvinceMap } from './ProvinceMap';
+import { TURKEY } from '../game/maps';
 
 const NAMES: Record<string, string> = Object.fromEntries(PROVINCES.map((p) => [p.id, p.name]));
 const SORTED = [...PROVINCES].sort(byTurkishName);
@@ -71,10 +72,11 @@ export function StartScreen({ onStart }: { onStart: (choice: StartChoice) => voi
           </button>
         </div>
         <div className="start-map">
-          <TurkeyMap
+          <ProvinceMap
+            map={TURKEY}
             status={status}
             names={NAMES}
-            label={tr.plots.mapLabel}
+            label={tr.plots.mapLabel(tr.world.countries.tr)}
             selectedProvince={provinceId}
             onSelectProvince={setProvinceId}
           />

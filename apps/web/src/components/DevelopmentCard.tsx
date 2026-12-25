@@ -2,7 +2,7 @@
  * District development (Arsalar, one district selected): level and points, population now and
  * where it heads, luxury demand and the price effect, and the neighbourhood projects to pay for.
  */
-import { DEVELOPMENT, MAX_DEVELOPMENT_LEVEL, developmentPriceBp, formatTL } from '@tycoon/economy';
+import { DEVELOPMENT, MAX_DEVELOPMENT_LEVEL, developmentPriceBp } from '@tycoon/economy';
 import { districtDevelopment } from '@tycoon/game-core';
 import { useGame } from '../game/GameContext';
 import { districtColor } from '../game/districts';
@@ -10,6 +10,7 @@ import { formatCount } from '../game/format';
 import { dayNumber } from '../game/projects';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
+import { formatMoney } from '../game/money';
 
 /** Share (0–100) of the way from the current level's points to the next level's. */
 export function levelProgress(points: number, level: number, next: number | null): number {
@@ -93,7 +94,7 @@ export function DevelopmentCard({ districtId }: { districtId: string }) {
                 data-testid={`improve-${item.kind}`}
                 onClick={() => act({ type: 'startImprovement', districtId, kind: item.kind })}
               >
-                {tr.development.build(formatTL(item.cost))}
+                {tr.development.build(formatMoney(item.cost))}
               </button>
             ) : item.status === 'building' ? (
               <span className="tag tag-yellow">

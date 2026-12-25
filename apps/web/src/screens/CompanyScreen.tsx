@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { formatTL, formatUSD } from '@tycoon/economy';
+import { formatUSD } from '@tycoon/economy';
 import { officeMonthlyPayroll } from '@tycoon/economy';
 import {
   bankOffer,
   monthlyIncomeRate,
   netWorth,
-  netWorthUsdCents,
+  totalWorth,
   pendingIncome,
   type GameState,
 } from '@tycoon/game-core';
@@ -24,6 +24,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { useGame } from '../game/GameContext';
 import { formatCount, formatPercentBp } from '../game/format';
 import { tr } from '../i18n/tr';
+import { formatMoney, worthUsdCents } from '../game/money';
 
 /** Counts of what the company owns, from the real state. */
 export function assetCounts(
@@ -158,6 +159,7 @@ export function CompanyScreen() {
 function Overview() {
   const { state } = useGame();
   const worth = netWorth(state);
+  const branches = totalWorth(state) - worth.total;
   const pending = pendingIncome(state);
   const payroll = monthlyPayroll(state);
   const parts: DonutPart[] = [
@@ -171,7 +173,8 @@ function Overview() {
     { label: tr.company.contracts, value: worth.contracts, color: '#8a6d3b' },
     { label: tr.company.facilities, value: worth.facilities, color: '#3f8f5a' },
     { label: tr.company.luxuries, value: worth.luxuries, color: '#e08a5b' },
-    // Shares, contracts, facilities and luxury goods only once the company has any.
+    { label: tr.world.branches, value: branches, color: '#5f7f8c' },
+    // Shares, contracts, facilities, luxury goods and branches abroad only once the company has any.
   ].filter((p, i) => i < 6 || p.value > 0n);
   return (
     <div className="card-grid two">
@@ -182,8 +185,8 @@ function Overview() {
             <Donut parts={parts} label={tr.company.breakdown} size={150} />
             <div className="donut-center">
               <span className="muted small">{tr.company.netWorth}</span>
-              <strong data-testid="company-net-worth">{formatTL(worth.total)}</strong>
-              <span className="small">{formatUSD(netWorthUsdCents(state))}</span>
+              <strong data-testid="company-net-worth">{formatMoney(worth.total + branches)}</strong>
+              <span className="small">{formatUSD(worthUsdCents(state))}</span>
             </div>
           </div>
           <dl className="rows legend-rows">
@@ -193,7 +196,7 @@ function Overview() {
                   <span className="dot" style={{ background: p.color }} />
                   {p.label}
                 </dt>
-                <dd>{formatTL(p.value)}</dd>
+                <dd>{formatMoney(p.value)}</dd>
               </div>
             ))}
             <div>
@@ -202,7 +205,7 @@ function Overview() {
                 {tr.company.debt}
               </dt>
               <dd className={worth.debt > 0n ? 'bad' : ''}>
-                {worth.debt > 0n ? `−${formatTL(worth.debt)}` : formatTL(0n)}
+                {worth.debt > 0n ? `−${formatMoney(worth.debt)}` : formatMoney(0n)}
               </dd>
             </div>
           </dl>
@@ -215,19 +218,19 @@ function Overview() {
             <dt>
               <Icon name="key" size={14} /> {tr.company.rentRate}
             </dt>
-            <dd>{formatTL(monthlyIncomeRate(state))}</dd>
+            <dd>{formatMoney(monthlyIncomeRate(state))}</dd>
           </div>
           <div>
             <dt>
               <Icon name="cash" size={14} /> {tr.company.pendingRent}
             </dt>
-            <dd data-testid="pending-rent">{formatTL(pending)}</dd>
+            <dd data-testid="pending-rent">{formatMoney(pending)}</dd>
           </div>
           <div>
             <dt>
               <Icon name="people" size={14} /> {tr.company.payroll}
             </dt>
-            <dd>{formatTL(payroll)}</dd>
+            <dd>{formatMoney(payroll)}</dd>
           </div>
         </dl>
         <p className="muted small">{tr.company.autoCollect}</p>

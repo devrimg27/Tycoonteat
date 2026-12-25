@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { formatTL } from '@tycoon/economy';
 import { idNumber, openOrders, type GameState, type Project, type Unit } from '@tycoon/game-core';
 import { BuildingArt } from '../components/BuildingArt';
 import { BulkActions } from '../components/BulkActions';
@@ -19,6 +18,7 @@ import {
 import { districtColor } from '../game/districts';
 import { formatCount } from '../game/format';
 import { tr } from '../i18n/tr';
+import { formatMoney } from '../game/money';
 
 type StatusCounts = Record<Unit['status'], number>;
 
@@ -241,7 +241,7 @@ function ProjectList() {
                     </div>
                     <div>
                       <dt>{tr.projects.cost}</dt>
-                      <dd>{formatTL(p.cost + extraCosts(p))}</dd>
+                      <dd>{formatMoney(p.cost + extraCosts(p))}</dd>
                     </div>
                   </dl>
                   <a className="link open-link" href={projectHash.detail(p.id)}>

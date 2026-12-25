@@ -3,7 +3,7 @@
  * renders the same card to a PNG on a canvas and hands it to the system share sheet, or downloads
  * it where sharing files is not supported.
  */
-import { formatTL, type MilestoneKind } from '@tycoon/economy';
+import { type MilestoneKind } from '@tycoon/economy';
 import { netWorth, unseenMilestone, type GameState } from '@tycoon/game-core';
 import { useCallback } from 'react';
 import { useGame } from '../game/GameContext';
@@ -12,6 +12,7 @@ import { dayNumber } from '../game/projects';
 import { tr } from '../i18n/tr';
 import { BuildingArt } from './BuildingArt';
 import { Icon } from './Icon';
+import { formatMoney } from '../game/money';
 
 const CARD_W = 1080;
 const CARD_H = 1350;
@@ -34,7 +35,7 @@ export function milestoneCardData(state: GameState, kind: MilestoneKind): Milest
     text: tr.milestones[`${kind}Text`],
     day: tr.milestones.day(milestone === null ? 0 : dayNumber(state, milestone.atMs)),
     company: state.company.name,
-    netWorth: formatTL(netWorth(state).total),
+    netWorth: formatMoney(netWorth(state).total),
   };
 }
 

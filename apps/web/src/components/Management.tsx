@@ -8,7 +8,6 @@ import {
   QUALITY_LEVELS,
   SALE_MODES,
   SUBCONTRACTOR_TIERS,
-  formatTL,
   severancePay,
   tl,
   type ManagerTrait,
@@ -28,6 +27,7 @@ import { dayNumber } from '../game/projects';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
 import { OwnerAvatar } from './OwnerAvatar';
+import { formatMoney, niceAmount } from '../game/money';
 
 /** Portrait look per manager trait (the avatar component is shared with NPC owners). */
 const AVATAR_TRAIT: Record<ManagerTrait, OwnerTrait> = {
@@ -55,7 +55,7 @@ export function nextLevelXp(level: number): number | null {
 export function managerStatus(manager: Manager): string {
   if (manager.districtId === null) return tr.management.status.idle;
   if (manager.waiting === 'cash') {
-    return tr.management.status.cash(formatTL(manager.waitCash ?? 0n));
+    return tr.management.status.cash(formatMoney(manager.waitCash ?? 0n));
   }
   if (manager.waiting === 'no_profit') return tr.management.status.no_profit;
   return tr.management.status.working;
@@ -121,7 +121,7 @@ function ManagerCard({ manager }: { manager: Manager }) {
       </div>
       <p className="muted small">
         {tr.management.xp(manager.xp, next)} · {tr.management.salary}{' '}
-        {tr.management.perMonth(formatTL(manager.monthlySalary))}
+        {tr.management.perMonth(formatMoney(manager.monthlySalary))}
       </p>
       <p className="small person-status">{managerStatus(manager)}</p>
       <div className="person-actions">
@@ -134,7 +134,7 @@ function ManagerCard({ manager }: { manager: Manager }) {
         <button
           type="button"
           className="ghost warn"
-          title={tr.management.fireHint(formatTL(severancePay(manager.monthlySalary)))}
+          title={tr.management.fireHint(formatMoney(severancePay(manager.monthlySalary)))}
           onClick={() => act({ type: 'fireManager', managerId: manager.id })}
         >
           {tr.management.fire}
@@ -159,7 +159,7 @@ function CandidateCard({ candidate }: { candidate: ManagerCandidate }) {
       <p className="muted small">{tr.management.roleHints[candidate.role]}</p>
       <p className="small">
         {tr.management.demand}:{' '}
-        <strong>{tr.management.perMonth(formatTL(candidate.monthlySalary))}</strong>
+        <strong>{tr.management.perMonth(formatMoney(candidate.monthlySalary))}</strong>
       </p>
       <div className="person-actions">
         <DistrictSelect
@@ -275,11 +275,11 @@ function PolicyForm({ districtId }: { districtId: string }) {
           value={draft.cashReserve.toString()}
           onChange={(e) => update({ cashReserve: BigInt(e.target.value) })}
         >
-          {[...new Set([...RESERVE_OPTIONS, stored.cashReserve])]
+          {[...new Set([...RESERVE_OPTIONS.map(niceAmount), stored.cashReserve])]
             .sort((a, b) => (a < b ? -1 : 1))
             .map((v) => (
               <option key={v.toString()} value={v.toString()}>
-                {formatTL(v)}
+                {formatMoney(v)}
               </option>
             ))}
         </select>
@@ -348,7 +348,7 @@ function Decisions() {
                 <strong>{state.managers[d.managerId]?.name ?? '—'}</strong> ·{' '}
                 {tr.management.decisionKinds[d.kind]} ({state.districts[d.districtId]?.name})
               </span>
-              <span className="small">{d.amount > 0n ? formatTL(d.amount) : ''}</span>
+              <span className="small">{d.amount > 0n ? formatMoney(d.amount) : ''}</span>
             </li>
           ))}
         </ul>
@@ -380,7 +380,7 @@ export function Management() {
         <div className="card-title">
           <h2>{tr.management.candidates}</h2>
           <button type="button" className="ghost" onClick={() => act({ type: 'searchCandidates' })}>
-            {tr.management.search(formatTL(MANAGERS.recruiterFee))}
+            {tr.management.search(formatMoney(MANAGERS.recruiterFee))}
           </button>
         </div>
         {state.candidates.length === 0 ? (

@@ -3,13 +3,14 @@
  * form with the full cost shown before signing, and the open loans with early repayment.
  */
 import { useState } from 'react';
-import { LOANS, formatTL } from '@tycoon/economy';
+import { LOANS } from '@tycoon/economy';
 import { bankOffer, loanDebt } from '@tycoon/game-core';
 import { useGame } from '../game/GameContext';
 import { loanAmountAt, loanQuote, rateText } from '../game/sales';
 import { dayNumber } from '../game/projects';
 import { tr } from '../i18n/tr';
 import { Icon } from './Icon';
+import { formatMoney } from '../game/money';
 
 const STEPS = 100;
 
@@ -48,18 +49,18 @@ export function BankCard() {
         </div>
         <div>
           <dt>{tr.bank.limit}</dt>
-          <dd>{formatTL(offer.limit)}</dd>
+          <dd>{formatMoney(offer.limit)}</dd>
         </div>
         <div>
           <dt>{tr.bank.debt}</dt>
-          <dd>{formatTL(offer.debt)}</dd>
+          <dd>{formatMoney(offer.debt)}</dd>
         </div>
       </dl>
       {canBorrow ? (
         <div className="loan-form">
           <label className="offer-label" htmlFor="loan-slider">
             <span className="muted small">{tr.bank.amount}</span>
-            <strong data-testid="loan-amount">{formatTL(amount)}</strong>
+            <strong data-testid="loan-amount">{formatMoney(amount)}</strong>
           </label>
           <input
             id="loan-slider"
@@ -85,8 +86,8 @@ export function BankCard() {
             ))}
           </div>
           <p className="muted small" data-testid="loan-quote">
-            {tr.bank.interest(formatTL(quote.interest))} · {tr.bank.fee(formatTL(quote.fee))} ·{' '}
-            {tr.bank.dueTotal(formatTL(quote.dueTotal))}
+            {tr.bank.interest(formatMoney(quote.interest))} · {tr.bank.fee(formatMoney(quote.fee))}{' '}
+            · {tr.bank.dueTotal(formatMoney(quote.dueTotal))}
           </p>
           <button
             type="button"
@@ -109,12 +110,12 @@ export function BankCard() {
             return (
               <li key={loan.id} data-testid={`loan-${loan.id}`}>
                 <div>
-                  <strong>{formatTL(loan.principal)}</strong>
+                  <strong>{formatMoney(loan.principal)}</strong>
                   <span className="muted small">
                     {' '}
                     %{rateText(loan.rateBp)} · {tr.bank.due(dayNumber(state, loan.dueAtMs))}
                   </span>
-                  <span className="small block">{tr.bank.payoff(formatTL(payoff))}</span>
+                  <span className="small block">{tr.bank.payoff(formatMoney(payoff))}</span>
                 </div>
                 <button
                   type="button"

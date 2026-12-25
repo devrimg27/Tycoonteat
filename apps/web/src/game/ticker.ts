@@ -1,11 +1,11 @@
 /** News ticker items built from the real game state. */
-import { formatTLFull } from '@tycoon/economy';
 import { marketDistrict, type GameState } from '@tycoon/game-core';
 import { featuredDistricts } from './geo';
 import { tr } from '../i18n/tr';
 import { formatQuote, newsText } from './exchange';
 import type { MarketNews } from './marketFeed';
 import { messageText } from './messages';
+import { formatMoneyFull } from './money';
 
 /** Number of listed units per district. */
 export function listingsByDistrict(state: GameState): Record<string, number> {
@@ -33,7 +33,7 @@ export function tickerItems(state: GameState, marketNews: readonly MarketNews[] 
     .map((d) =>
       tr.ticker.district(
         d.name,
-        formatTLFull(d.demand['2+1'].pricePerM2),
+        formatMoneyFull(d.demand['2+1'].pricePerM2),
         d.demand['2+1'].monthlyDemand,
         listings[d.id] ?? 0,
       ),

@@ -16,7 +16,6 @@ import { messageText } from '../src/game/messages';
 import {
   auctionView,
   grudgePercent,
-  liraInput,
   poachView,
   raisePercent,
   rivalRows,
@@ -25,6 +24,7 @@ import {
 import { parseConsortiumBoard, parseTenderBoard } from '../src/game/api';
 import { gameTimeLeft } from '../src/screens/PlotsScreen';
 import { richTab } from '../src/screens/RichListScreen';
+import { moneyInput } from '../src/game/money';
 import { tr } from '../src/i18n/tr';
 import {
   memorySave,
@@ -165,8 +165,8 @@ describe('auction helpers', () => {
     expect(auctionView(s, { ...plot, auction: null })).toBeNull();
     const nobody = { ...plot, auction: { ...plot.auction!, rivalId: null, rivalBid: null } };
     expect(auctionView(s, nobody)).toMatchObject({ leader: null, rivalName: '' });
-    expect(liraInput('12')).toBe(1_200n);
-    expect(liraInput('0')).toBeNull();
+    expect(moneyInput('12')).toBe(1_200n);
+    expect(moneyInput('0')).toBeNull();
     expect(gameTimeLeft(2 * DAY + DAY / 4, DAY)).toBe('2 gün 6 sa');
     expect(gameTimeLeft(DAY / 2, DAY)).toBe('12 sa');
   });
