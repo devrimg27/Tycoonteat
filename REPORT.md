@@ -1733,7 +1733,7 @@ cd apps/web && pnpm android:debug
 
 ## Part 22 — Contract desk and own materials
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
