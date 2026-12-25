@@ -20,6 +20,8 @@ if (!rootElement) {
   throw new Error('Root element #root not found');
 }
 const bridge = await deviceBridge();
+// An update downloaded last time starts before anything is on screen.
+await bridge.updates?.launch();
 
 createRoot(rootElement).render(
   <StrictMode>

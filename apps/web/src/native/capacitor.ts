@@ -7,6 +7,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { capacitorStorefront } from './storefront';
+import { capacitorUpdater } from './updatePlugin';
 import type { NativeBridge, NoticePermission, Notifier, Unsubscribe } from './bridge';
 
 function listen(add: () => Promise<{ remove: () => Promise<void> }>): Unsubscribe {
@@ -57,5 +58,6 @@ export function capacitorBridge(): NativeBridge {
     ready: () => void SplashScreen.hide(),
     notifier,
     store: capacitorStorefront(Capacitor.getPlatform() === 'ios' ? 'ios' : 'android'),
+    updates: capacitorUpdater(),
   };
 }

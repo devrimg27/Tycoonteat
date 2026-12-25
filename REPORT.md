@@ -2210,3 +2210,72 @@ golden-hour backdrop, larger zoom buttons, the glow on district cards and the fi
 
 **Tests:** 38 browser tests passed (city, frame rate, screens, shell, and the before/after shots).
 **Screenshots:** `reports/city-polish/` (`once-*` before, `sonra-*` after, both sizes).
+
+---
+
+## Part 29 — Updates without the store
+
+**Status:** waiting for approval
+
+**Built**
+
+- **Phones update themselves.** The app looks for a new version at the start and on coming back
+  after 30 minutes, downloads it in the background and starts with it at the next opening, or at
+  once with "Şimdi yenile" (`apps/web/src/native/updater.ts`, `updatePlugin.ts`; the plugin
+  `@capgo/capacitor-updater` 7.54.14 in manual mode, nothing goes to its maker's service).
+- **Signed.** `1-KUR.bat` makes an ECDSA P-256 key pair on the owner's computer. The private key
+  stays in `sunucu/.env` and reaches only the one-off container `guncelleme`, which has no network.
+  The app checks the signature, the zip's SHA-256 and that the version is newer.
+- **Undone when broken.** A version that shows no screen within 20 seconds goes back to the one
+  before; it is tried twice, then left alone until a newer one comes.
+- **Versions that do not fit.** Every call names the app's protocol
+  (`packages/game-core/src/protocol.ts`). The server refuses an older app (426: it updates before the
+  game goes on, or shows "Güncelleme gerekli" with a Google Play button when only the store can help;
+  a browser reloads once) and a newer one (503: "Sunucu güncelleniyor", it waits).
+- **One step for the owner:** a new zip over the old folder and `1-KUR.bat` update the servers, the
+  web game and the phones (`sunucu/`, `KURULUM.md`; how it works: `docs/RELEASE.md`).
+- **Fixed:** the splash screen was only hidden once a game was loaded, so in an app with a server a new
+  player's start screen and the "no connection" card would have stayed hidden under it.
+
+**Tests**
+
+| Package            | Result                                           |
+| ------------------ | ------------------------------------------------ |
+| packages/economy   | 449 passed                                       |
+| packages/game-core | 535 passed (+1 benchmark, see the limits)        |
+| apps/server        | 149 passed (real PostgreSQL + Redis)             |
+| apps/web unit      | 301 passed                                       |
+| apps/web browser   | full run still going; the 10 update tests passed |
+
+**Coverage:** economy and game-core 100 % lines.
+
+The browser tests run the app as built for a phone, on its own origin, against the real API, with
+updates packed and signed by the real program; only Android's side of the plugins is played by the
+test. **Tried on the packed zip** (Linux, PowerShell 7, a stand-in for the tunnel): install with a
+domain, the key made once and kept at the second install, `update.json` and the zip served, an
+unchanged app not published again, the private key absent from the web, server and panel containers.
+
+**Screenshots** (`reports/part-29/`, both sizes, checked visually): `yeni-surum-hazir`,
+`yeni-surum-yukleniyor`, `guncelleme-yuklenemedi`, `guncelleme-gerekli`, `sunucu-guncelleniyor`,
+`tarayici-yeni-surum`.
+
+**Known limits**
+
+- **Not tried on a real phone.** Two Android emulators were tried here without hardware
+  virtualisation: on one the web view crashed, the other never finished starting. The swap and the
+  way back on Android itself must be checked on a phone before the release (`docs/RELEASE.md`,
+  "Checks on a real phone", item 10).
+- Only with the owner's own domain; the APK of this part is the on-device game without a server and
+  does not update itself. The app for the store is built once the domain and the key exist.
+- Changes to the native part (a new plugin, permissions, the icon) still need the store.
+- Not yet run on Windows or through a real Cloudflare tunnel; iOS untested.
+- The benchmark is noisy on this machine: medians of 43–62 ms against the 50 ms limit in 8 runs, 3 of
+  them over it. The code before this part gave 41–53 ms in turns with it.
+
+**Commands**
+
+```
+pnpm --filter @tycoon/web exec playwright test update --trace off
+node apps/web/scripts/update.ts keygen
+UPDATE_PRIVATE_KEY=<private key> node apps/web/scripts/update.ts publish <built app> <folder>
+```

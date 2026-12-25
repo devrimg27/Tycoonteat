@@ -15,6 +15,8 @@ import {
   type TransferQuote,
 } from '@tycoon/economy';
 import {
+  PROTOCOL,
+  PROTOCOL_HEADER,
   applyPatch,
   decodeBigints,
   encodeIntent,
@@ -583,7 +585,7 @@ export function httpServer(
     path: string,
     options: { token?: string | null; body?: string; key?: string; syncBase?: string | null },
   ): Promise<Response> {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { [PROTOCOL_HEADER]: String(PROTOCOL) };
     if (options.token) headers['authorization'] = `Bearer ${options.token}`;
     if (options.body !== undefined) headers['content-type'] = 'application/json';
     if (options.key !== undefined) headers['idempotency-key'] = options.key;

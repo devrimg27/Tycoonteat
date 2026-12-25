@@ -82,6 +82,26 @@ export const tr = {
     reason: (reason: string) => `Sebep: ${reason}`,
     until: (date: string) => `Hesabın ${date} tarihinde yeniden açılacak.`,
     forGood: 'Hesap kalıcı olarak kapatıldı.',
+    serverOldTitle: 'Sunucu güncelleniyor',
+    serverOldText: 'Birkaç dakika sürebilir. Bitince bu ekran kendiliğinden kapanır.',
+  },
+  /** New versions of the app itself. */
+  update: {
+    title: 'Yeni sürüm yükleniyor',
+    text: 'Şirketin çalışmaya devam ediyor. Yükleme bitince oyun kendiliğinden açılır.',
+    progress: (percent: number) => `%${percent}`,
+    starting: 'Yeni sürüm açılıyor…',
+    storeTitle: 'Güncelleme gerekli',
+    storeText: 'Bu sürüm artık çalışmıyor. Oyunun yeni sürümünü mağazadan yükle.',
+    openStore: 'Google Play’i aç',
+    failedTitle: 'Güncelleme yüklenemedi',
+    failedText: 'İnternet bağlantını kontrol et ve tekrar dene.',
+    retry: 'Tekrar dene',
+    ready: 'Yeni sürüm hazır. Oyunu bir sonraki açışında kurulur.',
+    restart: 'Şimdi yenile',
+    later: 'Sonra',
+    browserTitle: 'Yeni sürüm var',
+    browserText: 'Oyunun yeni sürümü için sayfayı yenile.',
   },
   /** Gifts to everyone and help for one player, from the game's owner. */
   gift: {

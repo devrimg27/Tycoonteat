@@ -14,6 +14,10 @@ export default defineConfig(({ mode }) => {
     base: './',
     publicDir: online ? 'public' : '../public',
     plugins: [react()],
+    define: {
+      // The version of the web part inside the store app; a downloaded one knows its own.
+      __BUILT_IN__: process.env['BUILT_IN'] ?? String(Math.floor(Date.now() / 1_000)),
+    },
     build: {
       outDir: online ? 'dist-app' : '../dist-app',
       emptyOutDir: true,

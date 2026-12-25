@@ -3,6 +3,7 @@
  * splash screen and local notifications. The browser build uses `webBridge`; the Capacitor app
  * uses `capacitorBridge` (capacitor.ts). Screens reach it through BridgeProvider.
  */
+import type { Updater } from './updater';
 
 /** A local notification to show at a real time. */
 export interface ScheduledNotice {
@@ -69,6 +70,8 @@ export interface NativeBridge {
   notifier: Notifier | null;
   /** The store and rewarded ads, or null (the browser has neither). */
   store: Storefront | null;
+  /** Updates of the app's own web part; null in a browser, which always loads the newest. */
+  updates: Updater | null;
 }
 
 /** The browser: foreground and background from the page's visibility; no back button. */
@@ -89,5 +92,6 @@ export function webBridge(doc: Document = document): NativeBridge {
     ready: () => undefined,
     notifier: null,
     store: null,
+    updates: null,
   };
 }

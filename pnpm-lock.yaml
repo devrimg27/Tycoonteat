@@ -138,6 +138,9 @@ importers:
       '@capacitor/splash-screen':
         specifier: ^7.0.5
         version: 7.0.5(@capacitor/core@7.6.11)
+      '@capgo/capacitor-updater':
+        specifier: 7.54.14
+        version: 7.54.14(@capacitor/core@7.6.11)
       '@capgo/native-purchases':
         specifier: 7.19.3
         version: 7.19.3(@capacitor/core@7.6.11)
@@ -415,6 +418,11 @@ packages:
     resolution: {integrity: sha512-bPG2SamFL7VT5I3XsgsGgJhkiyxq3OXCOVKEDupSieVdtEiG7j2vLbSD0xL+91zteF/qLuxsjbugGy5LD8mS2A==}
     peerDependencies:
       '@capacitor/core': '>=7.0.0'
+
+  '@capgo/capacitor-updater@7.54.14':
+    resolution: {integrity: sha512-NUkRYqHWRoORYGtWMP589vx+1fbT0pHyGuCfmb53EYQlWoSFf3kVTTjHzorbDHFRcY3JadgBH7Lp+KkFmteAsw==}
+    peerDependencies:
+      '@capacitor/core': ^7.0.0
 
   '@capgo/native-purchases@7.19.3':
     resolution: {integrity: sha512-ceTc7LlSft1eps3I6dgf/4DI7p7PxgSHe0ZVMunTqyN6rR979VzZoW9ECddX0O2kBQcKfr/VB+a9ivEbUc22HQ==}
@@ -3076,6 +3084,10 @@ snapshots:
       '@capacitor/core': 7.6.11
 
   '@capacitor/splash-screen@7.0.5(@capacitor/core@7.6.11)':
+    dependencies:
+      '@capacitor/core': 7.6.11
+
+  '@capgo/capacitor-updater@7.54.14(@capacitor/core@7.6.11)':
     dependencies:
       '@capacitor/core': 7.6.11
 

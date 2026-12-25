@@ -21,6 +21,23 @@ const config: CapacitorConfig = {
       smallIcon: 'ic_stat_notify',
       iconColor: '#FFC83A',
     },
+    CapacitorUpdater: {
+      // Updates come from the game's own server only, driven by src/native/updater.ts: the plugin
+      // never asks Capgo's service for them and reports nothing to it.
+      autoUpdate: false,
+      updateUrl: '',
+      statsUrl: '',
+      channelUrl: '',
+      allowModifyUrl: false,
+      shakeMenu: false,
+      // A bundle that has shown no screen after this long is undone.
+      appReadyTimeout: 20_000,
+      autoDeleteFailed: true,
+      autoDeletePrevious: true,
+      // A new version from the store runs its own web part again.
+      resetWhenUpdate: true,
+      httpsOnly: true,
+    },
   },
 };
 

@@ -46,6 +46,21 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
+  # Signs the phone app's newest web part, so that phones update themselves without the store. The
+  # signing key reaches only this container, which has no network and ends when it is done.
+  guncelleme:
+    build:
+      context: ..
+      dockerfile: sunucu/web.Dockerfile
+      target: update
+      args:
+        ALAN_ADI: ${ALAN_ADI:-}
+        UPDATE_PUBLIC_KEY: ${UPDATE_PUBLIC_KEY:-}
+    environment:
+      UPDATE_PRIVATE_KEY: ${UPDATE_PRIVATE_KEY:-}
+    network_mode: none
+    volumes: ['app-update:/guncelleme']
+
   # Several copies share the work: one copy uses one processor core. Market ticks apply once
   # whichever copy runs them, and live prices reach every copy's players through Redis.
   server:
@@ -72,6 +87,8 @@ services:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
+      # An app the new server refuses must find its new version.
+      guncelleme: { condition: service_completed_successfully }
 
   web:
     <<: *common
@@ -80,6 +97,7 @@ services:
       dockerfile: sunucu/web.Dockerfile
     # This computer only; players come through the tunnel.
     ports: ['127.0.0.1:${YEREL_PORT:-8090}:8080']
+    volumes: ['app-update:/guncelleme:ro']
     depends_on:
       server: { condition: service_healthy }
 
@@ -150,3 +168,4 @@ networks:
 
 volumes:
   db-data:
+  app-update:

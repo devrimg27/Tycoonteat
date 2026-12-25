@@ -163,17 +163,24 @@ interface Loaded {
   slot: Slot;
 }
 
-/** Why nobody (maintenance) or this account (banned) may play now. */
+const CLOSED = ['BANNED', 'MAINTENANCE', 'UPDATE_REQUIRED', 'SERVER_OLD'] as const;
+
+/**
+ * Why nobody (maintenance), this account (banned) or this version of the app (older than the
+ * server, or newer than it) may play now.
+ */
 export interface Closed {
-  kind: 'BANNED' | 'MAINTENANCE';
+  kind: (typeof CLOSED)[number];
   reason: string;
   /** Real ms; null: for good, or not known. */
   untilMs: number | null;
 }
 
 function closedBy(e: unknown): Closed | null {
-  if (!(e instanceof ApiError) || (e.code !== 'BANNED' && e.code !== 'MAINTENANCE')) return null;
-  return { kind: e.code, reason: e.notice?.reason ?? '', untilMs: e.notice?.untilMs ?? null };
+  if (!(e instanceof ApiError)) return null;
+  const kind = CLOSED.find((k) => k === e.code);
+  if (kind === undefined) return null;
+  return { kind, reason: e.notice?.reason ?? '', untilMs: e.notice?.untilMs ?? null };
 }
 
 function codeOf(e: unknown): ErrorCode {

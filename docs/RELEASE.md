@@ -37,6 +37,46 @@ into both native projects (`cap sync`).
   no game server is deployed yet. Shared markets, the rich list and tenders are a single-player
   copy in this build.
 
+- **With `VITE_UPDATE_KEY` too** (the "Güncelleme kodu" that `sunucu/2-ADRES.bat` shows): the app
+  also updates its web part from that server; see "Updates without the store". Every build that goes
+  to a store needs both.
+
+## Updates without the store
+
+A new version of the game is an update of the server pack: the owner runs `1-KUR.bat`, which
+rebuilds the servers, the web game and the phone app's web part together. Phones take the last one
+by themselves (`apps/web/src/native/updater.ts`, `@capgo/capacitor-updater` in manual mode; nothing
+is sent to Capgo's service).
+
+- **Making it**: `sunucu/web.Dockerfile` builds the app for the owner's address, and the one-off
+  service `guncelleme` packs and signs it (`apps/web/scripts/update.ts`) into
+  `https://<address>/app/update.json` and a zip beside it. An unchanged app keeps its version. Only
+  with a fixed address.
+- **Taking it**: at the start, and on coming back after 30 minutes, the app reads `update.json`,
+  checks the ECDSA P-256 signature with the key built into it, and downloads a newer version in the
+  background; the plugin refuses a zip with another SHA-256. It starts at the next opening, or at once
+  with "Şimdi yenile". An older version is never taken.
+- **Undoing it**: a version that has shown no screen after 20 seconds is undone by the plugin. It is
+  tried twice, then left alone until a newer one comes.
+- **Versions that no longer fit**: the app sends its protocol (`packages/game-core/src/protocol.ts`:
+  the save schema and `API_REVISION`) with every call. The server refuses an older app
+  (426 `UPDATE_REQUIRED`: it updates before the game goes on; a browser reloads) and a newer one
+  (503 `SERVER_OLD`: it waits). Raise `API_REVISION` when an API change would break older apps.
+- **The keys**: `1-KUR.bat` makes the pair on the owner's computer. The private half stays in
+  `sunucu/.env` and reaches only the signing container, which has no network. Never copy it into the
+  repository or a chat. If it is lost, installed apps can only be updated through the store, with an
+  app built with the new public key.
+
+**When the store is still needed:** when anything outside the web part changes (a Capacitor plugin,
+Android files, permissions, the icon). Then raise `versionCode` in `android/app/build.gradle` and
+`minBuild` in `apps/web/native.json` to it, and list the changed plugins there (a unit test
+compares the list with `package.json`). Put the new app in the store first and update the server once
+it can be downloaded: from then on older apps ask their players to go to the store.
+
+Google Play forbids apps that replace their own native code outside the store; web code run in a web
+view is excepted, as long as it does not break the store's other rules. Apple's rule is alike.
+Read both again before the release, and keep purchases on the store's billing in every update.
+
 ## Builds
 
 Requirements: Node 22 and pnpm 10; JDK 21 and the Android SDK (platform 35, build-tools 35) for
@@ -91,7 +131,7 @@ the person who owns the store accounts, on their own machine or in CI with secre
 ### Before a store release
 
 - Deploy the game server (on the owner's computer: `sunucu/KURULUM.md`) and build with
-  `VITE_API_URL` pointing at it (HTTPS).
+  `VITE_API_URL` pointing at it (HTTPS) and `VITE_UPDATE_KEY`, both from `2-ADRES.bat`.
 - Replace the placeholder icons and splash screens (`docs/ART.md`).
 - Turn off `webContentsDebuggingEnabled` in `capacitor.config.ts`.
 - Purchases and rewarded ads: set up as in "Store and ads" below. Until then the server refuses
@@ -131,7 +171,7 @@ unacknowledged, and Google refunds it after three days.
 4. Give the server, as environment variables (never commit them):
    - `PLAY_PACKAGE_NAME=com.tycoonteat.zenginler`
    - `PLAY_SERVICE_ACCOUNT_JSON=` the service account's key file (the whole JSON).
-   Without both, the store is off (`GET /api/config` answers `store: false`).
+     Without both, the store is off (`GET /api/config` answers `store: false`).
 5. Add licence testers (Play Console → Settings → License testing) to buy without being charged.
 
 ### AdMob
@@ -140,7 +180,8 @@ unacknowledged, and Google refunds it after three days.
 2. Put the AdMob app id in `apps/web/android/app/src/main/res/values/strings.xml`
    (`admob_app_id`; Google's sample id is there now) and build with
    `VITE_ADMOB_REWARDED_ID=<your rewarded unit id>`. Without it the app shows Google's sample
-   unit in test mode.
+   unit in test mode. Put it in `apps/web/.env.production` and commit that file (the id is public):
+   updates are built on the owner's computer, and would bring the test ads back without it.
 3. In the ad unit's settings turn on server-side verification with the callback URL
    `https://<your server>/api/ads/reward`. The app sends the account id as the user id and the
    reward kind (`cash` or `patron`) as custom data. The server checks Google's ECDSA signature
@@ -173,5 +214,9 @@ so these must be checked by hand on a phone:
    no more notices. Deny the permission: the card says so.
 8. The city keeps a smooth frame rate on the phone; the phone does not get hot in a few minutes.
 9. Turkish characters (ı, İ, ş, ğ, ü, ö, ç, ₺) render everywhere.
-10. Airplane mode (online build only): an error banner shows and the game recovers when the
+10. Updates (online build only): change something visible, update the server pack, open the app:
+    "Yeni sürüm hazır" shows; close and open it: the change is there. Then, on a test server, publish
+    an app whose `index.html` has no script: the phone comes back to the version before by itself.
+    A new player's start screen and the offline card must not stay under the splash screen.
+11. Airplane mode (online build only): an error banner shows and the game recovers when the
     network is back.

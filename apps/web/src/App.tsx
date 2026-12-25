@@ -4,6 +4,7 @@ import { AwayCard } from './components/AwayCard';
 import { ChallengeBanner } from './components/ChallengeBanner';
 import { CountryBanner } from './components/CountryBanner';
 import { ErrorNotice } from './components/ErrorNotice';
+import { UpdateNotice } from './components/UpdateNotice';
 import { GiftCard } from './components/GiftCard';
 import { InboxPanel } from './components/InboxPanel';
 import { MilestoneCard } from './components/MilestoneCard';
@@ -72,11 +73,7 @@ export function App() {
     return () => window.removeEventListener('hashchange', toTop);
   }, []);
   const bridge = useBridge();
-  // The first screen is on: the splash screen can go. The back button walks back from here.
-  useEffect(() => {
-    bridge.ready();
-    return bridge.onBack(() => handleBack(window.location, bridge.exit));
-  }, [bridge]);
+  useEffect(() => bridge.onBack(() => handleBack(window.location, bridge.exit)), [bridge]);
   const closeInbox = useCallback(() => setInboxOpen(false), []);
   useBackLayer(inboxOpen, closeInbox);
   const Screen = SCREEN_COMPONENTS[screen];
@@ -88,6 +85,7 @@ export function App() {
         <ChallengeBanner />
         <CountryBanner screen={screen} />
         <ErrorNotice />
+        <UpdateNotice />
         <Screen key={`${screen}-${slot}`} />
         <ScreenTimer screen={screen} />
       </main>

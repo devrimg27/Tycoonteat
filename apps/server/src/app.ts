@@ -21,7 +21,13 @@ import {
   isStockSymbol,
   positionLimit,
 } from '@tycoon/economy';
-import { GameError, findProvince, parseIntent } from '@tycoon/game-core';
+import {
+  GameError,
+  PROTOCOL_HEADER,
+  checkProtocol,
+  findProvince,
+  parseIntent,
+} from '@tycoon/game-core';
 import type { Config } from './config';
 import type { Db } from './db/client';
 import { accounts } from './db/schema';
@@ -182,7 +188,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(cors, {
     origin: (origin, done) => done(null, origin !== undefined && allowed.has(origin)),
     methods: ['GET', 'POST'],
-    allowedHeaders: ['authorization', 'content-type', 'idempotency-key', SYNC_HEADER],
+    allowedHeaders: [
+      'authorization',
+      'content-type',
+      'idempotency-key',
+      SYNC_HEADER,
+      PROTOCOL_HEADER,
+    ],
     maxAge: 86_400,
   });
 
@@ -206,6 +218,16 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if (maintenance === null || request.method === 'OPTIONS') return;
     if (OPEN_IN_MAINTENANCE.has(request.url.split('?', 1)[0] ?? '')) return;
     fail(503, 'MAINTENANCE', { reason: maintenance.text });
+  });
+
+  // An app that speaks another protocol gets nothing: it could misread the game. The app names its
+  // protocol on every call; callers that name none (health checks, AdMob) are not apps.
+  app.addHook('onRequest', async (request) => {
+    const sent = request.headers[PROTOCOL_HEADER];
+    if (typeof sent !== 'string') return;
+    const check = checkProtocol(sent);
+    if (check === 'app-old') fail(426, 'UPDATE_REQUIRED');
+    if (check === 'server-old') fail(503, 'SERVER_OLD');
   });
 
   /**

@@ -51,3 +51,4 @@ export * from './sideGame';
 export * from './countries';
 export * from './wasteCentre';
 export * from './waste';
+export * from './protocol';

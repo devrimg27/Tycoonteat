@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import {
+  PROTOCOL,
+  PROTOCOL_HEADER,
   advance,
   makePatch,
   newGame,
@@ -231,6 +233,7 @@ describe('httpServer', () => {
       authorization: 'Bearer tok',
       'content-type': 'application/json',
       'idempotency-key': 'kkkkkkkk',
+      [PROTOCOL_HEADER]: String(PROTOCOL),
     });
     expect(seen[0]![1].body).toBe('{"version":4,"intent":{"type":"markAllRead"}}');
   });

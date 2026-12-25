@@ -47,7 +47,9 @@ oyunculara açmadan önce sabit adrese geç:
    **web:8080**.
 5. **1-KUR.bat** dosyasını yeniden çalıştır, **2** seç, adresi ve anahtarı gir.
 
-Telefon uygulaması (APK) da bu sabit adrese bağlanır. Claude'a yalnızca adresi yazman yeter.
+Telefon uygulaması (APK) da bu sabit adrese bağlanır. Kurulum sonunda (ya da `2-ADRES.bat` ile) iki
+satır çıkar: **Adres** ve **Güncelleme kodu**. İkisini Claude'a gönder; gizli değildirler. Uygulama
+bu ikisiyle hazırlanır.
 
 ## 5. Günlük kullanım
 
@@ -64,6 +66,14 @@ Telefon uygulaması (APK) da bu sabit adrese bağlanır. Claude'a yalnızca adre
 
 **Yeni sürüm gelince:** `5-SIMDI-YEDEKLE.bat` çalıştır, yeni zip'i **aynı klasörün üstüne** çıkar,
 `1-KUR.bat` çalıştır. Oyuncuların verileri durur.
+
+**Telefondaki oyuncular da kendiliğinden güncellenir**, Play Store'a yeni sürüm yüklemen gerekmez:
+
+- Uygulama açılınca yeni sürümü arka planda indirir ve bir sonraki açılışta onunla başlar.
+- Eski sürüm yeni sunucuyla çalışamıyorsa önce güncellenir, sonra oyun açılır.
+- Yeni sürüm bir telefonda açılmazsa telefon kendiliğinden eski sürüme döner.
+- Yalnızca uygulamanın telefon tarafı değişirse (örnek: yeni bir ödeme eklentisi) mağazaya yeni sürüm
+  gerekir. O zaman Claude sana söyler, oyuncu da "Güncelleme gerekli" ekranını görür.
 
 ## 6. Yönetim paneli
 
@@ -82,6 +92,9 @@ bakımdan çıkarmayı unutma.
 ## 7. Dikkat
 
 - `sunucu\.env` dosyasında şifreler var: silme, paylaşma. Bir kopyasını güvenli bir yerde sakla.
+- Aynı dosyada güncellemeleri imzalayan gizli anahtar da var (`UPDATE_PRIVATE_KEY`). Kaybolursa
+  telefonlardaki oyun kendini güncelleyemez, mağazaya yeni sürüm yüklemek gerekir. Başkasının eline
+  geçerse oyununa sahte güncelleme hazırlayabilir.
 - Yedekler oyuncuların e-posta adreslerini içerir; kimseyle paylaşma. 14 günden eski yedekler silinir.
 - İki disk de aynı bilgisayarda. Ara sıra bir yedeği USB belleğe ya da kendi bulut hesabına kopyala.
 - Docker Desktop'ta **Clean / Purge data** ya da **volumes** silme seçeneklerini kullanma: oyun

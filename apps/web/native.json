@@ -1,0 +1,14 @@
+{
+  "minBuild": 1,
+  "parts": {
+    "@capacitor-community/admob": "7.2.0",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/ios": "^7.6.11",
+    "@capacitor/local-notifications": "^7.0.7",
+    "@capacitor/splash-screen": "^7.0.5",
+    "@capgo/capacitor-updater": "7.54.14",
+    "@capgo/native-purchases": "7.19.3"
+  }
+}

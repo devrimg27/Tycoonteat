@@ -52,6 +52,17 @@ function New-Password([int]$length = 24) {
   return (($bytes | ForEach-Object { $_.ToString('x2') }) -join '')
 }
 
+# The key that signs the phone app's updates. It is made here and never leaves this computer; the
+# app only takes updates signed with it, so a lost key means a new version through the store.
+function New-UpdateKey($settings) {
+  $scripts = (Resolve-Path (Join-Path $PSScriptRoot '../apps/web/scripts')).Path
+  $made = docker run --rm --network none -v "${scripts}:/s:ro" node:22-alpine node --no-warnings /s/update.ts keygen
+  $parts = "$made".Trim() -split ' '
+  if ($LASTEXITCODE -ne 0 -or $parts.Count -ne 2) { Fail 'Güncelleme anahtarı oluşturulamadı.' }
+  $settings['UPDATE_PRIVATE_KEY'] = $parts[0]
+  $settings['UPDATE_PUBLIC_KEY'] = $parts[1]
+}
+
 function Assert-Installed {
   if (-not (Test-Path -LiteralPath $EnvFile)) { Fail 'Önce 1-KUR.bat dosyasını çalıştır.' }
 }
@@ -63,6 +74,10 @@ function Show-Address {
   Write-Host "Bu bilgisayardan : http://localhost:$port"
   if ($settings['COMPOSE_PROFILES'] -eq 'sabit') {
     Write-Host "Herkes için      : https://$($settings['ALAN_ADI'])" -ForegroundColor Green
+    Write-Host ''
+    Write-Host 'Telefon uygulaması için Claude''a gönder (gizli değildir):'
+    Write-Host "  Adres             : https://$($settings['ALAN_ADI'])"
+    Write-Host "  Güncelleme kodu   : $($settings['UPDATE_PUBLIC_KEY'])"
     return
   }
   # The newest address in the tunnel's log is the live one.
@@ -124,6 +139,9 @@ function Install-Server {
     $settings['COMPOSE_PROFILES'] = 'gecici'
   } else {
     Fail '1 ya da 2 yazmalısın.'
+  }
+  if ($settings['ALAN_ADI'] -and -not ($settings['UPDATE_PRIVATE_KEY'] -and $settings['UPDATE_PUBLIC_KEY'])) {
+    New-UpdateKey $settings
   }
   Save-Settings $settings
 
@@ -197,7 +215,7 @@ switch ($Komut) {
   'panel' { Show-Panel }
   'durum' {
     docker compose ps -a
-    docker compose logs --tail 40 server web panel backup
+    docker compose logs --tail 40 server web panel backup guncelleme
     docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}'
   }
 }
