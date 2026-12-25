@@ -3349,3 +3349,59 @@ td.bad,
   font-size: 22px;
   color: var(--gold);
 }
+
+/* ---------- City screen polish (from PR #1) ----------
+   Colours and small effects only: the stage's size, position and stacking stay as they are, because
+   the camera, the taps and the "no plots" box depend on them. */
+.city-card {
+  border-color: rgb(255 200 58 / 34%);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(255 200 58 / 8%), transparent 58%), var(--glass);
+}
+
+/* Golden hour behind the district. */
+.city-stage {
+  border-color: rgb(255 218 145 / 38%);
+  background:
+    radial-gradient(ellipse at 50% 8%, rgb(255 232 177 / 45%), transparent 38%),
+    linear-gradient(180deg, #d99b70 0%, #e7b77f 27%, #a9c58b 68%, #668d68 100%);
+}
+
+/* Bigger for thumbs, yet inside the 50 px strip at the edge that lots are not tapped in. */
+.city-zoom button {
+  width: 36px;
+  height: 36px;
+  border-color: rgb(255 224 151 / 38%);
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgb(65 47 32 / 94%), rgb(27 20 15 / 96%));
+  color: #ffe6a5;
+  font-size: 19px;
+}
+
+.city-zoom button:hover {
+  border-color: var(--gold);
+}
+
+.city-zoom button:focus-visible {
+  outline: 2px solid #fff0b7;
+  outline-offset: 2px;
+}
+
+.districts .district-card {
+  background:
+    radial-gradient(
+      circle at 100% 0%,
+      color-mix(in srgb, var(--accent, var(--gold)) 22%, transparent),
+      transparent 58%
+    ),
+    var(--glass);
+}
+
+.districts .district-card .dot {
+  box-shadow: 0 0 10px var(--accent, var(--gold));
+}
+
+.steps-card {
+  background:
+    radial-gradient(ellipse at 0% 0%, rgb(255 200 58 / 10%), transparent 62%), var(--glass);
+}

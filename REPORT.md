@@ -2201,3 +2201,12 @@ pnpm --filter @tycoon/web build:admin
 ADMIN_PASSWORD=<12+ characters> pnpm --filter @tycoon/server dev:admin   # http://localhost:3001
 # on the server computer: sunucu\8-PANEL.bat
 ```
+
+### City screen polish (after Part 28, from PR #1)
+
+PR #1 was tried as sent and not merged: it put the "no plots" box under the map, shortened the map on
+wide screens, and its city specs failed. Taken from it, in `apps/web/src/premium.css`: the
+golden-hour backdrop, larger zoom buttons, the glow on district cards and the first-steps card.
+
+**Tests:** 38 browser tests passed (city, frame rate, screens, shell, and the before/after shots).
+**Screenshots:** `reports/city-polish/` (`once-*` before, `sonra-*` after, both sizes).
