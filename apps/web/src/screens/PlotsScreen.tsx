@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { surveyCost, type SurveyKind } from '@tycoon/economy';
+import type { SurveyKind } from '@tycoon/economy';
 import {
   auctionTotal as auctionTotalOf,
+  surveyPrice,
   countryProvinces,
   idNumber,
   marketDistrict,
@@ -71,7 +72,7 @@ function AuctionBox({ state, plot }: { state: GameState; plot: Plot }) {
   const typed = moneyInput(text);
   const amount = typed ?? suggestedBid(view);
   const tooLow = typed !== null && typed < view.minBid;
-  const total = auctionTotalOf(amount);
+  const total = auctionTotalOf(amount, state.country);
   const noCash = total > state.cash;
   const text_ = tr.auction;
   return (
@@ -244,7 +245,7 @@ function PlotCard({
           {(['cheap', 'detailed'] as const).map((kind) => (
             <button key={kind} type="button" className="ghost" onClick={() => onSurvey(kind)}>
               {kind === 'cheap' ? tr.plots.surveyCheapShort : tr.plots.surveyDetailedShort}{' '}
-              <span className="muted">{formatMoney(surveyCost(kind, plot.spec.areaM2))}</span>
+              <span className="muted">{formatMoney(surveyPrice(state, plot, kind))}</span>
             </button>
           ))}
         </div>

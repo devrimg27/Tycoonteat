@@ -15,7 +15,9 @@ import {
   createRng,
   equilibriumPrices,
   facilityPoints,
+  isAbroadCountry,
   isCountryId,
+  plotAskingPrice,
   listingPrices,
   type Quality,
 } from '@tycoon/economy';
@@ -31,7 +33,8 @@ import { noSanctions } from './sanctionsState';
 import { createSeller } from './sellers';
 import { noHoldings } from './trading';
 import { emptyPremium } from './premiumState';
-import type { Building, DevSource, Facility, GameState } from './types';
+import type { DistrictSeed } from './game.config';
+import type { Building, DevSource, District, Facility, GameState, Plot } from './types';
 
 /** A migration upgrades a raw save of version N to version N + 1. */
 export type Migration = (raw: Record<string, unknown>) => Record<string, unknown>;
@@ -479,6 +482,61 @@ export function migrateV18ToV19(raw: Record<string, unknown>): Record<string, un
   return { ...raw, country: HOME_COUNTRY, abroad: {} };
 }
 
+/**
+ * Schema 19 → 20: the countries abroad differ. A branch gets its country's prices, demand and local
+ * rivals: plots on sale are priced and listed anew with local owners, plots Turkish rivals hold go
+ * back on sale, and the desk's waiting orders make way for local clients. Games in Türkiye stay as
+ * they are.
+ */
+export function migrateV19ToV20(raw: Record<string, unknown>): Record<string, unknown> {
+  const { country, seed, nowMs, msPerGameDay, districts, plots } = raw;
+  const valid =
+    isAbroadCountry(country) &&
+    Number.isSafeInteger(seed) &&
+    Number.isSafeInteger(nowMs) &&
+    Number.isSafeInteger(msPerGameDay) &&
+    (msPerGameDay as number) > 0 &&
+    isRecord(districts) &&
+    isRecord(plots);
+  // Türkiye needs nothing; a broken save is left for the shape check to refuse.
+  if (!valid) return raw;
+  const clock = [nowMs as number, msPerGameDay as number] as const;
+  const land: Record<string, bigint> = {};
+  const priced = Object.entries(districts as Record<string, District>).map(([id, old]) => {
+    const { landBasePricePerM2, demand } = districtOf(findDistrict(id) as DistrictSeed);
+    land[id] = landBasePricePerM2;
+    return [id, { ...old, landBasePricePerM2, demand }];
+  });
+  const listed = Object.entries(plots as Record<string, Plot>).map(([id, plot]) => {
+    if (plot.owner === 'player') return [id, plot];
+    const askingPrice = plotAskingPrice(
+      plot.spec,
+      land[plot.districtId] as bigint,
+      plot.titleStatus,
+    );
+    const rng = createRng(((seed as number) ^ idNumber(id)) >>> 0);
+    const fresh: Plot = {
+      ...plot,
+      owner: 'market',
+      askingPrice,
+      seller: createSeller(rng, askingPrice, country),
+      listedAtMs: clock[0],
+      rival: rivalInterestFor(seed as number, id, ...clock, country),
+      auction: null,
+      purchasedAtMs: null,
+      purchasePrice: null,
+    };
+    return [id, fresh];
+  });
+  return {
+    ...raw,
+    districts: Object.fromEntries(priced),
+    plots: Object.fromEntries(listed),
+    rivalry: newRivalry(seed as number, ...clock, country),
+    desk: newDesk(seed as number, ...clock),
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -503,6 +561,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   16: migrateV16ToV17,
   17: migrateV17ToV18,
   18: migrateV18ToV19,
+  19: migrateV19ToV20,
 };
 
 const BIGINT_TAG = '$bigint';

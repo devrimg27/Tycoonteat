@@ -2295,7 +2295,7 @@ export const CYCLE_PHASES = ['bottom', 'rise', 'peak', 'fall'] as const;
 export const CRISIS_KINDS = ['earthquake', 'materials', 'rates'] as const;
 
 /** Seismic risk of a province, for earthquakes and their insurance (DASK). */
-export const SEISMIC_RISKS = ['low', 'medium', 'high'] as const;
+export const SEISMIC_RISKS = ['none', 'low', 'medium', 'high'] as const;
 
 /**
  * Provinces on or near the big fault lines (North and East Anatolian faults, the Aegean grabens)
@@ -2384,7 +2384,7 @@ export const CRISES = {
     /** Magnitude × 10 (5.5 to 7.5). */
     magnitude: [55, 75],
     /** Which opened province it strikes: weighted by seismic risk. */
-    provinceWeight: { low: 1, medium: 2, high: 4 },
+    provinceWeight: { none: 0, low: 1, medium: 2, high: 4 },
     /**
      * Chance (bp) a building is damaged lightly, heavily or collapses, by magnitude band (the
      * first band whose upTo is at least the magnitude).
@@ -2414,7 +2414,7 @@ export const INSURANCE = {
   /** İş kazası: chance per project; the work stops for an inspection, SGK pays the worker. */
   accident: { chanceBp: 800, delayDays: [2, 6] },
   /** DASK: earthquake insurance of a building's company-held units, for a year. */
-  dask: { rateBp: { low: 30, medium: 60, high: 100 }, termDays: 360, deductibleBp: 1_000 },
+  dask: { rateBp: { none: 0, low: 30, medium: 60, high: 100 }, termDays: 360, deductibleBp: 1_000 },
   /**
    * Şantiye all-risk: bought when construction starts, pays physical site losses (rock, boulder,
    * a subcontractor walking off, earthquake damage) less the deductible. Price risk (rebar) is

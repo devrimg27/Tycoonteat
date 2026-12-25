@@ -1946,3 +1946,69 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web e2e
 cd apps/web && pnpm android:debug
 ```
+
+## Part 25 — What makes the countries differ
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Economy** (`countries.config.ts`, `countryProfiles.ts`): price levels, one strength and one
+  weakness per country, earthquake risk by province, the provinces known for each kind of big plant,
+  four made-up rivals per country, and local names. Türkiye is the neutral country; its numbers did
+  not change.
+- **Game-core:** a branch uses its country's land, home and building prices, title deed fees, bank
+  rate, build times, rents, investment costs and incomes, crises, rivals and people. State work and
+  defence are refused abroad. Where no opened province has earthquake risk, no earthquake strikes and
+  no earthquake insurance is sold. Save schema 20 gives branches opened in Part 24 their country's
+  prices, owners and rivals, and keeps everything the company owns.
+- **Web:** the country card on Dünya tells price levels, strength, weakness, earthquake risk and
+  rivals; investment rules name the country's own provinces; insurance and accident texts abroad no
+  longer say DASK or SGK.
+
+**Tests**
+
+| Package            | Result                               |
+| ------------------ | ------------------------------------ |
+| packages/economy   | 432 passed                           |
+| packages/game-core | 504 passed (+1 benchmark)            |
+| apps/server        | 121 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 244 passed                           |
+| Playwright e2e     | 140 passed (70 tests × 2 sizes)      |
+
+- `countryDifferences.test.ts` designs homes on the capital's plots of every country: the average
+  margin stays between 7 % and 35 % everywhere.
+
+**Coverage:**
+
+- packages/economy: 100 % statements, functions and lines; 99.9 % branches.
+- packages/game-core: 100 % statements, functions and lines; 99.22 % branches.
+
+**Screenshots** (`reports/part-25/`, `1280x720` and `844x390`, checked visually):
+
+- `ulke-<id>-*`: the card of each of the twelve countries;
+- `jp-arsalar-*`, `jp-rakipler-*`: local plot owners and rivals in Japonya;
+- `jp-yatirimlar-*`, `jp-gunes-*`, `jp-savunma-*`: investments and their site rules in Japonya;
+- `jp-risk-*`, `jp-banka-*`: insurance wording and the bank in Japonya.
+
+**Known limits**
+
+- Price levels, traits and risk zones are rounded game design estimates, not official statistics.
+- Salaries, sales office costs and other small fixed prices are the same in every country.
+- In small provinces abroad the average plot can earn little; the player has to choose plots.
+- When a branch from Part 24 is loaded, its plots for sale and its waiting client offers are replaced
+  by local ones, and running auctions there end.
+- The shared stock market, tenders and the bots of the rich list stay Turkish.
+- Advancing 30 real days with 5,000 units took 45 ms (median) in the last run (limit 50 ms).
+- After the full browser run only the plot owner's name (it now wraps) and one screenshot step were
+  changed; the tests of this part and of the plots were run again and passed.
+
+**Commands**
+
+```
+pnpm install
+docker compose up -d db redis
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+cd apps/web && pnpm android:debug
+```

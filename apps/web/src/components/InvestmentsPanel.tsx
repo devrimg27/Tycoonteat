@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import {
+  HOME_COUNTRY,
   INVESTMENT_TIERS,
   OWN_MATERIALS,
   PROTESTS,
@@ -16,6 +17,7 @@ import {
   investmentPaybackDays,
   siteRule,
   tierKinds,
+  type CountryId,
   type InvestmentKind,
 } from '@tycoon/economy';
 import {
@@ -66,8 +68,9 @@ export function sortedFacilities(state: Pick<GameState, 'facilities'>): Facility
 }
 
 /** Where a kind may be built, in words (Turkish). */
-export function siteRuleText(kind: InvestmentKind): string {
-  const rule = siteRule(kind);
+export function siteRuleText(kind: InvestmentKind, country: CountryId = HOME_COUNTRY): string {
+  const rule = siteRule(kind, country);
+  if (rule === null) return tr.investments.rule.homeOnly;
   const parts: string[] = [];
   if (rule.provinces !== undefined) {
     parts.push(
@@ -123,7 +126,9 @@ function FacilityCard({ kind, unlocked }: { kind: InvestmentKind; unlocked: bool
   const blocked = !unlocked
     ? tr.errors.TIER_LOCKED
     : districtId === null
-      ? tr.investments.noSite
+      ? siteRule(kind, state.country) === null
+        ? tr.investments.rule.homeOnly
+        : tr.investments.noSite
       : banned
         ? tr.investments.bannedKind
         : !canPay
@@ -172,9 +177,11 @@ function FacilityCard({ kind, unlocked }: { kind: InvestmentKind; unlocked: bool
               )}
         </p>
       )}
-      <p className="muted small site-rule">{siteRuleText(kind)}</p>
+      <p className="muted small site-rule">{siteRuleText(kind, state.country)}</p>
       {districtId === null ? (
-        <p className="small bad">{tr.investments.noSite}</p>
+        siteRule(kind, state.country) !== null && (
+          <p className="small bad">{tr.investments.noSite}</p>
+        )
       ) : (
         <div className="site-pick">
           <label className="small">

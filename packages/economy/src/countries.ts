@@ -8,7 +8,6 @@
  * moves with the live rate.
  */
 import {
-  ABROAD_COUNTRIES,
   ABROAD_GEO,
   COUNTRIES,
   COUNTRY_UNLOCK,
@@ -18,6 +17,7 @@ import {
   TRANSFER,
   type CurrencyConfig,
 } from './economy.config';
+import type { AbroadCountry, CountryId } from './countryProfiles';
 import type { MarketPrices } from './exchange';
 import { stepValue, type ProvinceSize } from './geo';
 import {
@@ -32,20 +32,10 @@ import {
 } from './money';
 import { assertInt } from './validate';
 
-export type AbroadCountry = (typeof ABROAD_COUNTRIES)[number];
-export type CountryId = typeof HOME_COUNTRY | AbroadCountry;
 export type CurrencyId = keyof typeof CURRENCIES;
 
 /** The two live rates that every currency follows. */
 export type FxRates = Pick<MarketPrices, 'usd_try' | 'eur_try'>;
-
-export function isAbroadCountry(value: unknown): value is AbroadCountry {
-  return typeof value === 'string' && (ABROAD_COUNTRIES as readonly string[]).includes(value);
-}
-
-export function isCountryId(value: unknown): value is CountryId {
-  return value === HOME_COUNTRY || isAbroadCountry(value);
-}
 
 /** The currency of a country abroad. */
 export function currencyOf(country: AbroadCountry): CurrencyConfig {

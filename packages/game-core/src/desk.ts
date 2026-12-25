@@ -7,17 +7,17 @@
  */
 import {
   DESK,
-  constructionCostIndexBp,
   createRng,
   rollOrder,
   rollOrderGapDays,
   rollSetback,
   tenderEstimate,
+  type CountryId,
 } from '@tycoon/economy';
 import { daysToMs } from './clock';
 import { awardContract } from './contracts';
 import { GameError } from './errors';
-import { ownCostIndexBp } from './trading';
+import { marketCostIndexBp, ownCostIndexBp } from './trading';
 import type { Contract, Desk, GameState, OrderOffer } from './types';
 
 /** Mixed into the game seed for the desk's own generator. */
@@ -51,19 +51,21 @@ export interface DeskSource {
   districtIds: readonly string[];
   /** The market's construction cost index: clients pay by it. */
   costIndexBp: number;
+  country: CountryId;
 }
 
-export function deskSource(state: Pick<GameState, 'districts' | 'market'>): DeskSource {
+export function deskSource(state: Pick<GameState, 'districts' | 'market' | 'country'>): DeskSource {
   return {
     districtIds: Object.keys(state.districts).sort(),
-    costIndexBp: constructionCostIndexBp(state.market),
+    costIndexBp: marketCostIndexBp(state),
+    country: state.country,
   };
 }
 
 /** An order comes in at `atMs` unless the desk is full; the next one is set. */
 export function orderComes(
   state: Pick<GameState, 'desk' | 'reputationBp' | 'msPerGameDay'>,
-  { districtIds, costIndexBp }: DeskSource,
+  { districtIds, costIndexBp, country }: DeskSource,
   atMs: number,
 ): Desk {
   const { desk, msPerGameDay } = state;
@@ -76,6 +78,7 @@ export function orderComes(
       state.reputationBp,
       districtIds.length,
       costIndexBp,
+      country,
     );
     made += 1;
     offers.push({
@@ -92,7 +95,7 @@ export function orderComes(
 
 /** What the company pays to build an order now (its own plants' materials are cheaper). */
 export function orderCost(
-  state: Pick<GameState, 'market' | 'facilities'>,
+  state: Pick<GameState, 'market' | 'facilities' | 'country'>,
   order: Pick<OrderOffer, 'm2'>,
 ): bigint {
   return tenderEstimate(order.m2, ownCostIndexBp(state));

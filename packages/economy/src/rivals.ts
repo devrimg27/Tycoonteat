@@ -1,11 +1,13 @@
 /** NPC rival holdings: who bids for a plot and how rivals trade stocks. */
 import {
   BP_ONE,
-  RIVALS,
+  HOME_COUNTRY,
   RIVAL_PLOT_BID_CHANCE_BP,
   RIVAL_PROFILES,
   type RivalConfig,
 } from './economy.config';
+import type { LocalRival } from './countries.config';
+import { rivalCountry, rivalsOf, type CountryId } from './countryProfiles';
 import { randomInt, rollBp, type Rng } from './rng';
 
 export type RivalPersonality = RivalConfig['personality'];
@@ -13,8 +15,8 @@ export type RivalPersonality = RivalConfig['personality'];
 const BP = BigInt(BP_ONE);
 
 /** The rival with this id (throws for an unknown id). */
-export function rivalById(id: string): RivalConfig {
-  const found = RIVALS.find((r) => r.id === id);
+export function rivalById(id: string): LocalRival {
+  const found = rivalsOf(rivalCountry(id)).find((r) => r.id === id);
   if (found === undefined) throw new RangeError(`unknown rival ${id}`);
   return found;
 }
@@ -25,18 +27,22 @@ function between(rng: Rng, [min, max]: readonly [number, number]): number {
 }
 
 /**
- * Whether a newly listed plot draws a rival bidder: which rival (weighted by its personality's
+ * Whether a newly listed plot draws a rival bidder of the country: which rival (weighted by its personality's
  * appetite) and how many game days after listing it buys the plot if it is still for sale.
  */
-export function rivalPlotInterest(rng: Rng): { rivalId: string; delayDays: number } | null {
+export function rivalPlotInterest(
+  rng: Rng,
+  country: CountryId = HOME_COUNTRY,
+): { rivalId: string; delayDays: number } | null {
   if (!rollBp(rng, RIVAL_PLOT_BID_CHANCE_BP)) return null;
-  const weights = RIVALS.map((r) => RIVAL_PROFILES[r.personality].plotAppetite);
+  const rivals = rivalsOf(country);
+  const weights = rivals.map((r) => RIVAL_PROFILES[r.personality].plotAppetite);
   let pick = randomInt(
     rng,
     weights.reduce((a, b) => a + b, 0),
   );
-  let chosen = RIVALS[0] as RivalConfig;
-  for (const [i, r] of RIVALS.entries()) {
+  let chosen = rivals[0] as LocalRival;
+  for (const [i, r] of rivals.entries()) {
     pick -= weights[i] as number;
     if (pick < 0) {
       chosen = r;

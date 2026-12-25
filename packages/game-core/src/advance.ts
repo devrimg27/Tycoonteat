@@ -1107,6 +1107,7 @@ function stateLook(world: World, atMs: number, queue: EventQueue, targetMs: numb
       districts: world.districts,
       market: world.base.market,
       facilities: world.facilities,
+      country: world.base.country,
       msPerGameDay: world.msPerGameDay,
     },
     atMs,
@@ -1158,7 +1159,7 @@ function listInPlaceOf(
   world.rngState = rng.state();
   world.plots[id] = {
     ...fresh,
-    rival: rivalInterestFor(world.base.seed, id, atMs, world.msPerGameDay),
+    rival: rivalInterestFor(world.base.seed, id, atMs, world.msPerGameDay, world.base.country),
   };
   const generated: PendingEvent[] = [];
   rivalEvent(world.plots[id] as Plot, targetMs, generated);

@@ -1,5 +1,5 @@
 /** View helpers for the Arsalar screen and the negotiation panel. */
-import { RIVALS, UNIT_TYPES, applyBp } from '@tycoon/economy';
+import { UNIT_TYPES, applyBp, rivalCountry, rivalsOf } from '@tycoon/economy';
 import {
   currentSeller,
   isRefusing,
@@ -65,7 +65,7 @@ export function offerForBp(ask: bigint, bp: number): bigint {
 
 /** Name of a rival holding (empty for an unknown id). */
 export function rivalName(rivalId: string): string {
-  return RIVALS.find((r) => r.id === rivalId)?.name ?? '';
+  return rivalsOf(rivalCountry(rivalId)).find((r) => r.id === rivalId)?.name ?? '';
 }
 
 /**

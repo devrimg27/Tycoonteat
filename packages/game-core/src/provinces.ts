@@ -97,7 +97,7 @@ function addProvince(state: GameState, province: ProvinceInfo, paid: bigint | nu
   for (const [id, plot] of Object.entries(listed.plots)) {
     plots[id] = {
       ...plot,
-      rival: rivalInterestFor(state.seed, id, state.nowMs, state.msPerGameDay),
+      rival: rivalInterestFor(state.seed, id, state.nowMs, state.msPerGameDay, state.country),
     };
   }
   const districts = { ...state.districts };

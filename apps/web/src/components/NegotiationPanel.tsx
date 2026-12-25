@@ -78,14 +78,14 @@ export function NegotiationPanel({ plot, onClose }: { plot: Plot; onClose: () =>
   const negotiator = seller.negotiator;
   const ask = negotiator.currentAsk;
   const offer = offerForBp(ask, bp);
-  const fee = titleDeedFee(offer).buyer;
+  const fee = titleDeedFee(offer, state.country).buyer;
   const daysLeft = refusalDaysLeft(state, seller);
   const talking = daysLeft === 0;
   const canAct = talking && !sending;
   const mood = moodFor(negotiator.patience, negotiator.maxPatience);
   const share = seller.floorForLandShareBp;
   /** Cash a cash price needs: the price plus the buyer's title deed fee. */
-  const needs = (price: bigint) => price + titleDeedFee(price).buyer;
+  const needs = (price: bigint) => price + titleDeedFee(price, state.country).buyer;
   const offerShort = state.cash < needs(offer);
   const askShort = state.cash < needs(ask);
 

@@ -3,7 +3,9 @@
  * heavy-industry site protest: settling, going to court, or cheating (a forged impact report),
  * with fines, a sealed facility and a ban on state work for a company that is caught.
  */
-import { BP_ONE, PROTESTS, SANCTIONS, SITES, type SiteRule } from './economy.config';
+import { ABROAD_PLANT_MAX_DENSITY, ABROAD_SITES } from './countries.config';
+import { countryOfPlace, type CountryId } from './countryProfiles';
+import { BP_ONE, HOME_COUNTRY, PROTESTS, SANCTIONS, SITES, type SiteRule } from './economy.config';
 import { density, type ProvinceSize } from './geo';
 import type { InvestmentKind } from './investments';
 import { applyBp, maxMoney } from './money';
@@ -20,16 +22,27 @@ export interface SiteFacts {
 }
 
 /** Why a site is refused: the first rule it breaks, in the order the rule lists them. */
-export type SiteRefusal = 'province' | 'size' | 'population' | 'density';
+export type SiteRefusal = 'country' | 'province' | 'size' | 'population' | 'density';
 
-/** The location rule of a kind. */
-export function siteRule(kind: InvestmentKind): SiteRule {
-  return SITES[kind];
+/**
+ * The location rule of a kind in a country, or null where it may not be built at all: defence work
+ * is for Türkiye only. Abroad, heavy industry and energy keep out of the biggest cities, and the
+ * regional plants stand only in the provinces known for them.
+ */
+export function siteRule(kind: InvestmentKind, country: CountryId = HOME_COUNTRY): SiteRule | null {
+  if (country === HOME_COUNTRY) return SITES[kind];
+  if (isStateWork(kind)) return null;
+  if (!isHeavyIndustry(kind)) return SITES[kind];
+  const maxDensity = ABROAD_PLANT_MAX_DENSITY;
+  const slugs = (ABROAD_SITES[country] as Partial<Record<InvestmentKind, readonly string[]>>)[kind];
+  if (slugs === undefined) return { maxDensity };
+  return { provinces: slugs.map((slug) => `${country}-${slug}`), maxDensity };
 }
 
 /** The first rule a site breaks for `kind`, or null if the kind may be built there. */
 export function siteRefusal(kind: InvestmentKind, facts: SiteFacts): SiteRefusal | null {
-  const rule = siteRule(kind);
+  const rule = siteRule(kind, countryOfPlace(facts.provinceId));
+  if (rule === null) return 'country';
   if (rule.provinces !== undefined && !rule.provinces.includes(facts.provinceId)) return 'province';
   if (rule.sizes !== undefined && !rule.sizes.includes(facts.provinceSize)) return 'size';
   if (rule.minPopulation !== undefined && facts.population < rule.minPopulation) {

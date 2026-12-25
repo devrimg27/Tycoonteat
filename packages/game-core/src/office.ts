@@ -23,7 +23,8 @@ import {
 import { restartPayroll } from './accounts';
 import { marketDistrict } from './development';
 import { GameError, mustFind } from './errors';
-import { OWNER_FIRST_NAMES, OWNER_LAST_NAMES, PRICING_RANGE_BP } from './game.config';
+import { PRICING_RANGE_BP } from './game.config';
+import { personName } from './sellers';
 import { allocateId } from './ids';
 import { officeSale, referencePrice, unitsOnSale } from './market';
 import type { BuyerTalk, GameState, Premium, Project, SalesOffice, Unit } from './types';
@@ -252,12 +253,11 @@ export function startBuyerTalk(state: GameState, projectId: string, unitId: stri
     throw new GameError('NO_BUYER_WAITING', 'No buyer is waiting');
   }
   const rng = createRng(state.rngState);
-  const first = OWNER_FIRST_NAMES[randomInt(rng, OWNER_FIRST_NAMES.length)] as string;
-  const last = OWNER_LAST_NAMES[randomInt(rng, OWNER_LAST_NAMES.length)] as string;
+  const name = personName(rng, state.country);
   const trait = OWNER_TRAITS[randomInt(rng, OWNER_TRAITS.length)] as (typeof OWNER_TRAITS)[number];
   const talk: BuyerTalk = {
     unitId,
-    name: `${first} ${last}`,
+    name,
     negotiator: createBuyerNegotiator(
       rng,
       unitReferencePrice(state, unit),

@@ -1,5 +1,6 @@
 /** All in-game Turkish text of the web client. */
 import type {
+  AbroadCountry,
   Amenity,
   Phase,
   Quality,
@@ -349,6 +350,7 @@ export const tr = {
   },
   design: {
     sgk: 'İçindeki SGK işveren primi',
+    socialInsurance: 'İçindeki sosyal sigorta primi',
     title: (plot: string, district: string) => `Proje tasarımı · ${plot} · ${district}`,
     back: 'Projelere dön',
     mix: 'Daire karışımı',
@@ -389,6 +391,7 @@ export const tr = {
     avgPrice: (price: string) => `ort. ${price}`,
   },
   detail: {
+    accidentAbroad: 'İş kazası: iş müfettiş incelemesi için durdu (sosyal sigorta karşıladı)',
     damaged: 'Hasarlı',
     damageNotice: (level: string) =>
       `Bina depremde hasar gördü (${level}). Onarmadan daire satamaz, kiraya veremezsin.`,
@@ -731,7 +734,7 @@ export const tr = {
       protests: 'Protesto giderleri (uzlaşma, dava)',
       fines: 'Devlet cezaları ve yasak giderleri',
       development: 'Çevre projeleri (ilçe gelişimi)',
-      insurance: 'Sigorta primleri (DASK, şantiye)',
+      insurance: 'Sigorta primleri (deprem, şantiye)',
       insurance_payout: 'Sigorta ödemeleri',
       luxury: 'Lüks eşya alımı',
       country_open: 'Ülke açılışları',
@@ -796,6 +799,7 @@ export const tr = {
     site: 'Yer',
     rule: {
       anywhere: 'Her ilçede kurulabilir.',
+      homeOnly: 'Savunma işleri yalnızca Türkiye’de yapılır.',
       provinces: (names: string) => `Yalnızca şu illerde: ${names}.`,
       sizes: 'Yalnızca orta ve büyük illerde.',
       population: (people: string) => `En az ${people} nüfuslu ilçelerde.`,
@@ -1453,6 +1457,77 @@ export const tr = {
       es: 'İspanya',
     } satisfies Record<CountryId, string>,
     intro: 'Her ülkenin kendi kasası, kendi parası ve kendi işleri vardır.',
+    character: {
+      homes: 'Konut fiyatı',
+      building: 'İnşaat maliyeti',
+      level: (times: string) => `Türkiye’nin ${times} katı`,
+      strengthTitle: 'Güçlü yanı',
+      weaknessTitle: 'Zayıf yanı',
+      risk: 'Başkentte deprem',
+      risks: { none: 'Risk yok', low: 'Düşük risk', medium: 'Orta risk', high: 'Yüksek risk' },
+      rivals: 'Yerel rakipler',
+      /** What each country's strength and weakness do; `n` is the figure from its profile. */
+      traits: {
+        us: {
+          strength: (n: string) =>
+            `Teknoloji ülkesi: Ar-Ge merkezi ve teknopark ${n} fazla kazandırır.`,
+          weakness: (n: string) => `Pahalı tapu işlemleri: daire satarken ödediğin harç ${n} katı.`,
+        },
+        cn: {
+          strength: (n: string) =>
+            `Hızlı şantiyeler: inşaatlar ve yatırımlar ${n} daha kısa sürer.`,
+          weakness: (n: string) => `Durgun konut piyasası: ayda ${n} daha az daire satılır.`,
+        },
+        de: {
+          strength: (n: string) =>
+            `Sanayi ülkesi: taş ocağı, çimento ve çelik ${n} fazla kazandırır.`,
+          weakness: (n: string) => `İzinler uzun: inşaatlar ve yatırımlar ${n} daha uzun sürer.`,
+        },
+        jp: {
+          strength: (n: string) => `Ucuz kredi: bankanın yıllık faizi ${n} puan düşük.`,
+          weakness: (n: string) =>
+            `Deprem ülkesi: krizler çok daha sık deprem olur (${n} kat ağırlıkla).`,
+        },
+        in: {
+          strength: (n: string) => `Kalabalık nüfus: ayda ${n} daha çok daire satılır.`,
+          weakness: (n: string) => `Düşük kiralar: kira geliri ${n} az.`,
+        },
+        gb: {
+          strength: (n: string) => `Güçlü kira piyasası: kira geliri ${n} fazla.`,
+          weakness: (n: string) => `Yüksek damga vergisi: arsa alırken ödediğin harç ${n} katı.`,
+        },
+        fr: {
+          strength: (n: string) =>
+            `Turizm ve hizmet: park, okul, hastane ve AVM gibi yatırımlar ${n} fazla kazandırır.`,
+          weakness: (n: string) => `Sık grev: inşaatlar ve yatırımlar ${n} daha uzun sürer.`,
+        },
+        it: {
+          strength: (n: string) => `Lüks zevki: lüks daireler ${n} pahalıya satılır.`,
+          weakness: (n: string) =>
+            `Deprem kuşağı: krizler çok daha sık deprem olur (${n} kat ağırlıkla).`,
+        },
+        ca: {
+          strength: (n: string) => `Göçle büyüyen şehirler: ayda ${n} daha çok daire satılır.`,
+          weakness: (n: string) => `Sert kış: inşaatlar ve yatırımlar ${n} daha uzun sürer.`,
+        },
+        br: {
+          strength: (n: string) => `Geniş topraklar: arsalar ${n} daha ucuz.`,
+          weakness: (n: string) => `Pahalı kredi: bankanın yıllık faizi ${n} puan yüksek.`,
+        },
+        ru: {
+          strength: (n: string) => `Enerji ülkesi: enerji santralleri ${n} fazla kazandırır.`,
+          weakness: (n: string) =>
+            `Yaptırımlar: malzeme krizi çok daha sık çıkar (${n} kat ağırlıkla).`,
+        },
+        es: {
+          strength: (n: string) => `Bol güneş ve rüzgâr: enerji santralleri ${n} fazla kazandırır.`,
+          weakness: (n: string) => `Boş konut stoku: ayda ${n} daha az daire satılır.`,
+        },
+      } satisfies Record<
+        AbroadCountry,
+        { strength: (n: string) => string; weakness: (n: string) => string }
+      >,
+    },
     here: 'Buradasın',
     capital: 'Başkent',
     provinces: 'İl / eyalet',
@@ -1709,11 +1784,22 @@ export const tr = {
       intro:
         'Binadaki satılmamış ve kiradaki dairelerini bir yıl korur. Depremde hasar hemen onarılır, sigorta zararı %10 muafiyetle öder. Sigortasız hasarlı binada daire satılamaz ve kiraya verilemez.',
       none: 'Sigortalanacak binan yok: önce bir proje bitir.',
-      risk: { high: 'Yüksek deprem riski', medium: 'Orta deprem riski', low: 'Düşük deprem riski' },
+      risk: {
+        high: 'Yüksek deprem riski',
+        medium: 'Orta deprem riski',
+        low: 'Düşük deprem riski',
+        none: 'Deprem riski yok, sigorta gerekmez',
+      },
       value: (v: string) => `Değer ${v}`,
       buy: (premium: string) => `DASK yaptır · ${premium}`,
       renew: (premium: string) => `Yenile · ${premium}`,
       left: (days: number) => `DASK: ${days} gün`,
+      /** Abroad there is no DASK: the same cover under its general name. */
+      abroad: {
+        title: 'Deprem sigortası',
+        buy: (premium: string) => `Sigorta yaptır · ${premium}`,
+        left: (days: number) => `Sigorta: ${days} gün`,
+      },
       damaged: { light: 'Hafif hasar', heavy: 'Ağır hasar', collapse: 'Yıkıldı' },
       repair: (cost: string) => `Onar · ${cost}`,
     },
@@ -1725,6 +1811,8 @@ export const tr = {
       buy: (premium: string) => `Sigortala · ${premium}`,
       insured: (paid: string) => `Sigortalı · ödenen ${paid}`,
       sgk: 'İşçilerin SGK primi inşaat maliyetinin içindedir; iş kazasında SGK öder, sana yalnız zaman kaybettirir.',
+      social:
+        'İşçilerin sosyal sigorta primi inşaat maliyetinin içindedir; iş kazasında onu sigorta öder, sana yalnız zaman kaybettirir.',
     },
   },
   research: {

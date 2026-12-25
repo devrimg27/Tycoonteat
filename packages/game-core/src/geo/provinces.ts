@@ -92,7 +92,8 @@ const GEO_DATA = buildGeo();
 /**
  * The provinces of a country abroad with their largest towns as districts. Only a town's
  * population is known, so its surface is assumed from it (economy assumedAreaKm2) and a province
- * with a city of a million counts as having urban rail.
+ * with a city of a million counts as having urban rail. Prices and demand follow the country's
+ * profile (economy countries.config.ts).
  */
 function buildAbroad(country: AbroadCountry): {
   provinces: ProvinceInfo[];
@@ -108,7 +109,13 @@ function buildAbroad(country: AbroadCountry): {
       const districtId = `${id}-${townSlug}`;
       const areaKm2 = assumedAreaKm2(people);
       districts.push({
-        ...districtProfile({ population: people, areaKm2, provincePopulation: population, rail }),
+        ...districtProfile({
+          population: people,
+          areaKm2,
+          provincePopulation: population,
+          rail,
+          country,
+        }),
         id: districtId,
         provinceId: id,
         name: townName,

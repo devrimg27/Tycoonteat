@@ -3,7 +3,8 @@
  * delivery are worth, a job's setback, and the discount a company's own plants give. Pure
  * formulas; game-core keeps the state.
  */
-import { BP_ONE, DESK, ORDER_KINDS, OWN_MATERIALS } from './economy.config';
+import { BP_ONE, DESK, HOME_COUNTRY, ORDER_KINDS, OWN_MATERIALS } from './economy.config';
+import { abroadClientName, type CountryId } from './countryProfiles';
 import { applyBp } from './money';
 import { randomInt, type Rng } from './rng';
 import { tenderEstimate, type OrderKind } from './tenders';
@@ -38,12 +39,20 @@ export interface OrderSpec {
   price: bigint;
 }
 
+/** Draws a client who orders this kind of work in a country. */
+function clientName(rng: Rng, country: CountryId, kind: OrderKind): string {
+  if (country !== HOME_COUNTRY) return abroadClientName(rng, country, kind);
+  const clients = DESK.clients[kind];
+  return clients[randomInt(rng, clients.length)] as string;
+}
+
 /** Draws an order for a company of this reputation, priced over the market building cost. */
 export function rollOrder(
   rng: Rng,
   reputationBp: number,
   districts: number,
   costIndexBp: number,
+  country: CountryId = HOME_COUNTRY,
 ): OrderSpec {
   assertInt(reputationBp, 'reputationBp', 0);
   assertInt(districts, 'districts', 1);
@@ -51,8 +60,7 @@ export function rollOrder(
   // The bigger of two rolls: a well-known company is seldom asked for the smallest work.
   const roll = Math.max(randomInt(rng, kinds.length), randomInt(rng, kinds.length));
   const kind = kinds[roll] as OrderKind;
-  const clients = DESK.clients[kind];
-  const client = clients[randomInt(rng, clients.length)] as string;
+  const client = clientName(rng, country, kind);
   const districtIndex = randomInt(rng, districts);
   const [min, max] = DESK.kinds[kind].m2;
   const m2 = between(rng, [min / 50, max / 50]) * 50;

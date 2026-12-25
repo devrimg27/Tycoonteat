@@ -3,7 +3,8 @@
  * and the interest rate. Loans are bullet loans with simple interest on a 30/360 basis: interest
  * for any span is one multiplication, so time passing never needs to be simulated.
  */
-import { BP_ONE, LOANS } from './economy.config';
+import { BP_ONE, HOME_COUNTRY, LOANS } from './economy.config';
+import { countryLoanRateBp, type CountryId } from './countryProfiles';
 import { applyBp, mulDiv, type Kurus } from './money';
 import { assertInt, assertIntInRange, assertNonNegativeMoney } from './validate';
 
@@ -50,10 +51,14 @@ export function creditScore(input: CreditInput): number {
   return Math.min(LOANS.maxScore, Math.max(0, score));
 }
 
-/** Annual interest rate (bp) the bank offers at a credit score. */
-export function loanRateBp(score: number): number {
+/** Annual interest rate (bp) a country's bank offers at a credit score. */
+export function loanRateBp(score: number, country: CountryId = HOME_COUNTRY): number {
   assertIntInRange(score, 'score', 0, LOANS.maxScore);
-  return LOANS.baseRateBp + (LOANS.maxScore - score) * LOANS.spreadBpPerPoint;
+  return (
+    LOANS.baseRateBp +
+    (LOANS.maxScore - score) * LOANS.spreadBpPerPoint +
+    countryLoanRateBp(country)
+  );
 }
 
 /** Total debt the bank allows at a score: 0 under the minimum score or without equity. */

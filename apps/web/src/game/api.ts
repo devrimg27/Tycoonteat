@@ -316,7 +316,6 @@ type Raw = Record<string, unknown>;
 
 const big = (v: unknown): bigint => BigInt(v as string);
 
-
 /** The countries of a server answer. */
 export function parseCountries(raw: Raw): CountriesView {
   const quote = raw['quote'] as Raw;

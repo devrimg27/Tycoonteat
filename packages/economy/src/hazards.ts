@@ -8,10 +8,13 @@ import {
   CRISIS_KINDS,
   CYCLE,
   CYCLE_PHASES,
+  HOME_COUNTRY,
   INSURANCE,
   SEISMIC,
-  type SEISMIC_RISKS,
+  SEISMIC_RISKS,
 } from './economy.config';
+import { ABROAD_SEISMIC } from './countries.config';
+import { countryEffectBp, countryOfPlace, type CountryId } from './countryProfiles';
 import type { Quality } from './construction';
 import type { DistrictDemand } from './demand';
 import { applyBp, applyBps, mulDiv, type Kurus } from './money';
@@ -124,13 +127,30 @@ export function rollCrisisDelayDays(rng: Rng, first: boolean): number {
   return randomInRange(rng, first ? CRISES.firstDelayDays : CRISES.gapDays);
 }
 
+/** How likely each kind of crisis is in a country, given the seismic risk of its open provinces. */
+export function crisisWeights(
+  country: CountryId,
+  provinceIds: readonly string[],
+): Record<CrisisKind, number> {
+  const { earthquake, materials, rates } = CRISES.weights;
+  const shakes = provinceIds.some((id) => seismicRisk(id) !== 'none');
+  return {
+    earthquake: shakes ? (earthquake * countryEffectBp(country, 'quakes')) / BP_ONE : 0,
+    materials: (materials * countryEffectBp(country, 'material_crises')) / BP_ONE,
+    rates,
+  };
+}
+
 /** Which kind of crisis comes, by weight. */
-export function rollCrisisKind(rng: Rng): CrisisKind {
-  const total = CRISIS_KINDS.reduce((sum, kind) => sum + CRISES.weights[kind], 0);
+export function rollCrisisKind(
+  rng: Rng,
+  weights: Readonly<Record<CrisisKind, number>> = CRISES.weights,
+): CrisisKind {
+  const total = CRISIS_KINDS.reduce((sum, kind) => sum + weights[kind], 0);
   let pick = randomInt(rng, total);
   let i = 0;
-  while (pick >= CRISES.weights[CRISIS_KINDS[i] as CrisisKind]) {
-    pick -= CRISES.weights[CRISIS_KINDS[i] as CrisisKind];
+  while (pick >= weights[CRISIS_KINDS[i] as CrisisKind]) {
+    pick -= weights[CRISIS_KINDS[i] as CrisisKind];
     i += 1;
   }
   return CRISIS_KINDS[i] as CrisisKind;
@@ -172,6 +192,12 @@ export function rollTimedCrisis(rng: Rng, kind: TimedCrisisKind): TimedCrisis {
 
 /** Seismic risk of a province. */
 export function seismicRisk(provinceId: string): SeismicRisk {
+  const country = countryOfPlace(provinceId);
+  if (country !== HOME_COUNTRY) {
+    const map = ABROAD_SEISMIC[country];
+    const slug = provinceId.slice(country.length + 1);
+    return SEISMIC_RISKS.find((risk) => map[risk]?.includes(slug)) ?? map.base;
+  }
   if ((SEISMIC.high as readonly string[]).includes(provinceId)) return 'high';
   if ((SEISMIC.low as readonly string[]).includes(provinceId)) return 'low';
   return 'medium';
@@ -179,8 +205,10 @@ export function seismicRisk(provinceId: string): SeismicRisk {
 
 /** Which of the given provinces an earthquake strikes, weighted by seismic risk. */
 export function pickQuakeProvince(rng: Rng, provinceIds: readonly string[]): string {
-  if (provinceIds.length === 0) throw new RangeError('provinceIds must not be empty');
-  const weights = provinceIds.map((id) => CRISES.earthquake.provinceWeight[seismicRisk(id)]);
+  const weights = provinceIds.map(
+    (id): number => CRISES.earthquake.provinceWeight[seismicRisk(id)],
+  );
+  if (weights.every((w) => w === 0)) throw new RangeError('no province has earthquakes');
   let pick = randomInt(
     rng,
     weights.reduce((sum, w) => sum + w, 0),

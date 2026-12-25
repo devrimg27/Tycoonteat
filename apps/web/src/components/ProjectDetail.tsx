@@ -3,7 +3,13 @@
  * actions the player can take on them (sell, rent, repair or disclose a defect).
  */
 import { useState } from 'react';
-import { BP_ONE, SPEED_UP, goldSpeedUpCost, type SiteEventKind } from '@tycoon/economy';
+import {
+  BP_ONE,
+  HOME_COUNTRY,
+  SPEED_UP,
+  goldSpeedUpCost,
+  type SiteEventKind,
+} from '@tycoon/economy';
 import {
   goldSpeedUpMaxDays,
   buildingDamage,
@@ -38,6 +44,12 @@ import { BuildingArt } from './BuildingArt';
 import { Icon, type IconName } from './Icon';
 import { SalesPanel } from './SalesPanel';
 import { formatMoney } from '../game/money';
+
+/** A site event in words; SGK is Türkiye's own name for the workers' insurance. */
+export function siteEventText(state: Pick<GameState, 'country'>, kind: SiteEventKind): string {
+  if (kind === 'accident' && state.country !== HOME_COUNTRY) return tr.detail.accidentAbroad;
+  return tr.siteEvents[kind];
+}
 
 const EVENT_ICON: Record<SiteEventKind, IconName> = {
   rebar_jump: 'cash',
@@ -585,7 +597,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
                       <Icon name={EVENT_ICON[event.kind]} size={15} />
                     </span>
                     <div>
-                      <span>{tr.siteEvents[event.kind]}</span>
+                      <span>{siteEventText(state, event.kind)}</span>
                       <span className="muted small">
                         {tr.inbox.day(dayNumber(state, event.atMs))}
                         {event.extraCost > 0n && ` · +${formatMoney(event.extraCost)}`}

@@ -14,7 +14,6 @@ import {
   AUCTIONS,
   POACHING,
   RIVALRY,
-  RIVALS,
   armInterest,
   armRunwayMs,
   auctionMinBid,
@@ -26,6 +25,12 @@ import {
   rollPoachDelayDays,
   titleDeedFee,
   type Personality,
+  HOME_COUNTRY,
+  applyBp,
+  homeLevelBp,
+  rivalCountry,
+  rivalsOf,
+  type CountryId,
 } from '@tycoon/economy';
 import { restartSalary } from './accounts';
 import { daysToMs } from './clock';
@@ -43,12 +48,18 @@ export function armPersonality(rivalId: string): Personality {
   return rivalById(rivalId).personality;
 }
 
+/** What a rival's construction company starts with, at the price level of its country. */
+export function armStartCash(rivalId: string): bigint {
+  const cash = RIVALRY.startCash[armPersonality(rivalId)];
+  return applyBp(cash, homeLevelBp(rivalCountry(rivalId)));
+}
+
 /** A fresh construction company of a rival, founded at `atMs`. */
 export function newArm(rivalId: string, atMs: number, bankruptcies = 0): RivalArm {
   return {
     rivalId,
     status: 'active',
-    cash: RIVALRY.startCash[armPersonality(rivalId)],
+    cash: armStartCash(rivalId),
     debt: 0n,
     sinceMs: atMs,
     holdings: [],
@@ -59,13 +70,21 @@ export function newArm(rivalId: string, atMs: number, bankruptcies = 0): RivalAr
   };
 }
 
-/** A new company's rivals: every holding's construction company, and the first poaching attempt. */
-export function newRivalry(seed: number, nowMs: number, msPerGameDay: number): Rivalry {
+/**
+ * A new company's rivals in its country: every rival's construction company, and the first poaching
+ * attempt.
+ */
+export function newRivalry(
+  seed: number,
+  nowMs: number,
+  msPerGameDay: number,
+  country: CountryId = HOME_COUNTRY,
+): Rivalry {
   const rng = createRng((seed ^ RIVALRY_SALT) >>> 0);
   const first = rollPoachDelayDays(rng, true);
   return {
     rngState: rng.state(),
-    arms: Object.fromEntries(RIVALS.map((r) => [r.id, newArm(r.id, nowMs)])),
+    arms: Object.fromEntries(rivalsOf(country).map((r) => [r.id, newArm(r.id, nowMs)])),
     poach: null,
     nextPoachAtMs: nowMs + first * msPerGameDay,
   };
@@ -188,8 +207,8 @@ export function minPlayerBid(auction: PlotAuction): bigint {
 }
 
 /** What winning at `amount` costs the company: the bid plus the buyer's title deed fee. */
-export function auctionTotal(amount: bigint): bigint {
-  return amount + titleDeedFee(amount).buyer;
+export function auctionTotal(amount: bigint, country: CountryId = HOME_COUNTRY): bigint {
+  return amount + titleDeedFee(amount, country).buyer;
 }
 
 /**
@@ -206,8 +225,9 @@ export function bidPlot(state: GameState, plotId: string, amount: bigint): GameS
   if (amount < minPlayerBid(auction)) {
     throw new GameError('BID_TOO_LOW', `The lowest bid is ${minPlayerBid(auction)}`);
   }
-  if (state.cash < auctionTotal(amount)) {
-    throw new GameError('INSUFFICIENT_CASH', `A bid of ${amount} needs ${auctionTotal(amount)}`);
+  const total = auctionTotal(amount, state.country);
+  if (state.cash < total) {
+    throw new GameError('INSUFFICIENT_CASH', `A bid of ${amount} needs ${total}`);
   }
   const extendMs = daysToMs(state, AUCTIONS.extendDays);
   const next: PlotAuction = {
@@ -234,7 +254,7 @@ export function bidPlot(state: GameState, plotId: string, amount: bigint): GameS
 export function tenderRival(state: GameState): string | null {
   let best: string | null = null;
   let bestGrudge = RIVALRY.targetGrudgeBp - 1;
-  for (const r of RIVALS) {
+  for (const r of rivalsOf(state.country)) {
     const arm = state.rivalry.arms[r.id];
     if (arm?.status !== 'active') continue;
     const grudge = armGrudge(arm, state.nowMs, state.msPerGameDay);

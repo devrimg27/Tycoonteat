@@ -11,7 +11,7 @@ import {
   COUNTRIES,
   HOME_COUNTRY,
   UNIT_TYPES,
-  applyBp,
+  applyBps,
   equilibriumPrices,
   createRng,
   listingPrices,
@@ -25,6 +25,9 @@ import {
   type DistrictDemand,
   type Rng,
   type SoilType,
+  BP_ONE,
+  countryEffectBp,
+  countryOfPlace,
 } from '@tycoon/economy';
 import {
   DEFAULT_MS_PER_GAME_DAY,
@@ -58,7 +61,7 @@ import { noSanctions } from './sanctionsState';
 import { noHolding, noResearchState } from './research';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
 export interface NewGameOptions {
   seed: number;
@@ -90,9 +93,11 @@ export function rivalInterestFor(
   plotId: string,
   listedAtMs: number,
   msPerGameDay: number,
+  country: CountryId = HOME_COUNTRY,
 ): Plot['rival'] {
   const interest = rivalPlotInterest(
     createRng((seed ^ Math.imul(idNumber(plotId), 0x9e3779b1)) >>> 0),
+    country,
   );
   return interest === null
     ? null
@@ -125,10 +130,14 @@ export function pickWeighted<K extends string>(
 
 /** District demand profile derived from its 2+1 price and per-type factors. */
 export function districtDemand(seed: DistrictSeed): DistrictDemand {
+  const luxuryBp = countryEffectBp(countryOfPlace(seed.id), 'luxury_price');
   const entries = UNIT_TYPES.map((type) => [
     type,
     {
-      pricePerM2: applyBp(seed.unitPricePerM2, UNIT_TYPE_PRICE_FACTOR_BP[type]),
+      pricePerM2: applyBps(seed.unitPricePerM2, [
+        UNIT_TYPE_PRICE_FACTOR_BP[type],
+        type === 'luxury' ? luxuryBp : BP_ONE,
+      ]),
       monthlyDemand: seed.monthlyDemand[type],
     },
   ]);
@@ -153,7 +162,7 @@ export function generatePlot(rng: Rng, seed: DistrictSeed, id: string, listedAtM
     spec,
     titleStatus,
     askingPrice,
-    seller: createSeller(rng, askingPrice),
+    seller: createSeller(rng, askingPrice, countryOfPlace(seed.id)),
     landShareBp: 0,
     trueSoil,
     owner: 'market',
@@ -259,7 +268,7 @@ export function newGame(options: NewGameOptions): GameState {
   const nextId = listed.nextId;
   const startCash = options.startCash ?? START_CASH;
   for (const plot of Object.values(plots)) {
-    plot.rival = rivalInterestFor(options.seed, plot.id, 0, msPerGameDay);
+    plot.rival = rivalInterestFor(options.seed, plot.id, 0, msPerGameDay, country);
   }
   return refreshCalendar({
     schemaVersion: SCHEMA_VERSION,
@@ -307,7 +316,7 @@ export function newGame(options: NewGameOptions): GameState {
     holding: noHolding(),
     hazards: newHazards(options.seed, 0, msPerGameDay),
     insurance: noInsurance(),
-    rivalry: newRivalry(options.seed, 0, msPerGameDay),
+    rivalry: newRivalry(options.seed, 0, msPerGameDay, country),
     stateWork: newStateWork(options.seed, 0, msPerGameDay),
     desk: newDesk(options.seed, 0, msPerGameDay),
     collections: noCollections(),

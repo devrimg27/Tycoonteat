@@ -35,4 +35,6 @@ export * from './rivalry';
 export * from './stateWork';
 export * from './desk';
 export * from './collections';
+export * from './countries.config';
+export * from './countryProfiles';
 export * from './countries';

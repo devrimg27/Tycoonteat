@@ -10,7 +10,6 @@
  */
 import {
   STATE_WORK,
-  constructionCostIndexBp,
   createRng,
   lateFee,
   orderBonus,
@@ -26,7 +25,7 @@ import { awardContract } from './contracts';
 import { GameError, mustFind } from './errors';
 import { withEntries } from './ledger';
 import { isBanned } from './sanctionsState';
-import { ownCostIndexBp } from './trading';
+import { marketCostIndexBp, ownCostIndexBp } from './trading';
 import type { Contract, GameState, StateOffer, StateWork } from './types';
 
 /** Mixed into the game seed for the state's own generator. */
@@ -77,6 +76,7 @@ type LookView = Pick<
   | 'districts'
   | 'market'
   | 'facilities'
+  | 'country'
   | 'msPerGameDay'
 >;
 
@@ -97,12 +97,7 @@ export function stateLooks(
   let offer: StateOffer | null = null;
   let offers = state.stateWork.offers;
   if (level > 0 && !banned && districts.length > 0) {
-    const spec = rollStateOffer(
-      rng,
-      level as 1 | 2,
-      districts.length,
-      constructionCostIndexBp(state.market),
-    );
+    const spec = rollStateOffer(rng, level as 1 | 2, districts.length, marketCostIndexBp(state));
     offers += 1;
     offer = {
       id: `state:${offers}`,

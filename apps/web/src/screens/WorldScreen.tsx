@@ -25,11 +25,13 @@ import { countrySlot, type CountriesView } from '../game/api';
 import { useBoard } from '../game/boards';
 import {
   countriesOf,
+  countryCharacter,
   countryName,
   countryRows,
   followsEuro,
   loadCountries,
   rateText,
+  type CountryCharacter,
 } from '../game/countries';
 import { formatCount, formatPercentBp } from '../game/format';
 import { useGame } from '../game/GameContext';
@@ -109,6 +111,26 @@ function OpenCountry({ country, view }: { country: AbroadCountry; view: Countrie
   );
 }
 
+/** What makes a country differ: its strong and weak side, and its rivals. */
+function Character({ strength, weakness, rivals }: CountryCharacter) {
+  const text = tr.world.character;
+  return (
+    <div className="country-character" data-testid="country-character">
+      <div className="country-trait country-good" data-testid="country-strength">
+        <strong>{text.strengthTitle}</strong>
+        <span className="small">{strength}</span>
+      </div>
+      <div className="country-trait country-bad" data-testid="country-weakness">
+        <strong>{text.weaknessTitle}</strong>
+        <span className="small">{weakness}</span>
+      </div>
+      <p className="muted small">
+        {text.rivals}: {rivals}
+      </p>
+    </div>
+  );
+}
+
 function CountryCard({ country, view }: { country: CountryId; view: CountriesView }) {
   const { state, switchSlot } = useGame();
   const map = useCountryMap(country);
@@ -119,6 +141,7 @@ function CountryCard({ country, view }: { country: CountryId; view: CountriesVie
   );
   const capital = CAPITALS[country];
   const branch = country === HOME_COUNTRY ? undefined : view.abroad[country];
+  const differs = country === HOME_COUNTRY ? null : countryCharacter(country);
   const here = state.country === country;
   const open = country === HOME_COUNTRY || branch !== undefined;
   const text = tr.world;
@@ -164,6 +187,22 @@ function CountryCard({ country, view }: { country: CountryId; view: CountriesVie
               <dd data-testid="country-rate">{rateText(country, view.rates)}</dd>
             </div>
           )}
+          {differs !== null && (
+            <>
+              <div>
+                <dt>{text.character.homes}</dt>
+                <dd data-testid="country-homes">{differs.homes}</dd>
+              </div>
+              <div>
+                <dt>{text.character.building}</dt>
+                <dd>{differs.building}</dd>
+              </div>
+              <div>
+                <dt>{text.character.risk}</dt>
+                <dd>{differs.risk}</dd>
+              </div>
+            </>
+          )}
           {open && (
             <div>
               <dt>{text.worth}</dt>
@@ -180,6 +219,7 @@ function CountryCard({ country, view }: { country: CountryId; view: CountriesVie
           )}
         </dl>
       </div>
+      {differs !== null && <Character {...differs} />}
       {country !== HOME_COUNTRY && (
         <p className="muted small">
           {followsEuro(country) ? text.followsEuro : text.followsDollar}

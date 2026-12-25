@@ -1,7 +1,8 @@
 /**
  * Presale vs sale on completion, and rent.
  */
-import { BP_ONE, DAYS_PER_MONTH, RENT_YIELD_BP, SALES } from './economy.config';
+import { BP_ONE, DAYS_PER_MONTH, HOME_COUNTRY, RENT_YIELD_BP, SALES } from './economy.config';
+import { countryEffectBp, type CountryId } from './countryProfiles';
 import { applyBp, mulDiv, type Kurus } from './money';
 import type { UnitType } from './demand';
 import { assertInt, assertNonNegativeMoney } from './validate';
@@ -66,9 +67,9 @@ export function agreedSale(price: Kurus, presold: boolean): SaleCash {
   return withCommission(price, presold ? applyBp(price, SALES.presaleDownPaymentBp) : price);
 }
 
-/** Default gross annual rent yield (bp) of a unit type. */
-export function rentYieldBp(type: UnitType): number {
-  return RENT_YIELD_BP[type];
+/** Default gross annual rent yield (bp) of a unit type in a country. */
+export function rentYieldBp(type: UnitType, country: CountryId = HOME_COUNTRY): number {
+  return Math.round((RENT_YIELD_BP[type] * countryEffectBp(country, 'rent')) / BP_ONE);
 }
 
 /** Monthly rent from unit value and gross annual yield. */

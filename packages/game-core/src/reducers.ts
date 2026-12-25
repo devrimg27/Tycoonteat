@@ -50,6 +50,9 @@ import {
   researchedDefectChance,
   researchedDuration,
   eventVacancyDays,
+  applyBp,
+  costLevelBp,
+  countryBuildDays,
 } from '@tycoon/economy';
 import { daysToMs } from './clock';
 import { collectIncome } from './accounts';
@@ -117,7 +120,7 @@ export function transferPlot(
   landShareBp: number,
 ): GameState {
   const plot = mustFind(state.plots, plotId, 'Plot');
-  const fee = landShareBp > 0 ? 0n : titleDeedFee(price).buyer;
+  const fee = landShareBp > 0 ? 0n : titleDeedFee(price, state.country).buyer;
   const total = price + fee;
   const paid = spend(state, total, 'land', { plot: plotId });
   const alloc = allocateId(paid, 'm');
@@ -156,6 +159,15 @@ export function buyPlot(state: GameState, plotId: string): GameState {
   return transferPlot(state, plotId, seller.negotiator.currentAsk, 0);
 }
 
+/** What a soil survey of a plot costs, at the country's price level. */
+export function surveyPrice(
+  state: Pick<GameState, 'country'>,
+  plot: Pick<Plot, 'spec'>,
+  kind: SurveyKind,
+): bigint {
+  return applyBp(surveyCost(kind, plot.spec.areaM2), costLevelBp(state.country));
+}
+
 /**
  * Commissions a soil survey on any plot (owned or on the market). The result is rolled now with
  * the state's seeded RNG and revealed when the survey completes.
@@ -165,7 +177,7 @@ export function commissionSurvey(state: GameState, plotId: string, kind: SurveyK
   if (plot.survey?.status === 'pending') {
     throw new GameError('SURVEY_PENDING', `Plot ${plotId} already has a survey in progress`);
   }
-  const paid = spend(state, surveyCost(kind, plot.spec.areaM2), 'survey', { plot: plotId });
+  const paid = spend(state, surveyPrice(state, plot, kind), 'survey', { plot: plotId });
   const rng = createRng(state.rngState);
   const result = runSurvey(rng, kind, plot.trueSoil);
   return {
@@ -223,6 +235,7 @@ function costInput(state: GameState, plot: Plot, input: StartProjectInput) {
     subcontractor: SUBCONTRACTOR_PROFILES[input.subcontractor],
     amenities: input.amenities,
     plannedSoil: plannedSoil(plot),
+    country: state.country,
   };
 }
 
@@ -305,7 +318,10 @@ export function startProject(state: GameState, input: StartProjectInput): GameSt
   let next = state;
   const grossM2 = mixGrossM2(input.mix);
   const durationDays = researchedDuration(
-    constructionDurationDays({ grossM2, quality: input.quality, subcontractor }),
+    countryBuildDays(
+      state.country,
+      constructionDurationDays({ grossM2, quality: input.quality, subcontractor }),
+    ),
     state.research.levels,
   );
   const rng = createRng(state.rngState);
@@ -540,7 +556,7 @@ export function rentQuote(state: GameState, unit: Unit, premiumBp: number): Rent
   }
   const level = districtLevel(mustFind(state.districts, unit.districtId, 'District'), state.nowMs);
   const marketRent = brandedRent(
-    monthlyRent(unitValue(state, unit, false), rentYieldBp(unit.type)),
+    monthlyRent(unitValue(state, unit, false), rentYieldBp(unit.type, state.country)),
     state.research.levels,
     state.holding.stars,
     collectionBonus(state.collections.sets).rent,

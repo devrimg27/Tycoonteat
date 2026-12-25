@@ -16,6 +16,9 @@ import {
   positionLimit,
   type MarketAsset,
   type MarketPrices,
+  BP_ONE,
+  costLevelBp,
+  type CountryId,
 } from '@tycoon/economy';
 import { GameError } from './errors';
 import { withEntries } from './ledger';
@@ -51,16 +54,29 @@ export function ownPlants(
   return count;
 }
 
+/** An index at the price level of the country. */
+function atCostLevel(indexBp: number, country: CountryId): number {
+  return Math.round((indexBp * costLevelBp(country)) / BP_ONE);
+}
+
+/** What building costs in the country for a company without plants of its own (bp). */
+export function marketCostIndexBp(state: Pick<GameState, 'market' | 'country'>): number {
+  return atCostLevel(constructionCostIndexBp(state.market), state.country);
+}
+
 /** The company's construction cost index: materials its own plants make are discounted. */
-export function ownCostIndexBp(state: Pick<GameState, 'market' | 'facilities'>): number {
-  return constructionCostIndexBp(state.market, {
+export function ownCostIndexBp(
+  state: Pick<GameState, 'market' | 'facilities' | 'country'>,
+): number {
+  const index = constructionCostIndexBp(state.market, {
     rebar: ownMaterialDiscountBp(ownPlants(state, 'rebar')),
     cement: ownMaterialDiscountBp(ownPlants(state, 'cement')),
   });
+  return atCostLevel(index, state.country);
 }
 
 /** Construction cost per gross m² at today's material prices, own materials discounted. */
-export function baseCostPerM2(state: Pick<GameState, 'market' | 'facilities'>): bigint {
+export function baseCostPerM2(state: Pick<GameState, 'market' | 'facilities' | 'country'>): bigint {
   return applyBp(BASE_CONSTRUCTION_COST_PER_M2, ownCostIndexBp(state));
 }
 

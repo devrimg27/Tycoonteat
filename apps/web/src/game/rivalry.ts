@@ -3,7 +3,7 @@
  * themselves (money, grudge, plots) and a rival's offer to one of the company's managers. All read
  * from game-core state; nothing here changes the game.
  */
-import { RIVALRY, RIVALS, type Personality } from '@tycoon/economy';
+import { RIVALRY, rivalsOf, type Personality } from '@tycoon/economy';
 import {
   armEquity,
   armGrudge,
@@ -47,7 +47,7 @@ export function auctionView(state: GameState, plot: Plot): AuctionView | null {
     leading: leadingBid(a) ?? a.opening,
     opening: a.opening,
     minBid,
-    minTotal: auctionTotal(minBid),
+    minTotal: auctionTotal(minBid, state.country),
     leftMs,
     lastDay: leftMs <= state.msPerGameDay,
   };
@@ -74,7 +74,7 @@ export interface RivalRow {
 export function rivalRows(state: GameState): RivalRow[] {
   const target = tenderRival(state);
   const rows: RivalRow[] = [];
-  for (const r of RIVALS) {
+  for (const r of rivalsOf(state.country)) {
     const raw = state.rivalry.arms[r.id];
     if (raw === undefined) continue;
     const arm =

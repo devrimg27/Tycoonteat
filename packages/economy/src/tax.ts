@@ -1,16 +1,23 @@
 /**
  * Taxes: title deed fee (tapu harcı), VAT (KDV), corporate tax (kurumlar vergisi).
  */
-import { BP_ONE, TAX } from './economy.config';
-import { applyBp, mulDiv, type Kurus } from './money';
+import { BP_ONE, HOME_COUNTRY, TAX } from './economy.config';
+import { countryEffectBp, type CountryId } from './countryProfiles';
+import { applyBp, applyBps, mulDiv, type Kurus } from './money';
 import { assertInt, assertNonNegativeMoney } from './validate';
 
-/** Title deed fee split between buyer and seller on a declared value. */
-export function titleDeedFee(declaredValue: Kurus): { buyer: Kurus; seller: Kurus } {
+/** Title deed fee split between buyer and seller on a declared value, in a country. */
+export function titleDeedFee(
+  declaredValue: Kurus,
+  country: CountryId = HOME_COUNTRY,
+): { buyer: Kurus; seller: Kurus } {
   assertNonNegativeMoney(declaredValue, 'declaredValue');
   return {
-    buyer: applyBp(declaredValue, TAX.titleDeedBuyerBp),
-    seller: applyBp(declaredValue, TAX.titleDeedSellerBp),
+    buyer: applyBps(declaredValue, [TAX.titleDeedBuyerBp, countryEffectBp(country, 'buyer_fee')]),
+    seller: applyBps(declaredValue, [
+      TAX.titleDeedSellerBp,
+      countryEffectBp(country, 'seller_fee'),
+    ]),
   };
 }
 

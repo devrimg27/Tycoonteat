@@ -3,7 +3,6 @@ import {
   BP_ONE,
   DESK,
   OWN_MATERIALS,
-  constructionCostIndexBp,
   marginBp,
   orderBonus,
   ownMaterialDiscountBp,
@@ -12,6 +11,7 @@ import {
 import {
   openOrders,
   orderCost,
+  marketCostIndexBp,
   ownCostIndexBp,
   ownPlants,
   runningOrders,
@@ -55,8 +55,10 @@ export function deskView(state: GameState): DeskView {
 }
 
 /** How much the company's own materials take off its construction cost (bp, 0 without a plant). */
-export function ownMaterialSavingBp(state: Pick<GameState, 'market' | 'facilities'>): number {
-  const market = constructionCostIndexBp(state.market);
+export function ownMaterialSavingBp(
+  state: Pick<GameState, 'market' | 'facilities' | 'country'>,
+): number {
+  const market = marketCostIndexBp(state);
   return Math.round(((market - ownCostIndexBp(state)) * BP_ONE) / market);
 }
 

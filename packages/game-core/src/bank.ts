@@ -57,7 +57,7 @@ export function bankOffer(state: GameState): BankOffer {
   const limit = debtLimit(score, netWorth(state).total);
   return {
     score,
-    rateBp: loanRateBp(score) + crisisLoanRateBp(state),
+    rateBp: loanRateBp(score, state.country) + crisisLoanRateBp(state),
     limit,
     available: limit > debt ? limit - debt : 0n,
     debt,

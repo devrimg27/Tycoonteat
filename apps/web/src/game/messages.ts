@@ -1,7 +1,6 @@
 /** Turkish text of inbox messages, built from structured game-core messages. */
 import {
   ADS,
-  RIVALS,
   isBoostKind,
   isResearchId,
   isContractKind,
@@ -16,6 +15,7 @@ import {
   type GameState,
   type InboxMessage,
 } from '@tycoon/game-core';
+import { rivalName } from './plots';
 import { tr } from '../i18n/tr';
 import { isAchievementId, isSetId, landmarkName, setName } from './collections';
 import { formatPercentBp } from './format';
@@ -38,7 +38,7 @@ function improvementName(kind: string | undefined): string {
 }
 
 function rivalLabel(rivalId: string | null | undefined): string {
-  return RIVALS.find((r) => r.id === rivalId)?.name ?? '';
+  return rivalName(rivalId ?? '');
 }
 
 /** Human-readable text of one inbox message. */

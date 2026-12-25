@@ -2,8 +2,16 @@
  * Geography formulas: a province's size class, the market of a district built from its real
  * population and area, and the price of opening a province in game.
  */
-import { GEO, PROVINCE_SIZES, PROVINCE_UNLOCK, REGIONS } from './economy.config';
-import { applyBp, divRound, maxMoney, type Kurus } from './money';
+import {
+  BP_ONE,
+  GEO,
+  HOME_COUNTRY,
+  PROVINCE_SIZES,
+  PROVINCE_UNLOCK,
+  REGIONS,
+} from './economy.config';
+import { costLevelBp, countryEffectBp, homeLevelBp, type CountryId } from './countryProfiles';
+import { applyBp, applyBps, divRound, maxMoney, type Kurus } from './money';
 import type { SoilType } from './survey';
 import { assertInt } from './validate';
 
@@ -37,6 +45,8 @@ export interface DistrictFacts {
   provincePopulation: number;
   /** Whether the province has an urban rail system. */
   rail: boolean;
+  /** Country the district lies in; Türkiye when left out. */
+  country?: CountryId;
 }
 
 /** Everything needed to generate a district's market plots and demand. */
@@ -98,14 +108,25 @@ export function districtProfile(facts: DistrictFacts): DistrictProfile {
   const provinceBp = stepValue(GEO.provinceFactorBp, facts.provincePopulation);
   const densityBp = stepValue(GEO.densityFactorBp, peoplePerKm2);
   const priceFactorBp = Math.round((provinceBp * densityBp) / 10_000);
-  const unitPricePerM2 = roundPrice(applyBp(GEO.baseUnitPricePerM2, priceFactorBp));
-  // The base price keeps this positive: 0.839 × ₺42.000 − ₺31.300 = ₺3.938 at the lowest.
-  const landBasePricePerM2 = roundPrice(
-    applyBp(unitPricePerM2, GEO.landSlopeBp) - GEO.landOffsetPerM2,
+  const country = facts.country ?? HOME_COUNTRY;
+  const unitPricePerM2 = roundPrice(
+    applyBps(GEO.baseUnitPricePerM2, [priceFactorBp, homeLevelBp(country)]),
   );
-  const total = Math.min(
+  // The base price keeps this positive: 0.839 × ₺42.000 − ₺31.300 = ₺3.938 at the lowest. The
+  // offset stands for the building cost, so abroad it follows the country's cost level.
+  const landBasePricePerM2 = roundPrice(
+    applyBp(
+      applyBp(unitPricePerM2, GEO.landSlopeBp) - applyBp(GEO.landOffsetPerM2, costLevelBp(country)),
+      countryEffectBp(country, 'land'),
+    ),
+  );
+  const absorbed = Math.min(
     GEO.maxMonthlyDemand,
     Math.max(GEO.minMonthlyDemand, Math.round(facts.population / GEO.peoplePerMonthlyUnit)),
+  );
+  const total = Math.max(
+    GEO.minMonthlyDemand,
+    Math.round((absorbed * countryEffectBp(country, 'demand')) / BP_ONE),
   );
   const shape =
     peoplePerKm2 >= GEO.denseFrom

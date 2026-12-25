@@ -6,8 +6,15 @@
  * opens with a licence fee, and every further facility of the same kind costs more while its
  * income grows less, so the company keeps needing more cash to keep growing.
  */
-import { BP_ONE, DAYS_PER_MONTH, INVESTMENTS, INVESTMENT_KINDS } from './economy.config';
-import { applyBps, mulDiv } from './money';
+import {
+  BP_ONE,
+  DAYS_PER_MONTH,
+  HOME_COUNTRY,
+  INVESTMENTS,
+  INVESTMENT_KINDS,
+} from './economy.config';
+import { countryBuildDays, countryIncomeBp, costLevelBp, type CountryId } from './countryProfiles';
+import { applyBp, applyBps, mulDiv } from './money';
 import { assertInt, assertIntInRange } from './validate';
 
 export type InvestmentKind = (typeof INVESTMENT_KINDS)[number];
@@ -53,22 +60,33 @@ export function investmentCost(kind: InvestmentKind, owned: number, costIndexBp:
  * Monthly income of a facility of `kind` that was the company's `ordinal`-th of that kind (0 for
  * the first). It does not depend on material prices: building when they are cheap pays back faster.
  */
-export function investmentMonthlyIncome(kind: InvestmentKind, ordinal: number): bigint {
+export function investmentMonthlyIncome(
+  kind: InvestmentKind,
+  ordinal: number,
+  country: CountryId = HOME_COUNTRY,
+): bigint {
   assertInt(ordinal, 'ordinal');
   const spec = INVESTMENTS.kinds[kind];
   const first = mulDiv(spec.baseCost, BigInt(DAYS_PER_MONTH), BigInt(spec.paybackDays));
-  return applyBps(first, repeated(INVESTMENTS.copyIncomeGrowthBp, ordinal));
+  return applyBps(first, [
+    ...repeated(INVESTMENTS.copyIncomeGrowthBp, ordinal),
+    countryIncomeBp(country, kind),
+  ]);
 }
 
-/** Game days a facility of `kind` takes to build. */
-export function investmentBuildDays(kind: InvestmentKind): number {
-  return INVESTMENTS.kinds[kind].buildDays;
+/** Game days a facility of `kind` takes to build in a country. */
+export function investmentBuildDays(
+  kind: InvestmentKind,
+  country: CountryId = HOME_COUNTRY,
+): number {
+  return countryBuildDays(country, INVESTMENTS.kinds[kind].buildDays);
 }
 
-/** Licence fee that opens `tier` (0 for tier 1). */
-export function tierLicenceFee(tier: number): bigint {
+/** Licence fee that opens `tier` in a country (0 for tier 1). */
+export function tierLicenceFee(tier: number, country: CountryId = HOME_COUNTRY): bigint {
   assertIntInRange(tier, 'tier', 1, INVESTMENT_TIERS);
-  return (INVESTMENTS.tiers[tier - 1] as (typeof INVESTMENTS.tiers)[number]).licenceFee;
+  const { licenceFee } = INVESTMENTS.tiers[tier - 1] as (typeof INVESTMENTS.tiers)[number];
+  return applyBp(licenceFee, costLevelBp(country));
 }
 
 /** Lowest reputation (bp) that may open `tier`. */

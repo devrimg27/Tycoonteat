@@ -32,7 +32,7 @@ export function makeOffer(state: GameState, plotId: string, offer: bigint): Game
   if (offer <= 0n) {
     throw new GameError('INVALID_INPUT', 'Offer must be positive');
   }
-  if (state.cash < offer + titleDeedFee(offer).buyer) {
+  if (state.cash < offer + titleDeedFee(offer, state.country).buyer) {
     throw new GameError('INSUFFICIENT_CASH', 'Not enough cash to back this offer');
   }
   const { negotiator, outcome } = respondToOffer(seller.negotiator, offer);

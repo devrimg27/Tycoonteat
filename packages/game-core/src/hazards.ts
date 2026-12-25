@@ -38,6 +38,7 @@ import {
   type Rng,
   type SiteEvent,
   type TimedCrisisKind,
+  crisisWeights,
 } from '@tycoon/economy';
 import { settleLeases } from './accounts';
 import { marketDistrictAt } from './development';
@@ -155,7 +156,10 @@ export interface DaskQuote {
   value: bigint;
   premium: bigint;
   policy: DaskPolicy | null;
-  /** False while a policy runs with more than DASK_RENEW_DAYS left, or nothing is held. */
+  /**
+   * False while a policy runs with more than DASK_RENEW_DAYS left, when nothing is held, or where
+   * there are no earthquakes.
+   */
   canBuy: boolean;
 }
 
@@ -175,7 +179,7 @@ export function daskQuote(state: GameState, buildingId: string): DaskQuote {
     value,
     premium: daskPremium(value, risk),
     policy,
-    canBuy: renewable && value > 0n,
+    canBuy: renewable && value > 0n && risk !== 'none',
   };
 }
 
@@ -184,6 +188,9 @@ export function insureBuilding(state: GameState, buildingId: string): GameState 
   const quote = daskQuote(state, buildingId);
   if (quote.value === 0n) {
     throw new GameError('NOTHING_TO_INSURE', `building ${buildingId} has no units of the company`);
+  }
+  if (quote.risk === 'none') {
+    throw new GameError('NOTHING_TO_INSURE', `no earthquakes strike building ${buildingId}`);
   }
   if (!quote.canBuy) {
     throw new GameError('ALREADY_INSURED', `building ${buildingId} is insured`);
@@ -569,7 +576,7 @@ function timedCrisis(state: GameState, rng: Rng, kind: TimedCrisisKind): GameSta
  */
 export function strikeCrisis(state: GameState): GameState {
   const rng = createRng(state.hazards.rngState);
-  const kind = rollCrisisKind(rng);
+  const kind = rollCrisisKind(rng, crisisWeights(state.country, state.provinces.unlocked));
   const next = kind === 'earthquake' ? earthquake(state, rng) : timedCrisis(state, rng, kind);
   const delay = rollCrisisDelayDays(rng, false);
   return {

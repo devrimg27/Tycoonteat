@@ -3,6 +3,7 @@
  * demand), the crises running now, the last earthquakes, DASK per building (buy, renew, repair
  * damage) and şantiye all-risk per site. Crises come without warning; this tab only shows them.
  */
+import { HOME_COUNTRY } from '@tycoon/economy';
 import { useGame } from '../game/GameContext';
 import { buildingRows, crisisRows, cycleView, quakeRows, siteRows } from '../game/hazards';
 import { tr } from '../i18n/tr';
@@ -101,7 +102,8 @@ function CrisisCard() {
 function DaskCard() {
   const { state, act } = useGame();
   const rows = buildingRows(state);
-  const text = tr.risk.dask;
+  const text =
+    state.country === HOME_COUNTRY ? tr.risk.dask : { ...tr.risk.dask, ...tr.risk.dask.abroad };
   return (
     <article className="card risk-card" data-testid="dask-card">
       <div className="card-title">
@@ -196,7 +198,7 @@ function SiteCard() {
           ))}
         </ul>
       )}
-      <p className="muted small">{text.sgk}</p>
+      <p className="muted small">{state.country === HOME_COUNTRY ? text.sgk : text.social}</p>
     </article>
   );
 }

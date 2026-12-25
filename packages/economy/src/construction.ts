@@ -11,7 +11,7 @@ import {
   type AMENITIES,
   type QUALITY_LEVELS,
 } from './economy.config';
-import { applyBps, sumMoney, type Kurus } from './money';
+import { applyBp, applyBps, sumMoney, type Kurus } from './money';
 import { randomInt, rollBp, type Rng } from './rng';
 import { assertInt, assertIntInRange, assertNonNegativeMoney } from './validate';
 
@@ -53,6 +53,8 @@ export interface ConstructionCostInput {
   subcontractor: Subcontractor;
   /** Amenities; duplicates are counted once. */
   amenities: readonly Amenity[];
+  /** Price level (bp) of the amenities in the country; 10,000 when left out. */
+  amenityLevelBp?: number;
 }
 
 /** Building cost without amenities: m² × base × quality factor × subcontractor factor. */
@@ -69,9 +71,8 @@ export function buildingCost(input: ConstructionCostInput): Kurus {
 /** Total construction cost: building cost + amenities. */
 export function constructionCost(input: ConstructionCostInput): Kurus {
   const unique = [...new Set(input.amenities)];
-  return (
-    buildingCost(input) + sumMoney(unique.map((amenity) => amenityCost(amenity, input.grossM2)))
-  );
+  const amenities = sumMoney(unique.map((amenity) => amenityCost(amenity, input.grossM2)));
+  return buildingCost(input) + applyBp(amenities, input.amenityLevelBp ?? BP_ONE);
 }
 
 export interface DurationInput {

@@ -1,5 +1,5 @@
 /** Text and links of the card shown for a tapped lot in the city view. */
-import { RIVALS } from '@tycoon/economy';
+import { rivalName } from '../game/plots';
 import type { District, GameState, Plot, Unit } from '@tycoon/game-core';
 import { projectHash } from '../game/projects';
 import { tr } from '../i18n/tr';
@@ -92,7 +92,7 @@ export function neighbourInfo(state: GameState, n: Neighbour): LotInfo {
   const number = tr.plots.number(Number(plot.id.slice(1)));
   const empty = { progressBp: null, quality: null, units: [] };
   if (n.kind === 'rival') {
-    const rival = RIVALS.find((r) => r.id === n.rivalId)?.name ?? tr.city.rivalUnknown;
+    const rival = rivalName(n.rivalId ?? '') || tr.city.rivalUnknown;
     return {
       ...empty,
       title: rival,

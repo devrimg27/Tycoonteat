@@ -146,8 +146,38 @@ Japonya, Hindistan, İngiltere, Fransa, İtalya, Kanada, Brezilya, Rusya and İs
   it stood when it was last played.
 - **Played one at a time:** a green strip names the country on screen. Time runs in all of them.
 - **Only in Türkiye:** boosts, gold, ads, tasks, season, collections, achievements, holding, and
-  trading in currencies, commodities, shares and tenders. Investments tied to Turkish provinces are
-  not built abroad.
+  trading in currencies, commodities, shares and tenders; state work and defence investments.
+
+### What makes the countries differ (Part 25)
+
+Türkiye is the neutral country: its numbers are the base of every formula. The price levels are
+rounded game design estimates, not statistics. Every country card shows its levels, strength,
+weakness, the earthquake risk of its capital and its rivals.
+
+| Country   | Homes  | Building | Strength                           | Weakness                              |
+| --------- | ------ | -------- | ---------------------------------- | ------------------------------------- |
+| ABD       | 2,8 ×  | 2,6 ×    | R&D centre and technopark +25 %    | title deed fee when selling 2 ×       |
+| Çin       | 1,3 ×  | 1,1 ×    | building takes 25 % less time      | 25 % less demand                      |
+| Almanya   | 2,2 ×  | 2,1 ×    | quarry, cement, steel +25 %        | building takes 25 % longer            |
+| Japonya   | 2,2 ×  | 2 ×      | bank rate 10 points lower          | earthquake weight among crises 2,5 ×  |
+| Hindistan | 0,6 ×  | 0,55 ×   | 40 % more demand                   | rents 20 % lower                      |
+| İngiltere | 2,6 ×  | 2,3 ×    | rents 20 % higher                  | title deed fee when buying land 2,5 × |
+| Fransa    | 2,2 ×  | 2 ×      | park, school, hospital, mall +20 % | building takes 20 % longer            |
+| İtalya    | 1,6 ×  | 1,5 ×    | luxury homes 15 % dearer           | earthquake weight among crises 1,5 ×  |
+| Kanada    | 2,1 ×  | 2 ×      | 25 % more demand                   | building takes 20 % longer            |
+| Brezilya  | 0,8 ×  | 0,75 ×   | land 20 % cheaper                  | bank rate 8 points higher             |
+| Rusya     | 0,95 × | 0,9 ×    | power plants +20 %                 | materials crisis weight 2 ×           |
+| İspanya   | 1,4 ×  | 1,3 ×    | power plants +20 %                 | 20 % less demand                      |
+
+- **Land** follows from home prices and building costs, so a sensible project pays in every country.
+- **Investments** cost and earn at the building level of the country, so they pay back as fast as in
+  Türkiye, apart from the trait. Steel mills and solar, wind, hydro and thermal plants stand only in
+  the provinces known for them; plants and quarries keep out of crowded towns.
+- **Rivals:** four made-up companies per country, with names in its language. Plot owners, managers,
+  buyers and private clients have local names too.
+- **Earthquakes:** every province has none, low, medium or high risk. Where the opened provinces
+  have none, no earthquake strikes and no insurance is sold. Abroad DASK is called "Deprem
+  sigortası" and SGK "sosyal sigorta".
 
 ## District development and rents
 

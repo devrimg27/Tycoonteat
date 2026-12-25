@@ -1,18 +1,24 @@
 /** View helpers of the countries: names, notes and what the world screen lists. */
 import {
   ABROAD_COUNTRIES,
+  COUNTRIES,
+  COUNTRY_PROFILES,
   HOME_COUNTRY,
   currencyOf,
   groupThousands,
   isCountryId,
   liveRate,
+  rivalsOf,
+  seismicRisk,
   type AbroadCountry,
   type CountryId,
+  type CountryTrait,
   type FxRates,
 } from '@tycoon/economy';
 import { countryQuote, netWorth, openedCountries, type GameState } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
 import type { CountriesView, GameServer } from './api';
+import { formatPercentBp } from './format';
 import { symbolOf } from './money';
 
 /** The Turkish name of a country (empty for an unknown one). */
@@ -32,6 +38,46 @@ export function countriesOf(state: GameState): CountriesView {
     homeWorth: netWorth(state).total,
     abroad: state.abroad,
     rates: state.market,
+  };
+}
+
+/** "2,8": how many times Türkiye's level a level in bp is. */
+export function timesText(bp: number): string {
+  return (bp / 10_000).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+}
+
+/** What a trait of a country does, in words, with its figure. */
+function traitText(trait: CountryTrait, text: (figure: string) => string): string {
+  if (trait.effect === 'loan_rate') return text(timesText(Math.abs(trait.bp) * 100));
+  // A doubling or more reads better as "2,5 katı" than as "%150 fazla".
+  if (trait.bp >= 15_000) return text(timesText(trait.bp));
+  return text(formatPercentBp(Math.abs(trait.bp - 10_000)));
+}
+
+export interface CountryCharacter {
+  /** "Türkiye’nin 2,8 katı". */
+  homes: string;
+  building: string;
+  strength: string;
+  weakness: string;
+  /** Earthquake risk of the province that opens with the country. */
+  risk: string;
+  rivals: string;
+}
+
+/** What makes a country abroad differ, for its card. */
+export function countryCharacter(country: AbroadCountry): CountryCharacter {
+  const profile = COUNTRY_PROFILES[country];
+  const words = tr.world.character;
+  return {
+    homes: words.level(timesText(profile.homeBp)),
+    building: words.level(timesText(profile.costBp)),
+    strength: traitText(profile.strength, words.traits[country].strength),
+    weakness: traitText(profile.weakness, words.traits[country].weakness),
+    risk: words.risks[seismicRisk(COUNTRIES[country].capital)],
+    rivals: rivalsOf(country)
+      .map((r) => r.name)
+      .join(', '),
   };
 }
 

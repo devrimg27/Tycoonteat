@@ -13,6 +13,7 @@ import {
   workDaysDone,
   workProgressBp,
   type SaleProceeds,
+  countryOfPlace,
 } from '@tycoon/economy';
 import { marketDistrict } from './development';
 import type { District, GameState, Payment, Project, Sale, Unit } from './types';
@@ -194,6 +195,7 @@ export function listingSale(input: ListingInput): Sale {
     listingAskPrice(input),
     unit.netM2,
     daysToDelivery(unit, project, nowMs, msPerGameDay),
+    countryOfPlace(unit.districtId),
   );
   return buildSale({
     unit,
@@ -224,7 +226,7 @@ export function officeSale(
     nowMs,
     msPerGameDay,
     closesAtMs: nowMs + DEMAND.minDaysToSell * msPerGameDay,
-    proceeds: negotiatedProceeds(price, unit.netM2, !unit.built),
+    proceeds: negotiatedProceeds(price, unit.netM2, !unit.built, countryOfPlace(unit.districtId)),
     channel: 'office',
     disclose: false,
   });

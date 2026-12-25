@@ -71,8 +71,11 @@ export function facilityQuote(
         state.research.levels,
       ),
     ),
-    monthlyIncome: starredIncome(investmentMonthlyIncome(kind, owned), state.holding.stars),
-    buildDays: investmentBuildDays(kind),
+    monthlyIncome: starredIncome(
+      investmentMonthlyIncome(kind, owned, state.country),
+      state.holding.stars,
+    ),
+    buildDays: investmentBuildDays(kind, state.country),
   };
 }
 
@@ -91,7 +94,7 @@ export interface TierCheck {
 export function nextTierCheck(state: GameState): TierCheck | null {
   const tier = state.investmentTier + 1;
   if (tier > INVESTMENT_TIERS) return null;
-  const fee = tierLicenceFee(tier);
+  const fee = tierLicenceFee(tier, state.country);
   const minReputationBp = tierMinReputationBp(tier);
   return {
     tier,

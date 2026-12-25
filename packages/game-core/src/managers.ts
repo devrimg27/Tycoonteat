@@ -12,14 +12,14 @@ import {
   createRng,
   levelForXp,
   raisedSalary,
-  randomInt,
   rollCandidate,
   severancePay,
   type ManagerRole,
 } from '@tycoon/economy';
 import { restartSalary } from './accounts';
 import { GameError, mustFind } from './errors';
-import { DEFAULT_CASH_RESERVE, OWNER_FIRST_NAMES, OWNER_LAST_NAMES } from './game.config';
+import { DEFAULT_CASH_RESERVE } from './game.config';
+import { personName } from './sellers';
 import { allocateId } from './ids';
 import type {
   DecisionKind,
@@ -81,11 +81,10 @@ export function searchCandidates(state: GameState): GameState {
   const candidates: ManagerCandidate[] = [];
   for (let i = 0; i < MANAGERS.candidatesPerSearch; i++) {
     const roll = rollCandidate(rng);
-    const first = OWNER_FIRST_NAMES[randomInt(rng, OWNER_FIRST_NAMES.length)] as string;
-    const last = OWNER_LAST_NAMES[randomInt(rng, OWNER_LAST_NAMES.length)] as string;
+    const name = personName(rng, state.country);
     const alloc = allocateId(next, 'c');
     next = alloc.state;
-    candidates.push({ id: alloc.id, name: `${first} ${last}`, ...roll });
+    candidates.push({ id: alloc.id, name, ...roll });
   }
   return { ...next, rngState: rng.state(), candidates };
 }

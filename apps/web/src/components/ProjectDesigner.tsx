@@ -7,6 +7,7 @@ import { useState } from 'react';
 import {
   AMENITIES,
   QUALITY_LEVELS,
+  HOME_COUNTRY,
   SALE_MODES,
   SUBCONTRACTOR_TIERS,
   TARGET_BUYERS,
@@ -274,7 +275,7 @@ function DesignForm({ state, plot }: { state: GameState; plot: Plot }) {
         <dl className="rows preview-rows">
           <PreviewRow label={tr.design.cost} id="cost" value={formatMoney(preview.cost)} />
           <PreviewRow
-            label={tr.design.sgk}
+            label={state.country === HOME_COUNTRY ? tr.design.sgk : tr.design.socialInsurance}
             id="sgk"
             value={formatMoney(sgkPremium(preview.cost))}
           />

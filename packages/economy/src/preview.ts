@@ -7,6 +7,7 @@ import {
   GROSS_TO_NET_BP,
   QUALITY_PRICE_FACTOR_BP,
   type SALE_MODES,
+  HOME_COUNTRY,
 } from './economy.config';
 import { fittedPriceFactorBp, targetBuyerFit, type BuyerFit, type TargetBuyer } from './buyers';
 import {
@@ -27,6 +28,7 @@ import {
   type DistrictDemand,
   type UnitType,
 } from './demand';
+import { countryBuildDays, costLevelBp, type CountryId } from './countryProfiles';
 import type { Kurus } from './money';
 import { landownerUnits } from './negotiation';
 import { listingMonthlyDemand } from './office';
@@ -68,6 +70,8 @@ export interface ProjectCostInput {
   amenities: readonly Amenity[];
   /** Soil the plan assumes (the survey result, or firm without a survey). */
   plannedSoil: SoilType;
+  /** Country the project stands in; Türkiye when left out. */
+  country?: CountryId;
 }
 
 /** Cost of a project: building + amenities + the foundation adjustment for the planned soil. */
@@ -78,6 +82,7 @@ export function projectCost(input: ProjectCostInput): { building: Kurus; total: 
     quality: input.quality,
     subcontractor: input.subcontractor,
     amenities: input.amenities,
+    amenityLevelBp: costLevelBp(input.country ?? HOME_COUNTRY),
   };
   const building = buildingCost(costInput);
   return {
@@ -124,22 +129,28 @@ export function saleProceeds(
   askPrice: Kurus,
   netM2: number,
   daysUntilCompletion: number | null,
+  country: CountryId = HOME_COUNTRY,
 ): SaleProceeds {
   const terms =
     daysUntilCompletion === null
       ? completionSale(askPrice)
       : presale(askPrice, daysUntilCompletion);
-  return proceedsOf(terms, netM2);
+  return proceedsOf(terms, netM2, country);
 }
 
 /** Proceeds of a sale at a price agreed with a buyer (see agreedSale). */
-export function negotiatedProceeds(price: Kurus, netM2: number, presold: boolean): SaleProceeds {
-  return proceedsOf(agreedSale(price, presold), netM2);
+export function negotiatedProceeds(
+  price: Kurus,
+  netM2: number,
+  presold: boolean,
+  country: CountryId = HOME_COUNTRY,
+): SaleProceeds {
+  return proceedsOf(agreedSale(price, presold), netM2, country);
 }
 
-function proceedsOf(terms: SaleCash, netM2: number): SaleProceeds {
+function proceedsOf(terms: SaleCash, netM2: number, country: CountryId): SaleProceeds {
   const vat = vatFromGross(terms.price, residentialVatRateBp(netM2));
-  const deed = titleDeedFee(terms.price).seller;
+  const deed = titleDeedFee(terms.price, country).seller;
   const netAtSigning = terms.cashAtSigning - vat - deed - terms.commission;
   return {
     price: terms.price,
@@ -215,13 +226,17 @@ export interface ProjectPreview {
  */
 export function projectPreview(input: ProjectPreviewInput): ProjectPreview {
   assertNonNegativeMoney(input.landCost, 'landCost');
+  const country = input.country ?? HOME_COUNTRY;
   const grossM2 = projectGrossM2(input.mix);
   const cost = projectCost(input);
-  const durationDays = constructionDurationDays({
-    grossM2,
-    quality: input.quality,
-    subcontractor: input.subcontractor,
-  });
+  const durationDays = countryBuildDays(
+    country,
+    constructionDurationDays({
+      grossM2,
+      quality: input.quality,
+      subcontractor: input.subcontractor,
+    }),
+  );
   const presaleDays = input.saleMode === 'presale' ? durationDays : null;
   const offsetDays = input.saleMode === 'presale' ? 0 : durationDays;
 
@@ -252,7 +267,7 @@ export function projectPreview(input: ProjectPreviewInput): ProjectPreview {
     let typeRevenue = 0n;
     for (let i = 0; i < forSale; i++) {
       const price = fittedUnitPrice(input.demand, type, input.quality, fit.priceBp, listed + i);
-      const proceeds = saleProceeds(price, unitNetM2(type), presaleDays);
+      const proceeds = saleProceeds(price, unitNetM2(type), presaleDays, country);
       typeRevenue += proceeds.price;
       vat += proceeds.vat;
       deed += proceeds.titleDeedFee;
@@ -263,7 +278,7 @@ export function projectPreview(input: ProjectPreviewInput): ProjectPreview {
     }
     if (forSale > 0) {
       const value = fittedUnitPrice(input.demand, type, input.quality, fit.priceBp, 0);
-      rent += monthlyRent(value, rentYieldBp(type)) * BigInt(forSale);
+      rent += monthlyRent(value, rentYieldBp(type, country)) * BigInt(forSale);
     }
     units += built;
     landowner += toLandowner;

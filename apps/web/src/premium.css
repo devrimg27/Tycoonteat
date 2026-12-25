@@ -462,7 +462,7 @@ table th {
 }
 
 .tag-level,
-.trait {
+.country-trait {
   background: rgb(177 140 255 / 18%);
   color: #cdb6ff;
 }
@@ -3096,4 +3096,39 @@ td.bad,
 .map-province.islands path {
   stroke: #b08a5c;
   stroke-linejoin: round;
+}
+
+/* What makes a country differ (Dünya) */
+.country-character {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.country-character > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.country-trait {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border-left: 4px solid var(--trait);
+  background: color-mix(in srgb, var(--trait) 12%, transparent);
+}
+
+.country-trait strong {
+  color: var(--trait);
+}
+
+.country-good {
+  --trait: #7fd08a;
+}
+
+.country-bad {
+  --trait: #f0a35e;
 }

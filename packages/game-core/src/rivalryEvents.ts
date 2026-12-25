@@ -7,8 +7,6 @@
 import {
   AUCTIONS,
   POACHING,
-  RIVALS,
-  RIVALRY,
   armCanBuy,
   armDebtPart,
   armMaxPrice,
@@ -25,6 +23,9 @@ import {
   rollPoachRaiseBp,
   rollRefoundDays,
   type Rng,
+  countryOfPlace,
+  rivalsOf,
+  type LocalRival,
 } from '@tycoon/economy';
 import { restartSalary } from './accounts';
 import { idNumber } from './ids';
@@ -36,6 +37,7 @@ import {
   armPersonality,
   armRateBp,
   auctionLeader,
+  armStartCash,
   auctionTotal,
   newArm,
   poachable,
@@ -66,7 +68,7 @@ export interface RivalDue {
 
 /** The parts of advance()'s working copy rival events read and change. */
 export interface RivalWorld {
-  base: Pick<GameState, 'provinces'>;
+  base: Pick<GameState, 'provinces' | 'country'>;
   districts: Record<string, District>;
   cash: bigint;
   nextId: number;
@@ -248,7 +250,7 @@ export function endAuction(
   const auction = plot.auction as PlotAuction;
   if (auctionLeader(auction) === 'player') {
     const price = auction.playerBid as bigint;
-    const total = auctionTotal(price);
+    const total = auctionTotal(price, countryOfPlace(plot.districtId));
     if (world.cash >= total) {
       world.cash -= total;
       world.ledger.add(atMs, { flow: 'land', amount: -total, plot: plotId });
@@ -355,15 +357,16 @@ function liquidate(
   atMs: number,
 ): RivalDue {
   const plot = world.plots[plotId] as Plot;
+  const country = countryOfPlace(plot.districtId);
   const { opening, seller, bidder } = withRng(world, (rng) => {
     const opening = rollLiquidationPrice(rng, paid);
-    const seller = createSeller(rng, opening);
-    const others = RIVALS.filter(
+    const seller = createSeller(rng, opening, country);
+    const others = rivalsOf(country).filter(
       (r) => r.id !== bankruptId && world.rivalry.arms[r.id]?.status === 'active',
     );
     const bidder =
       others.length > 0 && rollLiquidationRival(rng)
-        ? (others[randomInt(rng, others.length)] as (typeof RIVALS)[number]).id
+        ? (others[randomInt(rng, others.length)] as LocalRival).id
         : null;
     return { opening, seller, bidder };
   });
@@ -402,14 +405,7 @@ function liquidate(
 export function armRefounds(world: RivalWorld, rivalId: string, atMs: number): void {
   const arm = armOf(world, rivalId);
   setArm(world, newArm(rivalId, atMs, arm.bankruptcies));
-  notify(
-    world,
-    atMs,
-    'rival_refounded',
-    rivalId,
-    RIVALRY.startCash[armPersonality(rivalId)],
-    rivalId,
-  );
+  notify(world, atMs, 'rival_refounded', rivalId, armStartCash(rivalId), rivalId);
 }
 
 /** Every running company's interest paid up to `atMs` (before the crises it runs under change). */
@@ -447,7 +443,7 @@ function poachTarget(managers: Record<string, Manager>): Manager | null {
 function angriestRival(world: RivalWorld, atMs: number): RivalArm | null {
   let best: RivalArm | null = null;
   let grudge = -1;
-  for (const r of RIVALS) {
+  for (const r of rivalsOf(world.base.country)) {
     const arm = world.rivalry.arms[r.id];
     if (arm?.status !== 'active') continue;
     const g = armGrudge(arm, atMs, world.msPerGameDay);
