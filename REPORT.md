@@ -2143,3 +2143,61 @@ failed), 60 logins with forged addresses (limited after 50), playing in Chromium
 sh sunucu/paketle.sh             # → EnZenginler-Sunucu.zip
 # on Windows: unpack, then double-click sunucu\1-KUR.bat
 ```
+
+---
+
+## Part 28 — Admin panel
+
+**Status:** waiting for approval
+
+**Built**
+
+- **The panel**, its own program (`apps/server/src/admin/`, `dist/admin.js`) and page
+  (`apps/web/admin/`): overview (players, servers, database, last backup, maintenance), player
+  search and page, support (gold and game money), closing and opening accounts, renaming a company,
+  hiding from the rich lists, announcements, a gift to everybody, maintenance, sales and ads, the
+  record of actions.
+- **Only on the server's own computer:** a port bound to 127.0.0.1, requests under any other host
+  name refused, a network the tunnel is not on, a password of its own, limited sign-in attempts.
+  Every action needs a second click and those on a player a reason. The database itself refuses
+  changing or deleting the record. Amounts are capped (`packages/economy/src/gifts.ts`).
+- **In the game:** announcements in the news ticker, the gift card, the maintenance and
+  closed-account screens (both let go by themselves). A gift reaches each account once.
+- **Guest accounts** are limited per address (60 an hour).
+- **`sunucu/`:** a `panel` service, `8-PANEL.bat` and a section in `KURULUM.md`.
+- **Fixed:** the Google sign-in limit was one count shared by all players (10 per 15 minutes for
+  the whole game); it is now per address.
+
+**Tests**
+
+| Package            | Result                                                          |
+| ------------------ | --------------------------------------------------------------- |
+| packages/economy   | 449 passed                                                      |
+| packages/game-core | 533 passed (+1 benchmark, median 42.07 ms on an idle machine)   |
+| apps/server        | 147 passed (real PostgreSQL + Redis)                            |
+| apps/web unit      | 272 passed                                                      |
+| apps/web browser   | 150 passed; the admin specs were run again after the last fixes |
+
+**Coverage:** economy and game-core 100 % lines.
+
+**Tried on the packed zip** (Linux, PowerShell 7, a stand-in for the tunnel): install, sign in to
+the panel, overview with four servers and the last backup, a backup, a restore; the panel cannot be
+reached through the game's address or from the web container; deleting the record is refused.
+
+**Screenshots** (`reports/part-28/`, both sizes, checked visually): `panel-*` and `oyun-*`.
+
+**Known limits**
+
+- The name written in the record is what the person typed at sign-in; there is one password.
+- Sales are at list price, before Google's share, tax and refunds.
+- The benchmark is close to its 50 ms limit and went over it once right after the browser suite.
+- Not yet run on Windows, with Windows PowerShell 5.1 or through a real Cloudflare tunnel.
+- No charts, moderator roles or phone access yet.
+
+**Commands**
+
+```
+pnpm --filter @tycoon/web build:admin
+ADMIN_PASSWORD=<12+ characters> pnpm --filter @tycoon/server dev:admin   # http://localhost:3001
+# on the server computer: sunucu\8-PANEL.bat
+```

@@ -152,7 +152,7 @@ function Show-Panel {
   Write-Host 'Panel yalnızca bu bilgisayarda açılır. Şifreyi kimseye gönderme.'
   Set-Clipboard -Value $settings['ADMIN_PASSWORD'] -ErrorAction SilentlyContinue
   if ($?) { Write-Host 'Şifre kopyalandı: giriş ekranında Ctrl+V ile yapıştır.' }
-  Start-Process $url -ErrorAction SilentlyContinue
+  try { Start-Process $url } catch { Write-Host 'Bu adresi tarayıcıda aç.' }
 }
 
 function Restore-Backup {

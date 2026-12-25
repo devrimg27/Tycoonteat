@@ -536,12 +536,18 @@ export const SYNC_HEADER = 'x-sync-base';
 /** States kept per session and slot, so answers to requests in flight together still apply. */
 export const KEPT_BASES = 4;
 
-/** A game answer as sent: the whole state, or changes since a state the device holds. */
-interface SyncedBody {
-  version: number;
-  serverNowMs: number;
+/** What a refused request's answer may say. */
+interface Refusal {
   error?: unknown;
   maxQuantity?: unknown;
+  reason?: unknown;
+  untilMs?: unknown;
+}
+
+/** A game answer as sent: the whole state, or changes since a state the device holds. */
+interface SyncedBody extends Refusal {
+  version: number;
+  serverNowMs: number;
   fill?: unknown;
   quote?: unknown;
   sync?: { id: string; from?: string };
@@ -589,21 +595,27 @@ export function httpServer(
     });
   }
 
+  /** What an answer's body says went wrong. */
+  function refusal(status: number, body: Refusal, snapshot: Snapshot | null) {
+    const { error, maxQuantity, reason, untilMs } = body;
+    return new ApiError(
+      status,
+      typeof error === 'string' ? error : 'generic',
+      snapshot,
+      typeof maxQuantity === 'string' ? BigInt(maxQuantity) : null,
+      typeof reason === 'string'
+        ? { reason, untilMs: typeof untilMs === 'number' ? untilMs : null }
+        : null,
+    );
+  }
+
   function failure(status: number, text: string): ApiError {
     try {
-      const parsed = JSON.parse(text) as Record<string, unknown>;
-      const { error, reason, untilMs } = parsed;
-      if (typeof error === 'string') {
-        const notice =
-          typeof reason === 'string'
-            ? { reason, untilMs: typeof untilMs === 'number' ? untilMs : null }
-            : null;
-        return new ApiError(status, error, null, null, notice);
-      }
+      return refusal(status, JSON.parse(text) as Refusal, null);
     } catch {
       // Not our JSON (a proxy error page): the generic code.
+      return new ApiError(status, 'generic');
     }
-    return new ApiError(status, 'generic');
   }
 
   async function call(
@@ -661,10 +673,7 @@ export function httpServer(
       if (snapshot === null) throw new ApiError(res.status, 'generic');
       return { snapshot, body };
     }
-    if (snapshot === null) throw failure(res.status, text);
-    const code = typeof body.error === 'string' ? body.error : 'generic';
-    const maxQuantity = typeof body.maxQuantity === 'string' ? BigInt(body.maxQuantity) : null;
-    throw new ApiError(res.status, code, snapshot, maxQuantity);
+    throw refusal(res.status, body, snapshot);
   }
 
   async function gameOf(token: string, slot: Slot, syncBase?: string | null): Promise<Snapshot> {

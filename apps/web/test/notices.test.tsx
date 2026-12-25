@@ -53,20 +53,27 @@ function start(server: MemoryServer) {
       </MarketProvider>
     </GameProvider>,
   );
-  return (message: unknown) => socket.onmessage?.({ data: JSON.stringify(message) });
+  return async (message: unknown) => {
+    // The page can show before the feed listens; a real socket cannot speak that early.
+    await waitFor(() => expect(socket.onmessage).not.toBeNull());
+    socket.onmessage?.({ data: JSON.stringify(message) });
+  };
 }
 
 describe('announcements', () => {
   it('lead the ticker while they run', async () => {
     const send = start(memoryServer());
     await screen.findByTestId('ticker');
-    send(SNAPSHOT);
+    await send(SNAPSHOT);
     expect(screen.queryAllByText(/^Duyuru: /)).toEqual([]);
-    send({ type: 'notices', announcements: [{ id: 1, text: 'Bakım 22.00', endsAtMs: 5_000 }] });
+    await send({
+      type: 'notices',
+      announcements: [{ id: 1, text: 'Bakım 22.00', endsAtMs: 5_000 }],
+    });
     await screen.findAllByText(/^Duyuru: /);
     expect(screen.getByTestId('ticker').textContent?.startsWith('Duyuru: Bakım 22.00')).toBe(true);
     // Time passes: the server's clock on the next snapshot is after the end.
-    send({
+    await send({
       ...SNAPSHOT,
       snapshot: {
         ...SNAPSHOT.snapshot,

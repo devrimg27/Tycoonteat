@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm';
 import { GIFT_LIMITS, SUPPORT_LIMITS, adCashReward, tl } from '@tycoon/economy';
 import { buildAdminApp } from '../src/admin/app';
 import { loadAdminConfig, loadConfig } from '../src/config';
-import { accounts, adRewards, adminLog, purchases } from '../src/db/schema';
+import { accounts, adRewards, adminLog, announcements, gifts, purchases } from '../src/db/schema';
 import { lastBackup } from '../src/admin/views';
 import {
   SEEN_EVERY_MS,
@@ -39,7 +39,12 @@ beforeAll(async () => {
     now: () => h.clock.now,
   });
 });
-afterAll(() => panel.close());
+afterAll(async () => {
+  // The other files share this database: their players must get no gift and no announcement.
+  await h.database.db.update(gifts).set({ endsAtMs: 0 });
+  await h.database.db.update(announcements).set({ endsAtMs: 0 });
+  await panel.close();
+});
 beforeEach(async () => {
   await h.redis.del('rl:admin');
   const res = await panel.inject({

@@ -435,3 +435,9 @@ tbody tr {
     padding: 12px;
   }
 }
+
+/* Headings scrolled to stay below the menu that sticks to the top on a phone. */
+h2,
+h3 {
+  scroll-margin-top: 56px;
+}
