@@ -1803,7 +1803,7 @@ cd apps/web && pnpm android:debug
 
 ## Part 23 — Collections, achievements and titles
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
