@@ -1482,6 +1482,7 @@ export const tr = {
       'Döviz, borsa ve ihaleler Türkiye’den yönetilir. Bu ülkede yalnızca konut piyasası var.',
     tasksClosed: 'Görevler, sezon, koleksiyon ve başarımlar Türkiye’deki ana oyununda.',
     storeTitle: 'Yeni ülke',
+    storeProvincesNote: 'Bir il paketi bu ülkede seçtiğin bir ili açar.',
     storeAbroad:
       'Güçlendirmeler, altın, reklamlar ve Sezon Kartı Türkiye’deki ana oyununa aittir. Buradan bu ülkenin illerini ve yeni ülke açabilirsin.',
     pack: 'Ülke paketi',

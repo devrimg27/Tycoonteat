@@ -1872,3 +1872,77 @@ pnpm -r typecheck && pnpm -r lint && pnpm -r test
 pnpm --filter @tycoon/web e2e
 cd apps/web && pnpm android:debug
 ```
+
+## Part 24 — Countries abroad: branches, maps and money transfers
+
+**Status:** waiting for approval
+
+**What was built**
+
+- **Data:** the provinces or states of the twelve largest economies outside Türkiye, each with its 3
+  to 5 most populous towns, and a map per country. Boundaries: Natural Earth. Towns: GeoNames
+  (CC BY 4.0), credited in the game.
+- **Economy** (`countries.ts`): currencies and rates, amounts in a country's money, the opening price
+  (ten real days of profit, at least ₺1 Mr, doubled per open country), the 3 % transfer charge, and a
+  market for a town from its population.
+- **Game-core** (`countries.ts`): every open country is a branch with its own game, empty cash box and
+  open capital; opening, store grant, transfers both ways, and branches in the company's net worth.
+  Money that backs loans cannot leave.
+- **Server:** branches in their own game slots, opening and transferring in one database transaction
+  at the live rate, the store product `country`, province packs abroad, branches in the rich list
+  (migration `0008_part24.sql`).
+- **Web:** the **Dünya** screen (list, map, opening with a confirmation, Para gönder), a strip that
+  names the country on screen, every screen in that country's money, the country pack in Mağaza and
+  "Yurt dışı şubeler" in the wealth card. Country maps load only when first shown.
+
+**Tests**
+
+| Package            | Result                               |
+| ------------------ | ------------------------------------ |
+| packages/economy   | 416 passed                           |
+| packages/game-core | 491 passed (+1 benchmark)            |
+| apps/server        | 121 passed (real PostgreSQL + Redis) |
+| apps/web unit      | 241 passed                           |
+| Playwright e2e     | 136 passed (68 tests × 2 sizes)      |
+
+- After the full browser run a few map and button styles changed; the country and geography browser
+  tests (10) were run again and passed.
+- The game-core benchmark failed once (62 ms) beside coverage measuring; alone it passed three times
+  out of three.
+- `countryBalance.test.ts` simulates a growing company: the first country takes at least about ten
+  days of play.
+
+**Coverage:**
+
+- packages/economy: 100 % statements, functions and lines; 99.89 % branches.
+- packages/game-core: 100 % statements, functions and lines; 99.28 % branches.
+
+**Screenshots** (`reports/part-24/`, `1280x720` and `844x390`, checked visually):
+
+- `dunya-*`, `dunya-ac-*`, `dunya-onay-*`, `arsalar-dunya-dugmesi-*`: the world and opening a country;
+- `ulke-<id>-*`: the map of each of the twelve countries;
+- `para-gonder-*`, `sirketim-subeler-*`, `dunya-abd-*`: transfers and branches in the net worth;
+- `abd-*`: every screen while playing in ABD;
+- `magaza-ulke-*`: the country pack.
+
+**Known limits**
+
+- Countries still play alike: price levels, investment rules, earthquake risk, insurance wording and
+  local rivals of each country come in Part 25. Until then plot owners abroad also have Turkish names.
+- Only the dollar and the euro move on their own; the other currencies follow the dollar.
+- GeoNames populations are from different years, so town and country totals are approximate.
+- A branch counts in the net worth as it stood when it was last played.
+- A company that only builds housing and stands still for a year pays just the lowest price (₺1 Mr).
+- Buying a country with real money needs the product `country` in the Play Console (docs/RELEASE.md);
+  the browser version shows only the price.
+- Advancing 30 real days with 5,000 units takes about 38 to 43 ms (limit 50 ms).
+
+**Commands**
+
+```
+pnpm install
+docker compose up -d db redis
+pnpm -r typecheck && pnpm -r lint && pnpm -r test
+pnpm --filter @tycoon/web e2e
+cd apps/web && pnpm android:debug
+```

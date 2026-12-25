@@ -285,6 +285,7 @@ describe('Dünya', () => {
     );
     visit('#/piyasa');
     expect(text('market-closed')).toBe(tr.world.marketClosed);
+    expect(screen.getByText(modelNote('it'))).toBeTruthy();
     visit('#/gorevler');
     expect(text('tasks-challenge')).toBe(tr.world.tasksClosed);
     visit('#/magaza');

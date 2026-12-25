@@ -5,7 +5,7 @@
  */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { CountryMap } from '../assets/map/types';
-import { districtPoints, provinceBox, type ProvinceStatus } from '../game/geo';
+import { districtPoints, provinceBox, type Box, type ProvinceStatus } from '../game/geo';
 
 export interface MapDistrict {
   id: string;
@@ -38,22 +38,29 @@ export interface ProvinceMapProps {
 /** Width in screen pixels assumed until the map has been measured (the Arsalar side column). */
 const DEFAULT_WIDTH = 300;
 
-/** The drawn width of an element in screen pixels, kept up to date as it resizes. */
-function useWidth(ref: React.RefObject<Element | null>): number {
-  const [width, setWidth] = useState(DEFAULT_WIDTH);
+/** The drawn size of an element in screen pixels, kept up to date as it resizes. */
+function useSize(ref: React.RefObject<Element | null>): { width: number; height: number } {
+  const [size, setSize] = useState({ width: DEFAULT_WIDTH, height: Infinity });
   useLayoutEffect(() => {
     const el = ref.current;
     if (el === null || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
-      const w = el.getBoundingClientRect().width;
-      if (w > 0) setWidth(w);
+      const { width, height } = el.getBoundingClientRect();
+      if (width > 0 && height > 0) setSize({ width, height });
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
   }, [ref]);
-  return width;
+  return size;
+}
+
+/** Keeps a label of `text` inside the map: which end it hangs from when it is near an edge. */
+function anchorAt(x: number, text: string, box: Box, px: number): 'start' | 'middle' | 'end' {
+  const half = text.length * 3.6 * px;
+  if (x + half > box.x + box.width) return 'end';
+  return x - half < box.x ? 'start' : 'middle';
 }
 
 function onEnter(event: KeyboardEvent, action: () => void) {
@@ -80,7 +87,8 @@ export function ProvinceMap({
   const scale = box.width / map.viewBox.width;
   const svg = useRef<SVGSVGElement>(null);
   /** Map units per screen pixel: markers and labels keep their size on screen at any zoom. */
-  const px = box.width / useWidth(svg);
+  const size = useSize(svg);
+  const px = Math.max(box.width / size.width, box.height / size.height);
   const byId = new Map(districts.map((d) => [d.id, d]));
   // Busy and selected markers last, so they are drawn (and tapped) above their neighbours.
   const rank = (id: string) => {
@@ -127,10 +135,16 @@ export function ProvinceMap({
         const state = status[id] ?? 'locked';
         const selected = selectedProvince === id;
         const dimmed = focus !== null && focus !== id;
+        // Island groups in an inset are too small to see by their fill alone.
+        const islands =
+          focus === null &&
+          map.insets.some(
+            ([x = 0, y = 0, w = 0, h = 0]) => lx > x && lx < x + w && ly > y && ly < y + h,
+          );
         return (
           <g
             key={id}
-            className={`map-province ${state}${selected ? ' selected' : ''}${dimmed ? ' dimmed' : ''}${onSelectProvince ? ' clickable' : ''}`}
+            className={`map-province ${state}${selected ? ' selected' : ''}${dimmed ? ' dimmed' : ''}${islands ? ' islands' : ''}${onSelectProvince ? ' clickable' : ''}`}
             role={onSelectProvince && !dimmed ? 'button' : undefined}
             tabIndex={onSelectProvince && !dimmed ? 0 : undefined}
             aria-label={onSelectProvince && !dimmed ? names[id] : undefined}
@@ -139,7 +153,7 @@ export function ProvinceMap({
             onKeyDown={(event) => onEnter(event, () => onSelectProvince?.(id))}
             data-province={id}
           >
-            <path d={path} strokeWidth={0.6 * scale} />
+            <path d={path} strokeWidth={islands ? 1.5 * px : 0.6 * scale} />
             {focus === null && state !== 'locked' && (
               <circle cx={lx} cy={ly} r={3 * px} strokeWidth={px} className="map-province-dot" />
             )}
@@ -173,7 +187,12 @@ export function ProvinceMap({
               />
             )}
             {(selected || busy) && (
-              <text y={-r - 3 * px} fontSize={13 * px} className="map-district-label">
+              <text
+                y={-r - 3 * px}
+                fontSize={13 * px}
+                className="map-district-label"
+                style={{ textAnchor: anchorAt(p.x, d.name, box, px) }}
+              >
                 {d.name}
               </text>
             )}
@@ -191,6 +210,7 @@ export function ProvinceMap({
               fontSize={12 * px}
               strokeWidth={3 * px}
               className="map-province-label"
+              style={{ textAnchor: anchorAt(lx, names[id] ?? '', box, px) }}
               aria-hidden="true"
             >
               {names[id]}

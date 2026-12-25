@@ -1496,7 +1496,8 @@ td.bad,
   max-width: 190px;
 }
 
-.province-card .province-actions {
+.province-card .province-actions,
+.country-card .province-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -2941,7 +2942,31 @@ td.bad,
 }
 
 .world-link {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  text-decoration: none;
   white-space: nowrap;
+}
+
+.province-actions a.button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  background: rgb(255 246 234 / 6%);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.holding-confirm .row-actions button:not(.primary) {
+  padding: 8px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  background: rgb(255 246 234 / 6%);
+  color: var(--ink);
 }
 
 .world-layout {
@@ -2970,6 +2995,10 @@ td.bad,
   align-items: center;
   width: 100%;
   padding: 6px 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  background: var(--glass);
+  color: var(--ink);
   text-align: left;
 }
 
@@ -3012,4 +3041,59 @@ td.bad,
 
 .country-pack {
   max-width: 420px;
+}
+
+.transfer-card .field,
+.country-pack .field,
+.province-pack .field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.transfer-card .field input {
+  flex: 0 1 220px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  background: #1a120c;
+  color: var(--ink);
+  font: inherit;
+}
+
+.transfer-card .chips {
+  align-items: center;
+  margin: 8px 0;
+}
+
+.country-card h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-height: 480px) {
+  .world-layout {
+    grid-template-columns: 172px minmax(0, 1fr);
+  }
+
+  .country-map .province-map {
+    max-height: 210px;
+  }
+
+  .map-head {
+    flex-wrap: wrap;
+  }
+
+  .map-head select {
+    flex: 1 0 100%;
+    order: 1;
+  }
+}
+
+.map-province.islands path {
+  stroke: #b08a5c;
+  stroke-linejoin: round;
 }

@@ -119,6 +119,9 @@ unacknowledged, and Google refunds it after three days.
    province. The app sends the chosen province with a province pack (`target` in
    `POST /api/store/purchase`); the server refuses a province of another size (`BAD_TARGET`), a
    province already open (`ALREADY_OWNED`), and a region with every province open.
+   Also create `country` (₺29,99), one country of the player's choice, consumed after the grant in
+   the same way; its `target` is the country's id (for example `jp`). A province pack bought while a
+   country abroad is on screen opens a province of that country.
 3. Create a Google Cloud service account, enable the Google Play Android Developer API, and in
    Play Console → Users and permissions invite the service account with "View financial data"
    and "Manage orders and subscriptions".

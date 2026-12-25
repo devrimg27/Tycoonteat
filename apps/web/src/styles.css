@@ -1244,7 +1244,7 @@ td .tag:first-child {
 
 .bars li {
   display: grid;
-  grid-template-columns: 70px minmax(0, 1fr) 76px;
+  grid-template-columns: 92px minmax(0, 1fr) 76px;
   align-items: center;
   gap: 6px;
 }
@@ -1911,7 +1911,7 @@ td .dot {
 
 .score strong {
   font-size: 28px;
-  color: var(--navy-2);
+  color: var(--gold);
   font-variant-numeric: tabular-nums;
 }
 

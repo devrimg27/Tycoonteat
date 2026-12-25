@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { UNIT_TYPES } from '@tycoon/economy';
+import { HOME_COUNTRY, UNIT_TYPES } from '@tycoon/economy';
 import { ExchangeView } from '../components/ExchangeView';
 import { Icon } from '../components/Icon';
 import { StocksView } from '../components/StocksView';
@@ -37,8 +37,7 @@ export function marketTab(hash: string): MarketTab {
   return 'exchange';
 }
 
-/** Tabs that trade on the shared market: closed in a challenge game, whose market is frozen, and
- * abroad, where the main game's holdings are not. */
+/** Tabs that trade on the shared market: closed in a challenge game, whose market is frozen. */
 const SHARED_TABS: readonly MarketTab[] = ['exchange', 'stocks', 'tenders'];
 
 function useMarketTab() {
@@ -55,7 +54,9 @@ export function MarketScreen() {
   const { state, slot } = useGame();
   const { snapshot } = useMarket();
   const tab = useMarketTab();
-  const closed = slot !== 'main' && SHARED_TABS.includes(tab);
+  // Abroad there is only the housing market: the shared ones trade from the main game.
+  const abroad = state.country !== HOME_COUNTRY;
+  const closed = slot === 'challenge' && SHARED_TABS.includes(tab);
   const usd = snapshot?.prices.usd_try ?? state.market.usd_try;
   return (
     <section className="screen" aria-labelledby="market-title">
@@ -66,23 +67,29 @@ export function MarketScreen() {
           {tr.market.rate}: <strong data-testid="head-rate">{formatQuote('usd_try', usd)}</strong>
         </p>
       </div>
-      <nav className="chips tabs" aria-label={tr.market.title}>
-        {(['exchange', 'stocks', 'tenders', 'housing'] as const).map((id) => (
-          <a
-            key={id}
-            href={MARKET_TABS[id]}
-            className={`chip${tab === id ? ' active' : ''}`}
-            aria-current={tab === id ? 'page' : undefined}
-          >
-            {tr.market.tabs[id]}
-          </a>
-        ))}
-      </nav>
+      {abroad ? (
+        <p className="notice" data-testid="market-closed">
+          {tr.world.marketClosed}
+        </p>
+      ) : (
+        <nav className="chips tabs" aria-label={tr.market.title}>
+          {(['exchange', 'stocks', 'tenders', 'housing'] as const).map((id) => (
+            <a
+              key={id}
+              href={MARKET_TABS[id]}
+              className={`chip${tab === id ? ' active' : ''}`}
+              aria-current={tab === id ? 'page' : undefined}
+            >
+              {tr.market.tabs[id]}
+            </a>
+          ))}
+        </nav>
+      )}
       {closed ? (
         <p className="notice" data-testid="market-closed">
-          {slot === 'challenge' ? tr.challenge.marketClosed : tr.world.marketClosed}
+          {tr.challenge.marketClosed}
         </p>
-      ) : tab === 'housing' ? (
+      ) : abroad || tab === 'housing' ? (
         <HousingView />
       ) : tab === 'stocks' ? (
         <StocksView />

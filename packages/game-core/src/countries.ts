@@ -126,6 +126,8 @@ export function newBranch(
   const seen: Milestone = { atMs: 0, seen: true };
   return {
     ...newGame({ ...options, country, startCash: 0n }),
+    // The welcome speaks of the starting capital; a branch has none.
+    inbox: [],
     // The first-project, first-building and first-million cards are the main game's.
     milestones: Object.fromEntries(MILESTONE_KINDS.map((k) => [k, seen])) as Record<
       MilestoneKind,

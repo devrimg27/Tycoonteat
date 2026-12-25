@@ -121,6 +121,34 @@ The company works in all of Türkiye: 81 provinces and their 973 districts, with
   into its districts. Şehrim, Yönetim and Piyasa → Konut pick districts of open provinces.
 - **District development** (Part 17), see below.
 
+## Countries abroad (Dünya)
+
+The company can open branches in the twelve largest economies outside Türkiye: ABD, Çin, Almanya,
+Japonya, Hindistan, İngiltere, Fransa, İtalya, Kanada, Brezilya, Rusya and İspanya.
+
+- **Places:** every province or state of a country, each with its 3 to 5 most populous towns.
+  Boundaries: Natural Earth (public domain). Towns and populations: GeoNames (CC BY 4.0). Both are
+  credited at the foot of the Dünya screen. Town markets are modelled from population, not from
+  real listings.
+- **Opening a country:**
+  - in game: ten real days (14.400 game days) of the company's average daily operating profit over
+    the last 12 game months, at least ₺1 Mr, doubled for every country already open, and 65 %
+    reputation;
+  - in the store: a country pack, ₺29,99, no reputation needed.
+- **What opens:** the province of the capital. The others open one by one, with game money or a
+  province pack, as in Türkiye.
+- **Own cash box:** a branch starts with no money and keeps its books in its own currency. Money is
+  sent both ways at the rate of that moment, less a 3 % bank charge, at least ₺10.000. Money that
+  backs the sender's bank loans cannot leave.
+- **Rates:** the dollar and the euro are the ones of the shared market; pound, yuan, yen, rupee,
+  Canadian dollar, real and rouble stand at a fixed cross to the live dollar.
+- **One company, one net worth:** the rich list and the wealth card count every branch in lira, as
+  it stood when it was last played.
+- **Played one at a time:** a green strip names the country on screen. Time runs in all of them.
+- **Only in Türkiye:** boosts, gold, ads, tasks, season, collections, achievements, holding, and
+  trading in currencies, commodities, shares and tenders. Investments tied to Turkish provinces are
+  not built abroad.
+
 ## District development and rents
 
 - **Points develop a district** (game design numbers, not statistics):
@@ -363,6 +391,7 @@ against other players in a shared market. One game day is one real minute.
 - **Gold (Altın):** bought in packs (80, 450, 1000, 2800) and earned in game (20 for each
   milestone card). Spent only on pulling a site's finish closer, one gold per game day.
 - **Starter pack** (₺29,99, once): 150 gold and a one-hour Patron.
+- **Country pack** (₺29,99): opens one country with its capital; its cash box starts empty.
 - **Rewarded ads, opt-in only:** a cash ad pays 0.3 % of net worth (₺250 000 to ₺50 M), up to
   8 a day; 8 Patron ads in a week (cash ads do not count) give a one-hour Patron, once a week.
   Paid by the server on the ad network's signed callback, never on the device's word.

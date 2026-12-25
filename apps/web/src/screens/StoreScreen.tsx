@@ -141,7 +141,9 @@ function ProvincePacks({
   return (
     <>
       <h2 className="section-title">{tr.geo.storeProvinces}</h2>
-      <p className="muted small">{tr.geo.storeProvincesNote}</p>
+      <p className="muted small">
+        {state.country === HOME_COUNTRY ? tr.geo.storeProvincesNote : tr.world.storeProvincesNote}
+      </p>
       <div className="card-grid three">
         {PROVINCE_SIZES.map((size) => {
           const id = provinceProductId(size);

@@ -94,8 +94,7 @@ test('Dünya: a country is opened, funded and played in its own money', async ({
   for (const [name, hash] of [
     ['abd-sehrim', '#/sehrim'],
     ['abd-projeler', '#/projeler'],
-    ['abd-piyasa', '#/piyasa/konut'],
-    ['abd-borsa', '#/piyasa/borsa'],
+    ['abd-piyasa', '#/piyasa'],
     ['abd-sirket', '#/sirketim'],
     ['abd-finans', '#/sirketim/finans'],
     ['abd-yatirim', '#/sirketim/yatirimlar'],
@@ -106,7 +105,10 @@ test('Dünya: a country is opened, funded and played in its own money', async ({
     await page.waitForTimeout(name === 'abd-sehrim' ? 2_500 : 200);
     await shot(name);
   }
-  await page.goto('/#/magaza/ulke/jp');
+  await page.goto('/#/dunya');
+  await page.getByTestId('pick-jp').click();
+  await page.getByTestId('buy-country').click();
+  await expect(page.getByLabel('Açılacak ülke')).toHaveValue('jp');
   await page.getByTestId('pack-country').scrollIntoViewIfNeeded();
   await shot('magaza-ulke');
 
@@ -126,6 +128,7 @@ test('Dünya: every country shows its map', async ({ page }, info) => {
     const card = page.getByTestId(`country-${country}`);
     await expect(card.locator('.map-province').first()).toBeVisible();
     await expect(card.locator('.map-province.start')).toHaveCount(1);
+    await page.waitForTimeout(150);
     await card.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${OUT}/ulke-${country}-${size(info.project.name)}.png` });
   }
