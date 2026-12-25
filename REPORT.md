@@ -1875,7 +1875,7 @@ cd apps/web && pnpm android:debug
 
 ## Part 24 — Countries abroad: branches, maps and money transfers
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
