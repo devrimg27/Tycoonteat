@@ -2239,15 +2239,19 @@ golden-hour backdrop, larger zoom buttons, the glow on district cards and the fi
 
 **Tests**
 
-| Package            | Result                                           |
-| ------------------ | ------------------------------------------------ |
-| packages/economy   | 449 passed                                       |
-| packages/game-core | 535 passed (+1 benchmark, see the limits)        |
-| apps/server        | 149 passed (real PostgreSQL + Redis)             |
-| apps/web unit      | 301 passed                                       |
-| apps/web browser   | full run still going; the 10 update tests passed |
+| Package            | Result                                                |
+| ------------------ | ----------------------------------------------------- |
+| packages/economy   | 449 passed                                            |
+| packages/game-core | 535 passed (+1 benchmark, see the limits)             |
+| apps/server        | 149 passed (real PostgreSQL + Redis)                  |
+| apps/web unit      | 301 passed                                            |
+| apps/web browser   | 160 run: 158 passed, 2 fixed and passed again (below) |
 
 **Coverage:** economy and game-core 100 % lines.
+
+The two were one sales test at both sizes: on some days the daily task is to sell, and the season then
+pays ₺500.000 the test did not count. The game was right; the test now reads that reward from the
+books. The full run was not repeated after this change to the test, only the sales specs.
 
 The browser tests run the app as built for a phone, on its own origin, against the real API, with
 updates packed and signed by the real program; only Android's side of the plugins is played by the

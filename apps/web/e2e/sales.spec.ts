@@ -130,11 +130,13 @@ test('new game → buy plot → design → build → sell all → profit matches
   const extras = done.projects[project.id]!.siteEvents.reduce((sum, e) => sum + e.extraCost, 0n);
   const receivable = Object.values(done.units).some((u) => u.sale?.payments.some((p) => !p.paid));
   expect(receivable).toBe(false);
-  const profit = done.cash - START_CASH;
+  // The real day's task may be to sell: the season then pays a reward beside the sales.
+  const reward = done.ledger.total.season_reward ?? 0n;
+  const profit = done.cash - START_CASH - reward;
   expect(profit).toBeGreaterThan(0n);
   expect(profit).toBe(expected.profit - extras);
   await expect(page.getByTestId('cash')).toHaveText(
-    formatTL(START_CASH + expected.profit - extras),
+    formatTL(START_CASH + expected.profit - extras + reward),
   );
 });
 
