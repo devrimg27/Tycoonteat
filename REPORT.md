@@ -2015,7 +2015,7 @@ cd apps/web && pnpm android:debug
 
 ## Part 26 — The waste business (Atık işi)
 
-**Status:** waiting for approval
+**Status:** approved
 
 **What was built**
 
