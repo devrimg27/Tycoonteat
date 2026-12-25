@@ -2148,7 +2148,7 @@ sh sunucu/paketle.sh             # → EnZenginler-Sunucu.zip
 
 ## Part 28 — Admin panel
 
-**Status:** waiting for approval
+**Status:** approved
 
 **Built**
 
