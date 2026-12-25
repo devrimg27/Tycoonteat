@@ -45,6 +45,7 @@ import {
   type UnitType,
   eventBuildCost,
   brandedRent,
+  collectionBonus,
   researchedBuildCost,
   researchedDefectChance,
   researchedDuration,
@@ -215,6 +216,7 @@ function costInput(state: GameState, plot: Plot, input: StartProjectInput) {
       researchedBuildCost(
         eventBuildCost(baseCostPerM2(state), currentEvent(state)),
         state.research.levels,
+        collectionBonus(state.collections.sets).cost,
       ),
     ),
     quality: input.quality,
@@ -541,6 +543,7 @@ export function rentQuote(state: GameState, unit: Unit, premiumBp: number): Rent
     monthlyRent(unitValue(state, unit, false), rentYieldBp(unit.type)),
     state.research.levels,
     state.holding.stars,
+    collectionBonus(state.collections.sets).rent,
   );
   const asked = askedRent(marketRent, premiumBp);
   const occupancy = occupancyBp(premiumBp, level);

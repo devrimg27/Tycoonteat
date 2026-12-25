@@ -1951,6 +1951,19 @@ export const COSMETIC_IDS = [
   'title_architect',
   'title_star',
   'title_skyline',
+  'frame_atlas',
+  'frame_collector',
+  'title_mason',
+  'title_seller',
+  'title_landlord',
+  'title_surveyor',
+  'title_industrialist',
+  'title_beautifier',
+  'title_punctual',
+  'title_magnate',
+  'title_national',
+  'title_curator',
+  'title_chairman',
 ] as const;
 
 /**
@@ -1992,6 +2005,98 @@ export const COSMETIC_GOLD_PRICES = {
   title_builder: 100,
   title_tycoon: 400,
 } as const satisfies Partial<Record<(typeof COSMETIC_IDS)[number], number>>;
+
+/** The landmark cards of each region, in the order building work there earns them. */
+export const LANDMARKS = {
+  marmara: ['galata_tower', 'maidens_tower', 'green_tomb', 'canakkale_bridge', 'selimiye'],
+  ege: ['izmir_clock_tower', 'bodrum_castle', 'pergamon', 'pamukkale', 'ephesus'],
+  akdeniz: ['stone_bridge', 'red_tower', 'maidens_castle', 'side_temple', 'aspendos'],
+  'ic-anadolu': ['ankara_castle', 'gok_medrese', 'mevlana', 'goreme', 'anitkabir'],
+  karadeniz: ['sinop_castle', 'uzungol', 'amasya_houses', 'safranbolu', 'sumela'],
+  'dogu-anadolu': ['twin_minaret', 'van_castle', 'akdamar', 'ani', 'ishak_pasha'],
+  'guneydogu-anadolu': ['zeugma', 'mardin_houses', 'diyarbakir_walls', 'nemrut', 'gobekli_tepe'],
+} as const satisfies Record<(typeof REGIONS)[number], readonly string[]>;
+
+/** Luxury goods by set, with their prices (kuruş). They are bought with game money only. */
+export const LUXURIES = {
+  cars: {
+    car_roadster: 500_000_000n,
+    car_coupe: 1_200_000_000n,
+    car_limousine: 2_500_000_000n,
+    car_racer: 6_000_000_000n,
+  },
+  paintings: {
+    painting_harbour: 1_000_000_000n,
+    painting_portrait: 3_000_000_000n,
+    painting_miniature: 8_000_000_000n,
+    painting_bosphorus: 20_000_000_000n,
+  },
+  yachts: {
+    yacht_gulet: 5_000_000_000n,
+    yacht_sail: 15_000_000_000n,
+    yacht_motor: 40_000_000_000n,
+    yacht_mega: 120_000_000_000n,
+  },
+  mansions: {
+    mansion_stone: 10_000_000_000n,
+    mansion_palace: 40_000_000_000n,
+    mansion_island: 100_000_000_000n,
+    mansion_yali: 300_000_000_000n,
+  },
+} as const;
+
+/** What a set's bonus changes: sale income, rent of new leases or the cost of new projects. */
+export const COLLECTIONS = {
+  /** Work finished in a region (projects, contracts, facilities) that earns its 1st … 5th card. */
+  cardBuilds: [1, 3, 6, 10, 15] as const,
+  /** Effect of each set. */
+  effects: {
+    marmara: 'sale',
+    ege: 'rent',
+    akdeniz: 'rent',
+    'ic-anadolu': 'cost',
+    karadeniz: 'cost',
+    'dogu-anadolu': 'cost',
+    'guneydogu-anadolu': 'sale',
+    cars: 'sale',
+    paintings: 'rent',
+    yachts: 'sale',
+    mansions: 'rent',
+  },
+  /** Bonus of a set, and how many sets give one: the first claimed, so all sets give at most 5 %. */
+  setBp: 100,
+  bonusSets: 5,
+  /** Gold of a set, and of a set past the bonus limit. */
+  gold: 20,
+  extraGold: 40,
+  /** Frame of the first landmark set and of the first luxury set. */
+  landmarkFrame: 'frame_atlas',
+  luxuryFrame: 'frame_collector',
+} as const;
+
+/**
+ * Achievements: the targets of the bronze, silver and gold tier, and the title the silver tier
+ * gives. `wealth` counts net worth in millions of TL; every other target is a count.
+ */
+export const ACHIEVEMENTS = {
+  builder: { targets: [5, 25, 100], title: 'title_mason' },
+  seller: { targets: [50, 500, 3_000], title: 'title_seller' },
+  landlord: { targets: [20, 150, 800], title: 'title_landlord' },
+  land: { targets: [10, 50, 200], title: 'title_surveyor' },
+  investor: { targets: [2, 8, 20], title: 'title_industrialist' },
+  beautifier: { targets: [3, 12, 40], title: 'title_beautifier' },
+  punctual: { targets: [3, 15, 50], title: 'title_punctual' },
+  wealth: { targets: [100, 10_000, 1_000_000], title: 'title_magnate' },
+  explorer: { targets: [3, 12, 40], title: 'title_national' },
+  collector: { targets: [1, 4, 9], title: 'title_curator' },
+  holding: { targets: [1, 3, 7], title: 'title_chairman' },
+} as const satisfies Record<
+  string,
+  { targets: readonly [number, number, number]; title: (typeof COSMETIC_IDS)[number] }
+>;
+
+/** Gold of an achievement's bronze, silver and gold tier. */
+export const ACHIEVEMENT_GOLD = [5, 10, 25] as const;
 
 /** Branches of the Ar-Ge (R&D) tree. */
 export const RESEARCH_IDS = [

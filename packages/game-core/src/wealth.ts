@@ -1,5 +1,5 @@
 /** Net worth and the rich list. */
-import { BP_ONE, loanInterest } from '@tycoon/economy';
+import { BP_ONE, loanInterest, luxuriesValue } from '@tycoon/economy';
 import { marketDistrict } from './development';
 import { unitValueWith } from './market';
 import { receivables } from './selectors';
@@ -43,6 +43,8 @@ export interface NetWorth {
   contracts: bigint;
   /** Big investments (built or being built) at what they cost to build. */
   facilities: bigint;
+  /** Luxury goods at what they cost. */
+  luxuries: bigint;
   /** Bank loans with the interest accrued so far. */
   debt: bigint;
   total: bigint;
@@ -50,7 +52,7 @@ export interface NetWorth {
 
 /**
  * Net worth: cash + receivables + land + work in progress + finished stock + market holdings +
- * shares + tender work in progress + facilities − debt. A listed or sold unit
+ * shares + tender work in progress + facilities + luxury goods − debt. A listed or sold unit
  * is counted only through its payments, never twice.
  */
 export function netWorth(state: GameState): NetWorth {
@@ -100,6 +102,7 @@ export function netWorth(state: GameState): NetWorth {
   const stock = sharesValue(state);
   const work = contractsInProgress(state);
   const facilities = facilitiesValue(state);
+  const luxuries = luxuriesValue(state.collections.luxuries);
   return {
     cash: state.cash,
     receivables: owed,
@@ -110,9 +113,20 @@ export function netWorth(state: GameState): NetWorth {
     shares: stock,
     contracts: work,
     facilities,
+    luxuries,
     debt,
     total:
-      state.cash + owed + land + construction + units + held + stock + work + facilities - debt,
+      state.cash +
+      owed +
+      land +
+      construction +
+      units +
+      held +
+      stock +
+      work +
+      facilities +
+      luxuries -
+      debt,
   };
 }
 

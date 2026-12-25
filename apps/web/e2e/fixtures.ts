@@ -156,6 +156,8 @@ export async function clock(body: {
   grant?: { companyName: string; products: string[] };
   /** Sets the on-time public work record of the companies with this name (test hook). */
   stateRecord?: { companyName: string; onTime: number };
+  /** Reaches the first daily and weekly task of the companies with this name (test hook). */
+  workOnTasks?: string;
 }): Promise<{ offsetMs: number; nowMs: number }> {
   const res = await fetch(CLOCK_URL, { method: 'POST', body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`clock control failed: ${res.status}`);

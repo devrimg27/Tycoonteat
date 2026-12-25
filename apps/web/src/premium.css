@@ -2680,3 +2680,208 @@ td.bad,
   margin: 0;
   color: var(--good, #6fcf97);
 }
+
+/* Koleksiyon and Başarımlar (Part 23) */
+.frame-frame_atlas {
+  background: conic-gradient(from 200deg, #d6fff5, #2fa394, #c98a00, #ffe9a8, #d6fff5) !important;
+}
+.frame-frame_collector {
+  background: conic-gradient(from 200deg, #ffe9a8, #8c2f39, #ffc83a, #54202a, #ffe9a8) !important;
+  box-shadow: 0 0 14px rgb(255 200 58 / 50%) !important;
+}
+.tab-count {
+  display: inline-block;
+  min-width: 16px;
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--terracotta);
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+.collection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.collection > h2 {
+  margin: 6px 0 0;
+  font-size: 1.1rem;
+}
+.collection p {
+  margin: 0;
+}
+.collection-bonus .mini-stats {
+  margin: 8px 0;
+}
+.collection-bonus dd.good {
+  color: var(--green);
+}
+.set-grid,
+.achievements {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 10px;
+}
+.achievements {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.set-card,
+.achievement {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+.set-card.claimed,
+.achievement.ready {
+  border-color: rgb(255 200 58 / 55%);
+}
+.set-card h3,
+.achievement h3,
+.achievement p {
+  margin: 0;
+}
+.set-card h3,
+.achievement h3 {
+  font-size: 1rem;
+}
+.collection-cards,
+.collection-goods {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collection-cards {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.collection-goods {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.collection-cards li,
+.collection-goods li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.collection-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+}
+.earned > .collection-art {
+  border-color: var(--gold);
+}
+.collection-cards .locked > .collection-art {
+  filter: grayscale(1) brightness(0.62);
+}
+.collection-name {
+  font-size: 11px;
+  line-height: 1.2;
+}
+.collection-at {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 60%);
+  font-size: 10.5px;
+  line-height: 16px;
+}
+.collection-goods button {
+  width: 100%;
+  margin-top: auto;
+  padding: 5px 2px;
+  font-size: 12px;
+}
+.collection-goods .tag {
+  margin: auto 0 0;
+}
+.set-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+}
+.set-foot button,
+.set-foot .tag {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.ach-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+.ach-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ach-progress .task-bar {
+  flex: 1;
+}
+.look-title-chip.locked {
+  background: rgb(255 255 255 / 7%);
+  color: var(--muted);
+}
+.achievement .look-title-chip {
+  display: inline-block;
+  margin-top: 4px;
+}
+.ach-medals {
+  display: inline-flex;
+  gap: 4px;
+}
+.ach-medal {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgb(0 0 0 / 35%);
+  border-radius: 50%;
+}
+.ach-medal-bronze {
+  background: linear-gradient(135deg, #f3c29a, #8d4f22);
+}
+.ach-medal-silver {
+  background: linear-gradient(135deg, #fff, #8b9097);
+}
+.ach-medal-gold {
+  background: linear-gradient(135deg, #fff1b0, #d18f00);
+}
+.ach-medal.empty {
+  opacity: 0.22;
+}
+
+.set-foot button:not(.primary),
+.collection-goods button:not(.primary) {
+  border: 1px solid rgb(255 200 58 / 45%);
+  border-radius: 8px;
+  background: rgb(255 200 58 / 12%);
+  color: var(--gold);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+.set-foot button:not(.primary) {
+  padding: 6px 12px;
+}
+.set-foot button:not(.primary):disabled,
+.collection-goods button:not(.primary):disabled {
+  border-color: var(--line);
+  background: rgb(0 0 0 / 20%);
+  color: var(--muted);
+  opacity: 0.75;
+}

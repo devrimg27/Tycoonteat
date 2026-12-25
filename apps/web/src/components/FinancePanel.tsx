@@ -60,6 +60,7 @@ function BalanceSheetCard() {
     [tr.company.holdings, sheet.assets.holdings],
     [tr.company.shares, sheet.assets.shares],
     [tr.company.facilities, sheet.assets.facilities],
+    [tr.company.luxuries, sheet.assets.luxuries],
   ] as const;
   return (
     <article className="card" data-testid="balance-sheet">

@@ -1,6 +1,7 @@
 /**
  * Görevler: today's, this week's and this weekend's tasks, the season track with its free and
  * Sezon Kartı rewards, and the looks (frames, titles) a company owns, wears or buys for gold.
+ * The Koleksiyon and Başarımlar tabs show the collection sets and the achievements.
  * Every figure comes from the game state; claiming and buying go to the server as intents.
  */
 import {
@@ -13,8 +14,11 @@ import {
   type CosmeticKind,
 } from '@tycoon/economy';
 import { netWorth, type GameState } from '@tycoon/game-core';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AchievementsPanel } from '../components/AchievementsPanel';
+import { CollectionPanel } from '../components/CollectionPanel';
 import { Icon } from '../components/Icon';
+import { claimableAchievements, claimableSets, lookSource } from '../game/collections';
 import { useGame } from '../game/GameContext';
 import { formatCount } from '../game/format';
 import {
@@ -25,6 +29,7 @@ import {
   seasonLeftMs,
   taskName,
   taskReward,
+  claimableTasks,
   taskRows,
   tierProgress,
   trackTiers,
@@ -244,7 +249,7 @@ function LookList({ kind, state }: { kind: CosmeticKind; state: GameState }) {
                 </button>
               )
             ) : price === null ? (
-              <span className="muted small">{tr.seasons.seasonOnly}</span>
+              <span className="muted small">{lookSource(id)}</span>
             ) : (
               <button
                 type="button"
@@ -262,8 +267,56 @@ function LookList({ kind, state }: { kind: CosmeticKind; state: GameState }) {
   );
 }
 
+/** Hash routes of the Görevler tabs. */
+export const TASK_TABS = {
+  tasks: '#/gorevler',
+  collection: '#/gorevler/koleksiyon',
+  achievements: '#/gorevler/basarimlar',
+} as const;
+
+export type TaskTab = keyof typeof TASK_TABS;
+
+export function taskTab(hash: string): TaskTab {
+  if (hash.startsWith(TASK_TABS.collection)) return 'collection';
+  if (hash.startsWith(TASK_TABS.achievements)) return 'achievements';
+  return 'tasks';
+}
+
+function Tabs({ tab, state }: { tab: TaskTab; state: GameState }) {
+  const ready: Record<TaskTab, number> = {
+    tasks: claimableTasks(state),
+    collection: claimableSets(state),
+    achievements: claimableAchievements(state),
+  };
+  return (
+    <nav className="chips tabs" aria-label={tr.seasons.title}>
+      {(['tasks', 'collection', 'achievements'] as const).map((id) => (
+        <a
+          key={id}
+          href={TASK_TABS[id]}
+          className={`chip${tab === id ? ' active' : ''}`}
+          aria-current={tab === id ? 'page' : undefined}
+        >
+          {tr.seasons.tabs[id]}
+          {ready[id] > 0 && (
+            <span className="tab-count" aria-label={tr.seasons.claimable(ready[id])}>
+              {ready[id]}
+            </span>
+          )}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 export function TasksScreen() {
   const { state } = useGame();
+  const [tab, setTab] = useState(() => taskTab(window.location.hash));
+  useEffect(() => {
+    const onHash = () => setTab(taskTab(window.location.hash));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const cash = useMemo(() => adCashReward(netWorth(state).total), [state]);
   const rows = taskRows(state);
   const renew = renewLeftMs(state);
@@ -277,10 +330,15 @@ export function TasksScreen() {
             : tr.seasons.subtitle}
         </p>
       </div>
+      {state.challenge === null && <Tabs tab={tab} state={state} />}
       {state.challenge !== null ? (
         <p className="notice info" role="note" data-testid="tasks-challenge">
           {tr.seasons.challenge}
         </p>
+      ) : tab === 'collection' ? (
+        <CollectionPanel />
+      ) : tab === 'achievements' ? (
+        <AchievementsPanel />
       ) : (
         <>
           <div className="card-grid two">

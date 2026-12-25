@@ -170,7 +170,8 @@ function Overview() {
     { label: tr.company.shares, value: worth.shares, color: '#c2417a' },
     { label: tr.company.contracts, value: worth.contracts, color: '#8a6d3b' },
     { label: tr.company.facilities, value: worth.facilities, color: '#3f8f5a' },
-    // Shares, contracts and facilities only once the company has any.
+    { label: tr.company.luxuries, value: worth.luxuries, color: '#e08a5b' },
+    // Shares, contracts, facilities and luxury goods only once the company has any.
   ].filter((p, i) => i < 6 || p.value > 0n);
   return (
     <div className="card-grid two">

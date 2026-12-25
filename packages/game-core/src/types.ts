@@ -4,7 +4,11 @@
  */
 import type {
   Amenity,
+  AchievementId,
   CosmeticId,
+  LuxuryId,
+  Region,
+  SetId,
   ResearchId,
   ResearchLevels,
   PropertyCycle,
@@ -327,6 +331,9 @@ export type InboxKind =
   | 'contract_done'
   | 'contract_late'
   | 'order_delayed'
+  | 'card_earned'
+  | 'set_done'
+  | 'achievement'
   | 'state_offer'
   | 'dividend'
   | 'tier_opened'
@@ -551,8 +558,23 @@ export interface GameState {
   stateWork: StateWork;
   /** Private clients' orders (see desk.ts). */
   desk: Desk;
+  /** Landmark cards, luxury goods and claimed sets (see collections.ts). */
+  collections: Collections;
+  /** Tiers claimed (0 to 3) of each achievement. */
+  achievements: Record<AchievementId, number>;
   /** Holding stars earned by starting the company over (see foundHolding). */
   holding: HoldingState;
+}
+
+/** What the company collected and the lifetime record behind it (kept through a holding reset). */
+export interface Collections {
+  /** Projects, contracts and facilities finished in each region: they earn its landmark cards. */
+  builds: Record<Region, number>;
+  /** Contracts and private jobs delivered on time. */
+  delivered: number;
+  luxuries: LuxuryId[];
+  /** Finished sets whose reward was claimed, in the order claimed. */
+  sets: SetId[];
 }
 
 /** The research running: one level of one branch, paid when it started. */

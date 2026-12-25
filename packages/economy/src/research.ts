@@ -63,9 +63,14 @@ export function researchEffectBp(id: ResearchId, level: number): number {
   return Math.min(level, RESEARCH.maxLevel) * RESEARCH.branches[id].bpPerLevel;
 }
 
-/** Construction cost per m² after Malzeme bilimi. */
-export function researchedBuildCost(costPerM2: Kurus, levels: ResearchLevels): Kurus {
-  return applyBp(costPerM2, BP_ONE - researchEffectBp('materials', levels.materials));
+/** Construction cost per m² after Malzeme bilimi and the collections' cost bonus. */
+export function researchedBuildCost(
+  costPerM2: Kurus,
+  levels: ResearchLevels,
+  collectionBp = 0,
+): Kurus {
+  const cut = researchEffectBp('materials', levels.materials) + collectionBp;
+  return applyBp(costPerM2, BP_ONE - cut);
 }
 
 /** Construction days after Yapım teknikleri (at least one). */
@@ -92,10 +97,16 @@ function assertStars(stars: number): void {
   if (stars > HOLDING.maxStars) throw new RangeError(`stars must be at most ${HOLDING.maxStars}`);
 }
 
-/** Market rent after Mülk yönetimi and the holding's stars. */
-export function brandedRent(rent: Kurus, levels: ResearchLevels, stars: number): Kurus {
+/** Market rent after Mülk yönetimi, the holding's stars and the collections' rent bonus. */
+export function brandedRent(
+  rent: Kurus,
+  levels: ResearchLevels,
+  stars: number,
+  collectionBp = 0,
+): Kurus {
   assertStars(stars);
-  const rise = researchEffectBp('property', levels.property) + stars * HOLDING.incomeBpPerStar;
+  const rise =
+    researchEffectBp('property', levels.property) + stars * HOLDING.incomeBpPerStar + collectionBp;
   return applyBp(rent, BP_ONE + rise);
 }
 
@@ -105,10 +116,18 @@ export function starredIncome(income: Kurus, stars: number): Kurus {
   return applyBp(income, BP_ONE + stars * HOLDING.incomeBpPerStar);
 }
 
-/** What a sale at `price` earns on top from Pazarlama and the holding's stars. */
-export function brandSaleBonus(price: Kurus, levels: ResearchLevels, stars: number): Kurus {
+/** What a sale at `price` earns on top from Pazarlama, the holding's stars and collections. */
+export function brandSaleBonus(
+  price: Kurus,
+  levels: ResearchLevels,
+  stars: number,
+  collectionBp = 0,
+): Kurus {
   assertStars(stars);
-  const rise = researchEffectBp('marketing', levels.marketing) + stars * HOLDING.salePriceBpPerStar;
+  const rise =
+    researchEffectBp('marketing', levels.marketing) +
+    stars * HOLDING.salePriceBpPerStar +
+    collectionBp;
   return divRound(price * BigInt(rise), BigInt(BP_ONE));
 }
 

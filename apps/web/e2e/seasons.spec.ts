@@ -5,14 +5,8 @@
  * progress made. Screenshots go to reports/part-18.
  */
 import { expect, test } from '@playwright/test';
-import {
-  addSeasonXp,
-  anchorRealClock,
-  countStat,
-  newGame,
-  type GameState,
-} from '@tycoon/game-core';
-import { claimableTasks } from '../src/game/seasons';
+import { addSeasonXp, anchorRealClock, newGame, type GameState } from '@tycoon/game-core';
+import { claimableRewards } from '../src/game/collections';
 import {
   clock,
   milestonesSeen,
@@ -28,30 +22,27 @@ function size(name: string): string {
   return name === 'desktop' ? '1280x720' : '844x390';
 }
 
-/** A company whose first daily and weekly tasks are reached, 12 tiers up. */
+/** A company 12 tiers up. */
 function busy(realMs: number): GameState {
-  let s = anchorRealClock(
+  const s = anchorRealClock(
     withCash(newGame({ seed: 18, companyName: 'Sezon Yapı' }), 5_000_000_000_00n),
     realMs,
   );
-  const [daily] = s.tasks.daily;
-  const [weekly, second] = s.tasks.weekly;
-  s = countStat(s, daily!.stat, daily!.target);
-  s = countStat(s, weekly!.stat, weekly!.target);
-  // Half way through the second weekly task.
-  s = countStat(s, second!.stat, Math.floor(second!.target / 2));
-  s = addSeasonXp(s, 12 * 150 + 60);
-  return milestonesSeen(s);
+  return milestonesSeen(addSeasonXp(s, 12 * 150 + 60));
 }
 
 test.use({ reducedMotion: 'reduce' });
 
 test('Görevler: claim tasks, see the event and the season track', async ({ page }, info) => {
   const now = Date.now();
-  const start = busy(now);
-  const ready = claimableTasks(start);
-  await openWithSave(page, start, now, '#/gorevler');
+  await openWithSave(page, busy(now), now, '#/gorevler');
+  await expect(page.getByTestId('claim-daily-0')).toBeDisabled();
+  // The record behind the tasks starts afresh on import: the test server does the work.
+  await clock({ workOnTasks: 'Sezon Yapı' });
+  await page.reload();
+  await expect(page.getByTestId('claim-daily-0')).toBeEnabled();
   await expect(page.getByRole('heading', { name: 'Görevler ve Sezon' })).toBeVisible();
+  const ready = claimableRewards(await savedState(page));
   await expect(page.getByTestId('tasks-ready')).toHaveText(String(ready));
   await expect(page.getByTestId('event-card')).toBeVisible();
   await expect(page.getByTestId('season-tier')).toHaveText('Seviye 12 / 30');

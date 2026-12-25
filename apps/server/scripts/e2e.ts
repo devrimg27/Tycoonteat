@@ -13,7 +13,7 @@ import { loadConfig } from '../src/config';
 import { connectDb } from '../src/db/client';
 import { games, stockCompanies } from '../src/db/schema';
 import { MAIN, advanced, lockGame, readShared, store } from '../src/games';
-import { grantProduct } from '@tycoon/game-core';
+import { countStat, grantProduct, type GameState } from '@tycoon/game-core';
 import { startServer } from '../src/server';
 import { fairNow } from '../src/stocks';
 
@@ -76,11 +76,8 @@ async function grant(companyName: string, products: string[]): Promise<void> {
   }
 }
 
-/**
- * Sets the state's record of on-time public work for companies named `companyName`, as delivering
- * that many contracts would (a browser test cannot wait out years of public work).
- */
-async function stateRecord(companyName: string, onTime: number): Promise<void> {
+/** Changes the main games of companies named `companyName` directly in the database. */
+async function change(companyName: string, edit: (state: GameState) => GameState): Promise<void> {
   const rows = await db
     .select({ accountId: games.accountId })
     .from(games)
@@ -89,22 +86,35 @@ async function stateRecord(companyName: string, onTime: number): Promise<void> {
     await db.transaction(async (tx) => {
       const row = await lockGame(tx, accountId, MAIN);
       const state = advanced(row, now(), await readShared(tx));
-      await store(
-        tx,
-        accountId,
-        { ...state, stateWork: { ...state.stateWork, onTime } },
-        row.version,
-        now(),
-      );
+      await store(tx, accountId, edit(state), row.version, now());
     });
   }
 }
+
+/**
+ * Sets the state's record of on-time public work, as delivering that many contracts would (a
+ * browser test cannot wait out years of public work).
+ */
+const stateRecord = (companyName: string, onTime: number) =>
+  change(companyName, (s) => ({ ...s, stateWork: { ...s.stateWork, onTime } }));
+
+/** Does the work of the first daily and weekly task and half that of the second weekly one. */
+const workOnTasks = (companyName: string) =>
+  change(companyName, (s) => {
+    const [daily] = s.tasks.daily;
+    const [weekly, second] = s.tasks.weekly;
+    if (!daily || !weekly || !second) throw new Error('no tasks were given');
+    let next = countStat(s, daily.stat, daily.target);
+    next = countStat(next, weekly.stat, weekly.target);
+    return countStat(next, second.stat, Math.floor(second.target / 2));
+  });
 
 // POST /clock {"addMs": n} moves the clock forward; {"offsetMs": 0} resets it;
 // {"settleStocks": true} puts the stock prices back at fair value (so a test can build a
 // controlling stake without waiting for the price to revert between orders);
 // {"grant": {"companyName": "...", "products": ["gold_80"]}} grants store products;
-// {"stateRecord": {"companyName": "...", "onTime": n}} sets the on-time public work record.
+// {"stateRecord": {"companyName": "...", "onTime": n}} sets the on-time public work record;
+// {"workOnTasks": "company name"} reaches its first daily and weekly task.
 createServer((req, res) => {
   let body = '';
   req.on('data', (chunk: Buffer) => (body += chunk.toString()));
@@ -116,6 +126,7 @@ createServer((req, res) => {
         settleStocks?: boolean;
         grant?: { companyName: string; products: string[] };
         stateRecord?: { companyName: string; onTime: number };
+        workOnTasks?: string;
       };
       if (typeof input.offsetMs === 'number') offsetMs = input.offsetMs;
       if (typeof input.addMs === 'number') offsetMs += input.addMs;
@@ -124,6 +135,7 @@ createServer((req, res) => {
       if (input.stateRecord !== undefined) {
         await stateRecord(input.stateRecord.companyName, input.stateRecord.onTime);
       }
+      if (input.workOnTasks !== undefined) await workOnTasks(input.workOnTasks);
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ offsetMs, nowMs: now() }));
     })();

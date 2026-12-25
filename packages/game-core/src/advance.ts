@@ -15,6 +15,8 @@ import {
   brandSaleBonus,
   BOOST_KINDS,
   DESK,
+  LANDMARKS,
+  collectionBonus,
   IMPROVEMENT_KINDS,
   PROTESTS,
   buildingPoints,
@@ -71,6 +73,7 @@ import {
   type RivalDue,
 } from './rivalryEvents';
 import { siteClaim, strikeCrisis } from './hazards';
+import { countBuild } from './collections';
 import { deskSource, orderComes, type DeskSource } from './desk';
 import { deliveryOf, stateLooks } from './stateWork';
 import { moodAt } from './mood';
@@ -179,6 +182,7 @@ interface World {
   rivalry: GameState['rivalry'];
   stateWork: GameState['stateWork'];
   desk: GameState['desk'];
+  collections: GameState['collections'];
   /** What desk orders are drawn from, made when the first one comes. */
   deskSource: DeskSource | null;
   tasks: GameState['tasks'];
@@ -473,6 +477,7 @@ function snapshot(world: World, atMs: number): GameState {
     rivalry: world.rivalry,
     stateWork: world.stateWork,
     desk: world.desk,
+    collections: world.collections,
     districts: world.districts,
     nowMs: atMs,
   };
@@ -619,6 +624,7 @@ function finishProject(world: World, project: Project, queue: EventQueue, target
   const completed: Project = { ...project, status: 'completed', buildingId };
   world.projects[projectId] = completed;
   world.stats.projects_finished += 1;
+  finishedWork(world, project.districtId, project.finishAtMs);
   addDevSource(
     world,
     project.districtId,
@@ -779,7 +785,12 @@ function closeSale(world: World, unitId: string): void {
     world.ledger.add(sale.closesAtMs, { flow: 'boost_bonus', amount: bonus, project: project.id });
   }
   // Pazarlama and the holding's stars: a share of the price on top, once the sale closes.
-  const brand = brandSaleBonus(sale.price, world.research.levels, world.base.holding.stars);
+  const brand = brandSaleBonus(
+    sale.price,
+    world.research.levels,
+    world.base.holding.stars,
+    collectionBonus(world.collections.sets).sale,
+  );
   if (brand > 0n) {
     world.cash += brand;
     world.ledger.add(sale.closesAtMs, { flow: 'brand_bonus', amount: brand, project: project.id });
@@ -824,6 +835,15 @@ function fileComplaint(world: World, unitId: string): void {
   notify(world, complaint.atMs, 'complaint', unitId, complaint.amount);
 }
 
+/** Finished work counts for its region; a landmark card it earns is reported. */
+function finishedWork(world: World, districtId: string, atMs: number): void {
+  const { collections, card } = countBuild(world.collections, districtId);
+  world.collections = collections;
+  if (card !== null && world.base.challenge === null) {
+    notify(world, atMs, 'card_earned', null, null, LANDMARKS[card.region][card.index]);
+  }
+}
+
 /** A facility opens: its income has accrued from this instant (see accounts.ts). */
 function openFacility(world: World, due: PendingEvent): void {
   const facility = world.facilities[due.id] as Facility;
@@ -836,6 +856,7 @@ function openFacility(world: World, due: PendingEvent): void {
     return;
   }
   setFacility(world, { ...facility, status: 'open', sealedUntilMs: null });
+  finishedWork(world, facility.districtId, facility.opensAtMs);
   notify(world, facility.opensAtMs, 'facility_opened', facility.id, facility.monthlyIncome);
   addDevSource(
     world,
@@ -1029,6 +1050,10 @@ function finishContract(world: World, due: PendingEvent): void {
   const contract = world.contracts[contractId] as Contract;
   if (contract.status !== 'running' || contract.finishAtMs !== due.atMs) return;
   const { paid, fee, lateDays } = deliveryOf(contract, world.msPerGameDay);
+  finishedWork(world, contract.districtId, due.atMs);
+  if (lateDays === 0) {
+    world.collections = { ...world.collections, delivered: world.collections.delivered + 1 };
+  }
   if (contract.client !== null) {
     const delta = lateDays > 0 ? DESK.lateReputationBp : DESK.onTimeReputationBp;
     setReputation(world, clampReputation(world.reputationBp + delta), due.atMs);
@@ -1233,6 +1258,7 @@ export function advance(state: GameState, elapsedMs: number): GameState {
     stateWork: state.stateWork,
     desk: state.desk,
     deskSource: null,
+    collections: state.collections,
     tasks: state.tasks,
     season: state.season,
     cosmetics: state.cosmetics,
@@ -1359,6 +1385,7 @@ function stateOf(world: World, nowMs: number): GameState {
     rivalry: world.rivalry,
     stateWork: world.stateWork,
     desk: world.desk,
+    collections: world.collections,
     tasks: world.tasks,
     season: world.season,
     cosmetics: world.cosmetics,

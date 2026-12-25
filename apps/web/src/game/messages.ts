@@ -18,6 +18,7 @@ import {
   type InboxMessage,
 } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
+import { isAchievementId, isSetId, landmarkName, setName } from './collections';
 import { formatPercentBp } from './format';
 import { taskName, taskOf, taskReward } from './seasons';
 import { productName } from './store';
@@ -235,6 +236,20 @@ export function messageText(state: GameState, message: InboxMessage): string {
       const [branch, level] = (message.detail ?? '').split(':');
       const name = isResearchId(branch) ? tr.research.branches[branch].name : '';
       return tr.messages.researchDone(name, Number(level ?? 0));
+    }
+    case 'card_earned':
+      return tr.messages.cardEarned(landmarkName(message.detail));
+    case 'set_done': {
+      const [set, gold] = (message.detail ?? '').split(':');
+      return tr.messages.setDone(isSetId(set) ? setName(set) : '', Number(gold ?? 0));
+    }
+    case 'achievement': {
+      const [id, tier, gold] = (message.detail ?? '').split(':');
+      return tr.messages.achievement(
+        isAchievementId(id) ? tr.achievements.items[id].name : '',
+        tr.achievements.tiers[Number(tier) - 1] ?? '',
+        Number(gold ?? 0),
+      );
     }
     case 'crisis': {
       const [kind, strength, days] = (message.detail ?? '').split(':');

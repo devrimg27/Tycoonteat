@@ -48,6 +48,7 @@ export const CASH_FLOWS = [
   'brand_bonus',
   'insurance',
   'insurance_payout',
+  'luxury',
 ] as const;
 
 /**

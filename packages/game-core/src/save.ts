@@ -5,6 +5,7 @@
 import { noHolding, noResearchState } from './research';
 import { newHazards, noInsurance } from './hazards';
 import { newRivalry } from './rivalry';
+import { collectionsSoFar, noAchievements } from './collections';
 import { newDesk } from './desk';
 import { newStateWork } from './stateWork';
 import {
@@ -459,6 +460,18 @@ export function migrateV16ToV17(raw: Record<string, unknown>): Record<string, un
   };
 }
 
+/**
+ * Schema 17 → 18: collections and achievements arrive. Work finished so far counts for the cards
+ * of its region; no set or tier is claimed yet.
+ */
+export function migrateV17ToV18(raw: Record<string, unknown>): Record<string, unknown> {
+  const { projects, contracts, facilities } = raw;
+  // A broken save gets no collections, so the shape check refuses it.
+  if (!isRecord(projects) || !isRecord(contracts) || !isRecord(facilities)) return raw;
+  const work = { projects, contracts, facilities } as unknown as GameState;
+  return { ...raw, collections: collectionsSoFar(work), achievements: noAchievements() };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -481,6 +494,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   14: migrateV14ToV15,
   15: migrateV15ToV16,
   16: migrateV16ToV17,
+  17: migrateV17ToV18,
 };
 
 const BIGINT_TAG = '$bigint';
@@ -598,6 +612,8 @@ const RECORD_FIELDS = [
   'rivalry',
   'stateWork',
   'desk',
+  'collections',
+  'achievements',
 ] as const;
 
 /** Checks the top-level shape of a migrated save so a corrupt file fails loudly on load. */

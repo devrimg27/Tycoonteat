@@ -4,6 +4,7 @@
  */
 import { newHazards, noInsurance } from './hazards';
 import { newRivalry } from './rivalry';
+import { noAchievements, noCollections } from './collections';
 import { newDesk } from './desk';
 import { newStateWork } from './stateWork';
 import {
@@ -54,7 +55,7 @@ import { noSanctions } from './sanctionsState';
 import { noHolding, noResearchState } from './research';
 import type { District, GameState, Plot } from './types';
 
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 export interface NewGameOptions {
   seed: number;
@@ -300,5 +301,7 @@ export function newGame(options: NewGameOptions): GameState {
     rivalry: newRivalry(options.seed, 0, msPerGameDay),
     stateWork: newStateWork(options.seed, 0, msPerGameDay),
     desk: newDesk(options.seed, 0, msPerGameDay),
+    collections: noCollections(),
+    achievements: noAchievements(),
   });
 }

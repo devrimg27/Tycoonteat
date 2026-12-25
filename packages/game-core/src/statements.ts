@@ -94,6 +94,7 @@ const OPERATING: readonly CashFlow[] = [
 ];
 const INVESTING: readonly CashFlow[] = [
   'facility_build',
+  'luxury',
   'market_buy',
   'market_sell',
   'stock_buy',
@@ -288,6 +289,7 @@ export interface BalanceSheet {
     units: bigint;
     holdings: bigint;
     shares: bigint;
+    luxuries: bigint;
   };
   totalAssets: bigint;
   /** Bank loans with the interest accrued so far. */
@@ -308,6 +310,7 @@ export function balanceSheet(state: GameState): BalanceSheet {
     units: w.units,
     holdings: w.holdings,
     shares: w.shares,
+    luxuries: w.luxuries,
   };
   const totalAssets = Object.values(assets).reduce((sum, v) => sum + v, 0n);
   return { assets, totalAssets, loans: w.debt, equity: totalAssets - w.debt };

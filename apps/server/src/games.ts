@@ -9,7 +9,11 @@ import {
   anchorRealClock,
   applyIntent,
   emptyPremium,
+  noAchievements,
+  noCollections,
   noHolding,
+  noTasks,
+  zeroStats,
   noResearchState,
   loadGame,
   netWorth,
@@ -324,7 +328,8 @@ export async function importLocalSave(
   // only, so a local save brings none. Crises are rolled afresh from the seed (a local save cannot
   // put them off) and insurance starts empty (policies are bought on the server). The state's
   // trust is earned with public work, which only the server awards, so its record starts empty; the
-  // contract desk opens afresh, so no order comes in at a made-up price.
+  // contract desk opens afresh, so no order comes in at a made-up price. The
+  // record behind tasks, collections and achievements starts empty, as they give gold.
   const loaded = loadGame(input.save);
   const local = {
     ...loaded,
@@ -335,6 +340,10 @@ export async function importLocalSave(
     insurance: noInsurance(),
     stateWork: newStateWork(loaded.seed, loaded.nowMs, loaded.msPerGameDay),
     desk: newDesk(loaded.seed, loaded.nowMs, loaded.msPerGameDay),
+    stats: zeroStats(),
+    tasks: noTasks(),
+    collections: noCollections(),
+    achievements: noAchievements(),
   };
   return db.transaction(async (tx) => {
     const row = await lockGame(tx, accountId);

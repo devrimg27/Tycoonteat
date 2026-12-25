@@ -306,6 +306,31 @@ hostile takeover. Rival moves come from their own seeded generator.
   - What the company does not use is sold on the market: that is the plant's monthly income.
   - A plant being built or sealed gives no discount. Public tenders are priced at the market.
 
+## Collections and achievements
+
+Both live on Görevler, in the tabs **Koleksiyon** and **Başarımlar**. A holding keeps them; a
+challenge game has neither.
+
+- **Landmark cards:** five famous buildings for each of the seven regions (Galata Kulesi, Efes,
+  Göbekli Tepe ...).
+  - Every project, contract, private job and big investment finished in a region counts for it. The
+    1st, 3rd, 6th, 10th and 15th give the region's next card, always in the same order.
+- **Luxury goods:** four sets of four (classic cars, paintings, yachts, mansions), from ₺5 Mn to
+  ₺3 Mr, bought with game cash only.
+  - They cannot be sold. They count in net worth at what they cost, but not towards the net worth
+    a new holding star needs, because the owner keeps them through the reset.
+- **Set rewards:** a full set is claimed once.
+  - The first five sets claimed give 1 % each, for good: sale income (Marmara, Güneydoğu Anadolu,
+    cars, yachts), rent of new leases (Ege, Akdeniz, paintings, mansions) or building cost of new
+    projects (İç Anadolu, Karadeniz, Doğu Anadolu). So all sets together give at most 5 %.
+  - Each of them also gives 20 gold; a set after the fifth gives 40 gold and no bonus.
+  - The first region and the first luxury set each give a frame that is not on sale.
+- **Achievements:** eleven, each with a bronze, silver and gold tier (5, 10 and 25 gold).
+  - They read the company's lifetime record: projects, sales, leases, plots, investments,
+    neighbourhood projects, on-time work, net worth, provinces, claimed sets and holding stars.
+  - The silver tier gives a title of its own, not on sale. The player wears one title at a time; it
+    shows next to the name on the rich list.
+
 ## Fairness
 
 - **No paid random rewards** (no loot boxes, no gacha).
@@ -314,6 +339,8 @@ hostile takeover. Rival moves come from their own seeded generator.
   player.
 - **Ar-Ge is paid only with game money and time**; gold only shortens it. Holding stars affect
   only the player's own company.
+- **Collections have no chance in them** and are never sold for real money. Their bonus stops at
+  5 % and affects only the company's own sales, rents and building costs.
 - **Crises are the same kind of luck for everyone**: each company's crises and cycle come from
   its own seed, so no player can cause or skip another's. Insurance is bought only with game
   money.

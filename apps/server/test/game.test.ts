@@ -411,6 +411,27 @@ describe('importing a local save', () => {
     expect(offers.filter((o) => o.client === 'Hayalî Müşteri')).toEqual([]);
   });
 
+  it('starts the record behind collections and achievements empty: they give gold', async () => {
+    const token = await guest(h);
+    const local = localSave();
+    const forged: GameState = {
+      ...local.state,
+      stats: { ...local.state.stats, projects_finished: 1_000 },
+      collections: {
+        ...local.state.collections,
+        builds: { ...local.state.collections.builds, marmara: 15 },
+        sets: ['cars'],
+      },
+      achievements: { ...local.state.achievements, seller: 2 },
+    };
+    const res = await importSave(token, saveGame(forged), local.savedAtRealMs);
+    const { state } = snapshot(res.body);
+    expect(state.stats.projects_finished).toBe(0);
+    expect(state.collections).toMatchObject({ sets: [], luxuries: [] });
+    expect(state.collections.builds.marmara).toBeLessThan(15);
+    expect(state.achievements.seller).toBe(0);
+  });
+
   it('cannot put crises off or bring in insurance', async () => {
     const token = await guest(h);
     const local = localSave();

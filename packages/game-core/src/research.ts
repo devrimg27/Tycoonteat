@@ -170,6 +170,7 @@ export interface HoldingQuote {
   stars: number;
   /** Net worth the next star needs, or null after the last one. */
   threshold: bigint | null;
+  /** The company's net worth without its luxury goods. */
   netWorth: bigint;
   /** Why the holding cannot be founded now; empty when it can. */
   blockers: HoldingBlocker[];
@@ -179,7 +180,9 @@ export interface HoldingQuote {
 export function holdingQuote(state: GameState): HoldingQuote {
   const stars = state.holding.stars;
   const threshold = holdingThreshold(stars);
-  const worth = netWorth(state).total;
+  // Luxury goods stay with the owner through the reset, so they do not count towards it.
+  const { total, luxuries } = netWorth(state);
+  const worth = total - luxuries;
   const blockers: HoldingBlocker[] = [];
   if (state.challenge !== null) blockers.push('challenge');
   if (threshold === null) blockers.push('max_stars');

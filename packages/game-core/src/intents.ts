@@ -18,6 +18,12 @@ import {
   TARGET_BUYERS,
   UNIT_TYPES,
   type Amenity,
+  ACHIEVEMENT_IDS,
+  LUXURY_IDS,
+  SET_IDS,
+  type AchievementId,
+  type LuxuryId,
+  type SetId,
   type CosmeticId,
   type CosmeticKind,
   type ImprovementKind,
@@ -41,6 +47,7 @@ import { buyCosmetic, claimTask, wearCosmetic } from './seasons';
 import { foundHolding, speedUpResearch, startResearch } from './research';
 import { insureBuilding, insureSite, repairDamage } from './hazards';
 import { bidPlot, declinePoach, matchPoach } from './rivalry';
+import { buyLuxury, claimAchievement, claimSet } from './collections';
 import { acceptOrder, declineOrder } from './desk';
 import { acceptStateOffer, declineStateOffer, rushContract } from './stateWork';
 import { GameError } from './errors';
@@ -119,6 +126,9 @@ export type Intent =
   | { type: 'rushContract'; contractId: string }
   | { type: 'acceptOrder'; orderId: string }
   | { type: 'declineOrder'; orderId: string }
+  | { type: 'buyLuxury'; id: LuxuryId }
+  | { type: 'claimSet'; id: SetId }
+  | { type: 'claimAchievement'; id: AchievementId }
   | { type: 'repairDefect'; unitId: string }
   | { type: 'speedUpProject'; projectId: string }
   | { type: 'speedUpAll' }
@@ -367,6 +377,12 @@ export function parseIntent(raw: unknown): Intent {
     }
     case 'repairDefect':
       return { type, unitId: id(shape('unitId')['unitId'], 'unitId') };
+    case 'buyLuxury':
+      return { type, id: oneOf<LuxuryId>(shape('id')['id'], LUXURY_IDS, 'id') };
+    case 'claimSet':
+      return { type, id: oneOf<SetId>(shape('id')['id'], SET_IDS, 'id') };
+    case 'claimAchievement':
+      return { type, id: oneOf<AchievementId>(shape('id')['id'], ACHIEVEMENT_IDS, 'id') };
     case 'acceptOrder':
     case 'declineOrder':
       return { type, orderId: id(shape('orderId')['orderId'], 'orderId') };
@@ -584,6 +600,12 @@ function reduce(state: GameState, intent: Intent): GameState {
       return declineStateOffer(state);
     case 'rushContract':
       return rushContract(state, intent.contractId);
+    case 'buyLuxury':
+      return buyLuxury(state, intent.id);
+    case 'claimSet':
+      return claimSet(state, intent.id);
+    case 'claimAchievement':
+      return claimAchievement(state, intent.id);
     case 'acceptOrder':
       return acceptOrder(state, intent.orderId);
     case 'declineOrder':
