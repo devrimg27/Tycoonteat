@@ -2082,7 +2082,7 @@ cd apps/web && pnpm android:debug
 
 ## Part 27 — Game server on the owner's own computer
 
-**Status:** waiting for approval
+**Status:** approved
 
 **Built**
 
