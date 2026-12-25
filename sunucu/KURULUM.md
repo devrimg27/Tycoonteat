@@ -60,11 +60,26 @@ Telefon uygulaması (APK) da bu sabit adrese bağlanır. Claude'a yalnızca adre
 | `5-SIMDI-YEDEKLE.bat` | Hemen yedek alır (zaten her açılışta ve her gün alınır)     |
 | `6-YEDEKTEN-DON.bat`  | Seçtiğin yedeğe döner; önce şimdiki durumu da yedekler      |
 | `7-DURUM.bat`         | Çalışan parçaları ve son kayıtları gösterir                 |
+| `8-PANEL.bat`         | Yönetim panelini açar ve şifresini gösterir                 |
 
 **Yeni sürüm gelince:** `5-SIMDI-YEDEKLE.bat` çalıştır, yeni zip'i **aynı klasörün üstüne** çıkar,
 `1-KUR.bat` çalıştır. Oyuncuların verileri durur.
 
-## 6. Dikkat
+## 6. Yönetim paneli
+
+**8-PANEL.bat** paneli tarayıcıda açar ve şifreyi kopyalar. Panel yalnızca bu bilgisayarda açılır;
+internetten görünmez.
+
+- **Genel durum:** kaç kişi oynuyor, sunucu ve son yedek yolunda mı.
+- **Oyuncular:** isim ya da e-postayla ara; altın ya da oyun parası ver, hesabı kapat ya da aç,
+  şirket adını değiştir, listelerden gizle. Her işlem için sebep yazılır.
+- **Duyuru, bakım, hediye:** haber bandından duyuru, oyunu bakıma alma, giren herkese hediye.
+- **Satışlar** ve **İşlem kaydı:** kayıt silinemez.
+
+**Sunucuyu kapatmadan önce:** duyuru yap, vakti gelince bakıma al, sonra `3-DURDUR.bat`. Açınca
+bakımdan çıkarmayı unutma.
+
+## 7. Dikkat
 
 - `sunucu\.env` dosyasında şifreler var: silme, paylaşma. Bir kopyasını güvenli bir yerde sakla.
 - Yedekler oyuncuların e-posta adreslerini içerir; kimseyle paylaşma. 14 günden eski yedekler silinir.

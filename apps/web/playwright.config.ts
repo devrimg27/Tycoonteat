@@ -10,7 +10,8 @@ export default defineConfig({
   workers: 1,
   webServer: [
     {
-      command: 'pnpm --filter @tycoon/server exec tsx scripts/e2e.ts',
+      // The API program also serves the admin panel, so its page is built first.
+      command: 'pnpm build:admin && pnpm --filter @tycoon/server exec tsx scripts/e2e.ts',
       url: `http://127.0.0.1:${API_PORT}/api/health`,
       env: { PORT: String(API_PORT) },
       reuseExistingServer: false,

@@ -3,11 +3,11 @@
  * worth — and the weekly challenge: the same Kadıköy world and cash for everyone, scored by net
  * worth at the end, on its own leaderboard.
  */
-import { and, count, desc, eq, gt, isNotNull, lte, lt } from 'drizzle-orm';
+import { and, count, desc, eq, gt, isNotNull, isNull, lte, lt, or } from 'drizzle-orm';
 import { MARKET, RIVALS, isCosmeticId, kurusToUsdCents, type CosmeticId } from '@tycoon/economy';
 import { CHALLENGE, isoWeek, loadGame, newChallengeGame, saveGame } from '@tycoon/game-core';
 import type { Db } from './db/client';
-import { games } from './db/schema';
+import { accounts, games } from './db/schema';
 import { MAIN, findGame, summary, syncGame, type GameSnapshot } from './games';
 import { readPrices } from './market';
 import { rivalHoldings } from './stocks';
@@ -40,6 +40,17 @@ export interface RichList {
 function cosmetic(id: string | null): CosmeticId | null {
   return isCosmeticId(id) ? id : null;
 }
+
+/** Accounts the boards show: not hidden by the owner and not closed. */
+function listed(nowMs: number) {
+  return and(
+    eq(accounts.hidden, false),
+    or(isNull(accounts.bannedUntilMs), lte(accounts.bannedUntilMs, nowMs)),
+  );
+}
+
+/** An account id nobody has, for a board without a viewer. */
+const NOBODY = '00000000-0000-0000-0000-000000000000';
 
 /** Entries shown on the rich list. */
 export const RICH_LIST_SIZE = 50;
@@ -80,7 +91,8 @@ export async function richList(db: Db, viewerId: string | null, nowMs: number): 
       stars: games.stars,
     })
     .from(games)
-    .where(eq(games.slot, MAIN))
+    .innerJoin(accounts, eq(accounts.id, games.accountId))
+    .where(and(eq(games.slot, MAIN), listed(nowMs)))
     .orderBy(desc(games.netWorth), games.accountId)
     .limit(RICH_LIST_SIZE);
   const playerRows = players.map((p) => ({
@@ -109,13 +121,16 @@ export async function richList(db: Db, viewerId: string | null, nowMs: number): 
       const [above] = await db
         .select({ n: count() })
         .from(games)
-        .where(and(eq(games.slot, MAIN), gt(games.netWorth, mine.netWorth)));
+        .innerJoin(accounts, eq(accounts.id, games.accountId))
+        .where(and(eq(games.slot, MAIN), listed(nowMs), gt(games.netWorth, mine.netWorth)));
       const [tied] = await db
         .select({ n: count() })
         .from(games)
+        .innerJoin(accounts, eq(accounts.id, games.accountId))
         .where(
           and(
             eq(games.slot, MAIN),
+            listed(nowMs),
             eq(games.netWorth, mine.netWorth),
             lt(games.accountId, viewerId),
           ),
@@ -229,7 +244,9 @@ export async function challengeBoard(
       endsAtRealMs: games.endsAtRealMs,
     })
     .from(games)
-    .where(eq(games.slot, week))
+    .innerJoin(accounts, eq(accounts.id, games.accountId))
+    // A hidden player still sees their own score.
+    .where(and(eq(games.slot, week), or(listed(nowMs), eq(games.accountId, viewerId ?? NOBODY))))
     .orderBy(desc(games.netWorth), games.accountId);
   const all = rows.map((r, i) => ({
     rank: i + 1,

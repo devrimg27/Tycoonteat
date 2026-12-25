@@ -7,7 +7,7 @@ const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
 const external = Object.keys(pkg.dependencies).filter((name) => !name.startsWith('@tycoon/'));
 
 await build({
-  entryPoints: ['src/main.ts', 'src/migrate.ts'],
+  entryPoints: { main: 'src/main.ts', migrate: 'src/migrate.ts', admin: 'src/admin/main.ts' },
   outdir: 'dist',
   bundle: true,
   platform: 'node',
@@ -16,4 +16,4 @@ await build({
   sourcemap: true,
   external,
 });
-console.log('built dist/main.js and dist/migrate.js');
+console.log('built dist/main.js, dist/migrate.js and dist/admin.js');

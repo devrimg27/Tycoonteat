@@ -30,6 +30,7 @@ export * from './stocks';
 export * from './contracts';
 export * from './investments';
 export * from './provinces';
+export * from './gifts';
 export * from './premium';
 export * from './challenge';
 export * from './statements';

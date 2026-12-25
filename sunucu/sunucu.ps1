@@ -2,7 +2,7 @@
 # Saved as UTF-8 with BOM so that Windows PowerShell 5.1 reads the Turkish letters.
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('kur', 'adres', 'durdur', 'baslat', 'yedekle', 'geri', 'durum')]
+  [ValidateSet('kur', 'adres', 'durdur', 'baslat', 'yedekle', 'geri', 'durum', 'panel')]
   [string]$Komut
 )
 
@@ -44,8 +44,8 @@ function Save-Settings($settings) {
   [System.IO.File]::WriteAllText($EnvFile, (($lines -join "`n") + "`n"), $utf8)
 }
 
-function New-Password {
-  $bytes = New-Object byte[] 24
+function New-Password([int]$length = 24) {
+  $bytes = New-Object byte[] $length
   $random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
   $random.GetBytes($bytes)
   $random.Dispose()
@@ -90,6 +90,8 @@ function Install-Server {
     $settings['DB_PASSWORD'] = New-Password
   }
   if (-not $settings.ContainsKey('YEREL_PORT')) { $settings['YEREL_PORT'] = '8090' }
+  if (-not $settings.ContainsKey('ADMIN_PASSWORD')) { $settings['ADMIN_PASSWORD'] = New-Password 8 }
+  if (-not $settings.ContainsKey('PANEL_PORT')) { $settings['PANEL_PORT'] = '8091' }
 
   if (-not $settings.ContainsKey('YEDEK_2')) {
     Write-Host 'Yedeklerin ikinci kopyası nereye yazılsın? Başka bir disk seç, örnek: D:\EnZenginlerYedek'
@@ -140,6 +142,19 @@ function Start-Stack([string[]]$extra) {
   Show-Address
 }
 
+function Show-Panel {
+  $settings = Read-Settings
+  if (-not $settings['ADMIN_PASSWORD']) { Fail 'Panel bu kurulumda yok. 1-KUR.bat dosyasını yeniden çalıştır.' }
+  $url = "http://localhost:$($settings['PANEL_PORT'])"
+  Write-Host ''
+  Write-Host "Yönetim paneli : $url" -ForegroundColor Green
+  Write-Host "Şifre          : $($settings['ADMIN_PASSWORD'])"
+  Write-Host 'Panel yalnızca bu bilgisayarda açılır. Şifreyi kimseye gönderme.'
+  Set-Clipboard -Value $settings['ADMIN_PASSWORD'] -ErrorAction SilentlyContinue
+  if ($?) { Write-Host 'Şifre kopyalandı: giriş ekranında Ctrl+V ile yapıştır.' }
+  Start-Process $url -ErrorAction SilentlyContinue
+}
+
 function Restore-Backup {
   $files = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'yedekler') -Filter 'tycoon-*.sql.gz' `
       -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 20)
@@ -154,7 +169,7 @@ function Restore-Backup {
   # A fresh backup first, so that a wrong choice can be undone.
   docker compose exec -T backup sh /backup.sh
   if ($LASTEXITCODE -ne 0) { Fail 'Önce şimdiki durum yedeklenemedi, bu yüzden geri dönülmedi.' }
-  docker compose stop server
+  docker compose stop server panel
   # One transaction: either the whole backup is loaded or nothing changes.
   docker compose exec -T -e "FILE=/backups/$file" backup sh -c 'gzip -t "$FILE" && gunzip -c "$FILE" | psql -q -1 -v ON_ERROR_STOP=1 "$DATABASE_URL" >/dev/null'
   $restored = $LASTEXITCODE -eq 0
@@ -179,9 +194,10 @@ switch ($Komut) {
     if ($LASTEXITCODE -ne 0) { Fail 'Yedek alınamadı.' }
   }
   'geri' { Restore-Backup }
+  'panel' { Show-Panel }
   'durum' {
     docker compose ps -a
-    docker compose logs --tail 40 server web backup
+    docker compose logs --tail 40 server web panel backup
     docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}'
   }
 }

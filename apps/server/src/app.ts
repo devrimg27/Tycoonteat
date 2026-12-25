@@ -56,7 +56,10 @@ import {
   megaTenderViews,
   type ConsortiumResult,
 } from './consortia';
+import { GiftDesk } from './gifts';
+import { Notices } from './notices';
 import { hashPassword, verifyPassword } from './passwords';
+import { addressKey, banAt, checkIn, type Ban } from './presence';
 import { createSession, deleteSession, resolveSession, underRateLimit } from './sessions';
 import { askedBase, SYNC_HEADER, syncedJson } from './sync';
 
@@ -85,6 +88,9 @@ const MAX_ORDER_DIGITS = 12;
 export const LOGIN_LIMIT = 10;
 export const LOGIN_WINDOW_MS = 15 * 60_000;
 export const MIN_PASSWORD_LENGTH = 8;
+/** How often a server reads the owner's notices again, besides when it is told to. */
+export const NOTICES_EVERY_MS = 10_000;
+const HOUR_MS = 3_600_000;
 const MAX_BODY = 1_048_576;
 const MAX_IMPORT_BODY = 64 * 1_048_576;
 
@@ -99,14 +105,23 @@ class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    /** More about the refusal (why and until when an account is closed). */
+    readonly info: Record<string, unknown> = {},
   ) {
     super(code);
   }
 }
 
-function fail(status: number, code: string): never {
-  throw new ApiError(status, code);
+function fail(status: number, code: string, info: Record<string, unknown> = {}): never {
+  throw new ApiError(status, code, info);
 }
+
+function refuseBanned(ban: Ban | null): void {
+  if (ban !== null) fail(403, 'BANNED', { reason: ban.reason, untilMs: ban.untilMs });
+}
+
+/** Paths that answer during maintenance: health checks and ads already watched. */
+const OPEN_IN_MAINTENANCE = new Set(['/api/health', '/api/ads/reward']);
 
 /** A request body with exactly these fields: anything else is refused, not ignored. */
 function exactBody(body: unknown, names: readonly string[]): void {
@@ -172,9 +187,26 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   await app.register(websocket);
-  const hub = new LiveHub(redis.duplicate());
+  const notices = new Notices(db, now);
+  await notices.reload();
+  const reloadNotices = () => void notices.reload().catch((e: unknown) => app.log.error(e));
+  const noticeTimer = setInterval(reloadNotices, NOTICES_EVERY_MS);
+  const giftDesk = new GiftDesk(db);
+  const hub = new LiveHub(redis.duplicate(), (type) => {
+    if (type === 'notices') reloadNotices();
+  });
   await hub.start();
-  app.addHook('onClose', () => hub.stop());
+  app.addHook('onClose', () => {
+    clearInterval(noticeTimer);
+    hub.stop();
+  });
+
+  app.addHook('onRequest', async (request) => {
+    const { maintenance } = notices;
+    if (maintenance === null || request.method === 'OPTIONS') return;
+    if (OPEN_IN_MAINTENANCE.has(request.url.split('?', 1)[0] ?? '')) return;
+    fail(503, 'MAINTENANCE', { reason: maintenance.text });
+  });
 
   /**
    * A game answer for `slot` (the stored slot: MAIN or a challenge week): only the changes since
@@ -229,7 +261,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ApiError) {
-      return reply.code(error.status).send({ error: error.code });
+      return reply.code(error.status).send({ ...error.info, error: error.code });
     }
     if (error instanceof GameError) {
       return reply.code(400).send({ error: error.code });
@@ -246,6 +278,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const token = bearer(request);
     const accountId = token === null ? null : await resolveSession(db, redis, token, now());
     if (token === null || accountId === null) fail(401, 'UNAUTHORIZED');
+    refuseBanned(await checkIn(db, redis, accountId, now()));
     request.accountId = accountId;
     request.token = token;
   }
@@ -282,6 +315,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   }
 
   async function session(accountId: string) {
+    refuseBanned(banAt(await accountRow(accountId), now()));
     const token = await createSession(db, redis, accountId, config.sessionTtlDays, now());
     return { token, account: await account(accountId) };
   }
@@ -299,8 +333,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return province.id;
   }
 
-  async function limitLogin(request: FastifyRequest, key: string): Promise<void> {
-    const byKey = await underRateLimit(redis, `login:${key}`, LOGIN_LIMIT, LOGIN_WINDOW_MS);
+  /** Slows down password guessing: per email (when there is one) and per address. */
+  async function limitLogin(request: FastifyRequest, key: string | null): Promise<void> {
+    const byKey =
+      key === null || (await underRateLimit(redis, `login:${key}`, LOGIN_LIMIT, LOGIN_WINDOW_MS));
     const byIp = await underRateLimit(redis, `ip:${request.ip}`, LOGIN_LIMIT * 5, LOGIN_WINDOW_MS);
     if (!byKey || !byIp) fail(429, 'TOO_MANY_ATTEMPTS');
   }
@@ -386,7 +422,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   app.post('/api/auth/guest', async (request) => {
-    const id = await newAccount(companyName(request.body), {}, startProvince(request.body));
+    const name = companyName(request.body);
+    const province = startProvince(request.body);
+    const key = `guest:${addressKey(request.ip)}`;
+    if (!(await underRateLimit(redis, key, config.guestsPerHour, HOUR_MS))) {
+      fail(429, 'TOO_MANY_ACCOUNTS');
+    }
+    const id = await newAccount(name, {}, province);
     return session(id);
   });
 
@@ -444,7 +486,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.post('/api/auth/google', async (request) => {
     if (deps.google === null) fail(404, 'GOOGLE_DISABLED');
     const idToken = text(request.body, 'idToken', 8_192);
-    await limitLogin(request, 'google');
+    await limitLogin(request, null);
     let identity;
     try {
       identity = await deps.google(idToken);
@@ -509,6 +551,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.get('/api/game', { preHandler: authenticate }, async (request, reply) => {
     const slot = await slotOf(request);
+    if (slot === MAIN) await giftDesk.give(request.accountId, notices.gifts, now());
     const snapshot = await syncGame(db, request.accountId, now(), config.checkpointMs, slot);
     return sendSnapshot(request, reply, slot, 200, snapshot, slot === MAIN ? {} : { slot });
   });
@@ -621,6 +664,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       positionLimits: Object.fromEntries(MARKET_ASSETS.map((a) => [a, positionLimit(a)])),
       history: await priceHistory(db, nowMs, HISTORY_WINDOW_MS, HISTORY_POINTS),
       news: await recentNews(db, NEWS_ON_OPEN),
+      announcements: notices.announcements,
     };
   }
 

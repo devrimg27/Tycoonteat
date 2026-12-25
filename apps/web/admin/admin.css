@@ -1,0 +1,437 @@
+/* The owner's panel: the game's espresso and gold, laid out for a desktop browser first. */
+:root {
+  --gold: #ffc83a;
+  --gold-2: #f29d0c;
+  --teal: #3ec4b0;
+  --good: #4fd06a;
+  --bad: #ff8a6e;
+  --ink: #fff6ea;
+  --muted: #c9b49a;
+  --line: rgb(235 200 150 / 18%);
+  --bg: #1a120c;
+  --panel: #2c1f15;
+  --raised: #3a2a1d;
+
+  color-scheme: dark;
+  font-family: 'Rubik', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 18px;
+  color: var(--gold);
+}
+
+h2 {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+
+h3 {
+  font-size: 16px;
+}
+
+small,
+.hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--raised);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--gold);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.primary {
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--gold), var(--gold-2));
+  color: #2a1a06;
+  font-weight: 700;
+}
+
+button.danger {
+  border-color: var(--bad);
+  color: var(--bad);
+  font-weight: 700;
+}
+
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--teal);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+button.link:hover {
+  text-decoration: underline;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+nav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100dvh;
+  padding: 16px 10px;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+
+nav h1 {
+  padding: 0 6px 8px;
+}
+
+nav button {
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+
+nav button[aria-current='page'] {
+  background: var(--raised);
+  color: var(--gold);
+  font-weight: 700;
+}
+
+nav .sign-out {
+  margin-top: auto;
+  color: var(--muted);
+}
+
+main {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  max-width: 1180px;
+  padding: 18px;
+}
+
+main > div:not([hidden]):not(.table, .columns) {
+  display: grid;
+  gap: 14px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.search input {
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+
+.problem,
+.all-good {
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgb(255 107 74 / 15%);
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+
+.all-good {
+  background: rgb(79 208 106 / 13%);
+  color: var(--good);
+}
+
+.done {
+  color: var(--good);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.stat,
+.act[aria-label],
+.card {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.stat {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.stat span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stat strong {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.acts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.act {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.act button {
+  justify-self: start;
+}
+
+fieldset {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset:empty {
+  display: none;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+.field > span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+textarea {
+  resize: vertical;
+}
+
+.confirm {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--raised);
+  overflow-wrap: anywhere;
+}
+
+.table {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+th {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.tag {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--raised);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.tag.bad {
+  color: var(--bad);
+}
+
+.tag.good {
+  color: var(--good);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.columns > div {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.notices {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notices li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.notices li > div:first-child {
+  display: grid;
+  flex: 1 1 260px;
+  overflow-wrap: anywhere;
+}
+
+.notices .act {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.sign-in {
+  display: grid;
+  gap: 14px;
+  width: min(360px, calc(100% - 24px));
+  margin: max(12px, 12dvh) auto 12px;
+  padding: 20px;
+}
+
+/* A phone in landscape or a small window: the menu becomes a strip on top. */
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  nav {
+    z-index: 1;
+    flex-direction: row;
+    align-items: center;
+    height: auto;
+    padding: 6px 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  nav h1 {
+    display: none;
+  }
+
+  nav button {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+
+  nav .sign-out {
+    margin: 0 0 0 auto;
+  }
+
+  main {
+    padding: 12px;
+  }
+}

@@ -228,6 +228,8 @@ export class ApiError extends Error {
     readonly snapshot: Snapshot | null = null,
     /** For MARKET_CAP: the largest order (lots) the market would take now. */
     readonly maxQuantity: bigint | null = null,
+    /** For BANNED and MAINTENANCE: what the owner wrote, and until when. */
+    readonly notice: { reason: string; untilMs: number | null } | null = null,
   ) {
     super(code);
     this.name = 'ApiError';
@@ -588,14 +590,20 @@ export function httpServer(
   }
 
   function failure(status: number, text: string): ApiError {
-    let code = 'generic';
     try {
-      const parsed = JSON.parse(text) as { error?: unknown };
-      if (typeof parsed.error === 'string') code = parsed.error;
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      const { error, reason, untilMs } = parsed;
+      if (typeof error === 'string') {
+        const notice =
+          typeof reason === 'string'
+            ? { reason, untilMs: typeof untilMs === 'number' ? untilMs : null }
+            : null;
+        return new ApiError(status, error, null, null, notice);
+      }
     } catch {
-      // Not our JSON (a proxy error page): keep the generic code.
+      // Not our JSON (a proxy error page): the generic code.
     }
-    return new ApiError(status, code);
+    return new ApiError(status, 'generic');
   }
 
   async function call(
@@ -653,6 +661,7 @@ export function httpServer(
       if (snapshot === null) throw new ApiError(res.status, 'generic');
       return { snapshot, body };
     }
+    if (snapshot === null) throw failure(res.status, text);
     const code = typeof body.error === 'string' ? body.error : 'generic';
     const maxQuantity = typeof body.maxQuantity === 'string' ? BigInt(body.maxQuantity) : null;
     throw new ApiError(res.status, code, snapshot, maxQuantity);

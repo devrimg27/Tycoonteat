@@ -16,6 +16,7 @@ export default tseslint.config(
       '**/ios/**',
       '**/dist-app/**',
       '**/dist-demo/**',
+      '**/dist-admin/**',
     ],
   },
   js.configs.recommended,

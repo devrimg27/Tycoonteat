@@ -70,6 +70,7 @@ const OPERATING: readonly CashFlow[] = [
   'waste_cost',
   'boost_bonus',
   'ad_reward',
+  'gift',
   'season_reward',
   'brand_bonus',
   'research',
@@ -254,6 +255,7 @@ export function incomeStatement(state: GameState, period: Period): IncomeStateme
   const premiumIncome =
     flowOf(flows, 'boost_bonus') +
     flowOf(flows, 'ad_reward') +
+    flowOf(flows, 'gift') +
     flowOf(flows, 'season_reward') +
     flowOf(flows, 'brand_bonus');
   const grossProfit =

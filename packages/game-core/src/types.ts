@@ -385,7 +385,10 @@ export type InboxKind =
   | 'waste_built'
   | 'waste_ended'
   | 'waste_fine'
-  | 'waste_complaint';
+  | 'waste_complaint'
+  | 'gift'
+  | 'support'
+  | 'renamed';
 
 export interface InboxMessage {
   id: Id;

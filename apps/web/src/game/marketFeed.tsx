@@ -17,6 +17,13 @@ export interface MarketNews {
   moveBp: number;
 }
 
+/** A message from the game's owner to every player. */
+export interface Announcement {
+  id: number;
+  text: string;
+  endsAtMs: number;
+}
+
 export interface MarketSnapshot {
   atMs: number;
   prices: MarketPrices;
@@ -24,6 +31,7 @@ export interface MarketSnapshot {
   activePlayers: number;
   history: Record<MarketAsset, [number, bigint][]>;
   news: MarketNews[];
+  announcements: Announcement[];
 }
 
 /** Points kept per asset for the charts; news items kept for the list. */
@@ -55,6 +63,15 @@ export function parseNews(raw: unknown): MarketNews {
   };
 }
 
+function parseAnnouncements(raw: unknown): Announcement[] {
+  if (!Array.isArray(raw)) return [];
+  return (raw as Json[]).map((a) => ({
+    id: a['id'] as number,
+    text: a['text'] as string,
+    endsAtMs: a['endsAtMs'] as number,
+  }));
+}
+
 /** Reads the server's market snapshot (bigints arrive as decimal strings). */
 export function parseMarketSnapshot(raw: unknown): MarketSnapshot {
   const s = raw as Json;
@@ -70,6 +87,7 @@ export function parseMarketSnapshot(raw: unknown): MarketSnapshot {
     activePlayers: s['activePlayers'] as number,
     history,
     news: (s['news'] as unknown[]).map(parseNews),
+    announcements: parseAnnouncements(s['announcements']),
   };
 }
 
@@ -110,6 +128,9 @@ export function applyLive(snapshot: MarketSnapshot | null, raw: unknown): Market
       prices: { ...snapshot.prices, [asset]: price },
       history: withPoint(snapshot.history, asset, [m['atMs'] as number, price]),
     };
+  }
+  if (m['type'] === 'notices') {
+    return { ...snapshot, announcements: parseAnnouncements(m['announcements']) };
   }
   if (m['type'] === 'news') {
     const item = parseNews(m['item']);

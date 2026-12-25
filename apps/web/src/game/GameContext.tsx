@@ -22,6 +22,7 @@ import type {
 } from '@tycoon/economy';
 import type { GameErrorCode, GameState, Intent } from '@tycoon/game-core';
 import { tr } from '../i18n/tr';
+import { ClosedScreen } from '../components/ClosedScreen';
 import { StartScreen } from '../components/StartScreen';
 import {
   ApiError,
@@ -51,6 +52,9 @@ export type ClientErrorCode =
   | 'NETWORK'
   | 'WRONG_LOGIN'
   | 'TOO_MANY_ATTEMPTS'
+  | 'TOO_MANY_ACCOUNTS'
+  | 'BANNED'
+  | 'MAINTENANCE'
   | 'EMAIL_TAKEN'
   | 'BAD_EMAIL'
   | 'WEAK_PASSWORD'
@@ -159,6 +163,19 @@ interface Loaded {
   slot: Slot;
 }
 
+/** Why nobody (maintenance) or this account (banned) may play now. */
+export interface Closed {
+  kind: 'BANNED' | 'MAINTENANCE';
+  reason: string;
+  /** Real ms; null: for good, or not known. */
+  untilMs: number | null;
+}
+
+function closedBy(e: unknown): Closed | null {
+  if (!(e instanceof ApiError) || (e.code !== 'BANNED' && e.code !== 'MAINTENANCE')) return null;
+  return { kind: e.code, reason: e.notice?.reason ?? '', untilMs: e.notice?.untilMs ?? null };
+}
+
 function codeOf(e: unknown): ErrorCode {
   if (e instanceof ApiError) return e.code as ErrorCode;
   return 'NETWORK';
@@ -235,7 +252,9 @@ export function GameProvider({
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   /** Set while the start screen waits for the new player's choice. */
   const [picking, setPicking] = useState<((choice: StartChoice) => void) | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<ErrorCode | null>(null);
+  /** The game is closed: a screen says why until the server lets the player in again. */
+  const [closed, setClosed] = useState<Closed | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
   const loadedRef = useRef<Loaded | null>(null);
   /** Actions run one after another, each on the version the previous one produced. */
@@ -282,8 +301,11 @@ export function GameProvider({
       (next) => {
         if (!cancelled) show(next);
       },
-      () => {
-        if (!cancelled) setFailed(true);
+      (e: unknown) => {
+        if (cancelled) return;
+        const by = closedBy(e);
+        if (by !== null) setClosed(by);
+        else setFailed(codeOf(e));
       },
     );
     return () => {
@@ -292,13 +314,24 @@ export function GameProvider({
   }, [start, show]);
 
   const restart = useCallback(async () => {
-    setFailed(false);
+    setFailed(null);
     try {
       show(await start());
-    } catch {
-      setFailed(true);
+      setClosed(null);
+    } catch (e) {
+      const by = closedBy(e);
+      setClosed(by);
+      if (by === null) setFailed(codeOf(e));
     }
   }, [start, show]);
+
+  // Closed before the game loaded (once it has, the sync finds out): try again now and then.
+  const waiting = closed !== null && loaded === null;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(() => void restart(), 2 * syncMs);
+    return () => window.clearInterval(timer);
+  }, [waiting, restart, syncMs]);
 
   const ready = loaded !== null;
   /** The running sync, for refresh(); set while the provider is ready. */
@@ -310,6 +343,7 @@ export function GameProvider({
       if (current === null || busyRef.current > 0 || document.visibilityState === 'hidden') return;
       try {
         const snapshot = await server.getGame(current.token, current.slot);
+        setClosed(null);
         const latest = loadedRef.current;
         // An action that finished meanwhile carries a newer or equal game: keep it.
         if (
@@ -326,6 +360,8 @@ export function GameProvider({
         // A transition lets React render the new state in slices, so animations keep their frames.
         startTransition(() => setLoaded(next));
       } catch (e) {
+        const by = closedBy(e);
+        if (by !== null) setClosed(by);
         // A new week began while the challenge was on screen, or the company started over
         // elsewhere without this branch: back to the main game.
         if (
@@ -393,7 +429,9 @@ export function GameProvider({
           } catch (e) {
             if (e instanceof ApiError) {
               if (e.snapshot !== null) show({ ...current, snapshot: e.snapshot });
-              setError(codeOf(e));
+              const by = closedBy(e);
+              if (by !== null) setClosed(by);
+              else setError(codeOf(e));
               return { ok: false, error: e };
             }
             if (attempt >= ACTION_ATTEMPTS) {
@@ -617,11 +655,12 @@ export function GameProvider({
   const dismissError = useCallback(() => setError(null), []);
 
   if (loaded === null) {
-    if (picking !== null && !failed) return <StartScreen onStart={picking} />;
-    return failed ? (
+    if (closed !== null) return <ClosedScreen closed={closed} />;
+    if (picking !== null && failed === null) return <StartScreen onStart={picking} />;
+    return failed !== null ? (
       <div className="loading">
         <div className="card offline-card" role="alert">
-          <p>{tr.offline}</p>
+          <p>{failed === 'TOO_MANY_ACCOUNTS' ? tr.errors.TOO_MANY_ACCOUNTS : tr.offline}</p>
           <button type="button" className="primary" onClick={() => void restart()}>
             {tr.retry}
           </button>
@@ -657,6 +696,7 @@ export function GameProvider({
       }}
     >
       {children}
+      {closed !== null && <ClosedScreen closed={closed} />}
     </GameContext.Provider>
   );
 }

@@ -15,18 +15,30 @@ import {
 } from 'drizzle-orm/pg-core';
 
 /** A player account. A guest has neither an email nor a Google id yet. */
-export const accounts = pgTable('accounts', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  /** Lower-case email, once linked. */
-  email: text('email').unique(),
-  /** scrypt hash of the password, "scrypt$N$r$p$salt$hash". */
-  passwordHash: text('password_hash'),
-  /** Google account id (the ID token's `sub`), once linked. */
-  googleSub: text('google_sub').unique(),
-  /** The account started from a save imported from a device's local storage. */
-  importedLocalSave: boolean('imported_local_save').notNull().default(false),
-});
+export const accounts = pgTable(
+  'accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Lower-case email, once linked. */
+    email: text('email').unique(),
+    /** scrypt hash of the password, "scrypt$N$r$p$salt$hash". */
+    passwordHash: text('password_hash'),
+    /** Google account id (the ID token's `sub`), once linked. */
+    googleSub: text('google_sub').unique(),
+    /** The account started from a save imported from a device's local storage. */
+    importedLocalSave: boolean('imported_local_save').notNull().default(false),
+    /** Real time (ms) the player was last seen, to the minute. */
+    lastSeenAtMs: bigint('last_seen_at_ms', { mode: 'number' }).notNull().default(0),
+    /** Closed until this real time (Number.MAX_SAFE_INTEGER: for good); null: open. */
+    bannedUntilMs: bigint('banned_until_ms', { mode: 'number' }),
+    /** Why it is closed, as shown to the player. */
+    banReason: text('ban_reason'),
+    /** Left out of the rich list and the challenge board. */
+    hidden: boolean('hidden').notNull().default(false),
+  },
+  (t) => [index('accounts_last_seen_idx').on(t.lastSeenAtMs)],
+);
 
 /** Login sessions. Only a hash of the bearer token is stored. */
 export const sessions = pgTable(
@@ -399,3 +411,68 @@ export const adRewards = pgTable('ad_rewards', {
   outcome: text('outcome').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Settings of the running game that the owner changes, by name (see notices.ts). */
+export const serverSettings = pgTable('server_settings', {
+  key: text('key').primaryKey(),
+  /** JSON. */
+  value: text('value').notNull(),
+});
+
+/** Messages to every player, shown in the news ticker until they end. */
+export const announcements = pgTable('announcements', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  text: text('text').notNull(),
+  startsAtMs: bigint('starts_at_ms', { mode: 'number' }).notNull(),
+  endsAtMs: bigint('ends_at_ms', { mode: 'number' }).notNull(),
+});
+
+/** Gifts to every player who comes by before they end. */
+export const gifts = pgTable('gifts', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  title: text('title').notNull(),
+  gold: integer('gold').notNull(),
+  /** Cash, in rewarded ads' worth for the company that takes it. */
+  cashRewards: integer('cash_rewards').notNull(),
+  startsAtMs: bigint('starts_at_ms', { mode: 'number' }).notNull(),
+  endsAtMs: bigint('ends_at_ms', { mode: 'number' }).notNull(),
+});
+
+/** Gifts taken: one row per gift and account, so nobody takes one twice. */
+export const giftClaims = pgTable(
+  'gift_claims',
+  {
+    giftId: bigint('gift_id', { mode: 'number' })
+      .notNull()
+      .references(() => gifts.id),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    atMs: bigint('at_ms', { mode: 'number' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.giftId, t.accountId] })],
+);
+
+/**
+ * Everything done from the admin panel. Rows are only ever added: a trigger (migration 0009)
+ * refuses changes and deletions.
+ */
+export const adminLog = pgTable(
+  'admin_log',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    atMs: bigint('at_ms', { mode: 'number' }).notNull(),
+    /** The name given at the panel's sign-in. */
+    admin: text('admin').notNull(),
+    action: text('action').notNull(),
+    /** The player it was done to (kept even if the account goes). */
+    accountId: uuid('account_id'),
+    companyName: text('company_name'),
+    /** JSON: the action's values. */
+    detail: text('detail').notNull(),
+    reason: text('reason'),
+    /** Made up by the panel per form, so a form sent twice is applied once. */
+    requestId: text('request_id').unique(),
+  },
+  (t) => [index('admin_log_account_idx').on(t.accountId)],
+);

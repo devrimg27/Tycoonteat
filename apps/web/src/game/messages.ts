@@ -41,6 +41,14 @@ function rivalLabel(rivalId: string | null | undefined): string {
   return rivalName(rivalId ?? '');
 }
 
+/** "29 altın ve ₺50.000": what a gift or help brought. */
+function giftText(message: InboxMessage): string {
+  const gold = Number(message.detail ?? 0);
+  const parts = gold > 0 ? [tr.gift.gold(gold)] : [];
+  if (message.amount !== null) parts.push(formatMoney(message.amount));
+  return parts.join(' ve ');
+}
+
 /** Human-readable text of one inbox message. */
 export function messageText(state: GameState, message: InboxMessage): string {
   const ref = message.refId ?? '';
@@ -289,6 +297,12 @@ export function messageText(state: GameState, message: InboxMessage): string {
       return message.detail === 'patron'
         ? tr.messages.adPatron(ADS.patronDays)
         : tr.messages.adCash(formatMoney(message.amount ?? 0n));
+    case 'gift':
+      return tr.messages.gift(ref, giftText(message));
+    case 'support':
+      return tr.messages.support(giftText(message));
+    case 'renamed':
+      return tr.messages.renamed(message.detail ?? '');
     case 'province_opened':
       return tr.messages.provinceOpened(
         findProvince(ref)?.name ?? ref,

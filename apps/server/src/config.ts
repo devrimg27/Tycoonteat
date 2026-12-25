@@ -29,7 +29,24 @@ export interface Config {
   playServiceAccount: { clientEmail: string; privateKey: string } | null;
   /** Where Google publishes the keys that sign AdMob reward callbacks. */
   adKeysUrl: string;
+  /** New guest accounts one address may open in an hour (a mobile network shares addresses). */
+  guestsPerHour: number;
 }
+
+/** Settings of the admin panel, a program of its own (admin/main.ts). */
+export interface AdminConfig {
+  port: number;
+  host: string;
+  databaseUrl: string;
+  redisUrl: string;
+  password: string;
+  /** The built panel page (apps/web, build:admin). */
+  webDir: string;
+  /** Where the backups are, to show the last one; null: not shown. */
+  backupDir: string | null;
+}
+
+export const MIN_ADMIN_PASSWORD_LENGTH = 12;
 
 /** Google's published keys for AdMob reward callbacks. */
 export const ADMOB_KEYS_URL = 'https://www.gstatic.com/admob/reward/verifier-keys.json';
@@ -96,5 +113,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     playPackageName: env['PLAY_PACKAGE_NAME'] || null,
     playServiceAccount: serviceAccount(env),
     adKeysUrl: env['ADMOB_KEYS_URL'] || ADMOB_KEYS_URL,
+    guestsPerHour: int(env, 'GUESTS_PER_HOUR', 60),
+  };
+}
+
+export function loadAdminConfig(env: NodeJS.ProcessEnv = process.env): AdminConfig {
+  const password = required(env, 'ADMIN_PASSWORD');
+  if (password.length < MIN_ADMIN_PASSWORD_LENGTH) {
+    throw new Error(`ADMIN_PASSWORD must have at least ${MIN_ADMIN_PASSWORD_LENGTH} characters`);
+  }
+  return {
+    port: int(env, 'ADMIN_PORT', 3001),
+    // This computer only, unless a container's own network needs otherwise.
+    host: env['ADMIN_HOST'] || '127.0.0.1',
+    databaseUrl: required(env, 'DATABASE_URL'),
+    redisUrl: required(env, 'REDIS_URL'),
+    password,
+    webDir: required(env, 'ADMIN_WEB_DIR'),
+    backupDir: env['BACKUP_DIR'] || null,
   };
 }

@@ -73,8 +73,26 @@ export const tr = {
     markAllRead: 'Tümü okundu',
     day: (d: number) => `Gün ${d}`,
   },
+  /** The game is closed to everyone (maintenance) or to this account. */
+  closed: {
+    maintenanceTitle: 'Bakımdayız',
+    maintenanceText:
+      'Şirketin çalışmaya devam ediyor. Oyun açılınca bu ekran kendiliğinden kapanır.',
+    bannedTitle: 'Hesabın kapatıldı',
+    reason: (reason: string) => `Sebep: ${reason}`,
+    until: (date: string) => `Hesabın ${date} tarihinde yeniden açılacak.`,
+    forGood: 'Hesap kalıcı olarak kapatıldı.',
+  },
+  /** Gifts to everyone and help for one player, from the game's owner. */
+  gift: {
+    support: 'Destek ekibinden',
+    gold: (n: number) => `${n} altın`,
+    added: 'Hesabına eklendi.',
+    close: 'Teşekkürler',
+  },
   ticker: {
     label: 'Haberler',
+    announcement: (text: string) => `Duyuru: ${text}`,
     rate: (pair: string, rate: string) => `${pair} ${rate}`,
     district: (name: string, pricePerM2: string, demand: number, listings: number) =>
       `${name}: 2+1 ${pricePerM2}/m² · aylık talep ${demand} daire · satışta ${listings} ilan`,
@@ -672,7 +690,7 @@ export const tr = {
     rent: 'Kira gelirleri',
     facilityIncome: 'Tesis gelirleri',
     wasteIncome: 'Atık işi gelirleri',
-    premiumIncome: 'Patron, Satış Uzmanı ve reklam gelirleri',
+    premiumIncome: 'Patron, Satış Uzmanı, reklam ve hediye gelirleri',
     contractRevenue: 'İhale hakedişleri',
     contractCost: 'İhale işlerinin maliyeti',
     grossProfit: 'Brüt kâr',
@@ -731,6 +749,7 @@ export const tr = {
       facility_income: 'Tesis gelirleri',
       boost_bonus: 'Patron ve Satış Uzmanı bonusları',
       ad_reward: 'Reklam ödülleri',
+      gift: 'Hediyeler ve destek',
       season_reward: 'Görev ve sezon ödülleri',
       research: 'Ar-Ge harcamaları',
       brand_bonus: 'Ar-Ge ve holding satış primi',
@@ -1172,6 +1191,9 @@ export const tr = {
         ? `${province} artık senin pazarın: ilçeleri ve arsaları açıldı.`
         : `${province} açıldı (${paid}): ilçeleri ve arsaları artık pazarında.`,
     boostEnded: (boost: string) => `${boost} süresi doldu.`,
+    gift: (title: string, what: string) => `${title}: ${what} hesabına eklendi.`,
+    support: (what: string) => `Destek ekibi hesabına ${what} ekledi.`,
+    renamed: (name: string) => `Şirket adın uygun bulunmadığı için "${name}" olarak değiştirildi.`,
     adCash: (amount: string) => `Reklam ödülü hesabına yattı: ${amount}.`,
     adPatron: (days: number) => `8 reklamı tamamladın: ${days} günlük Patron başladı!`,
     decisionCount: {
@@ -1814,6 +1836,10 @@ export const tr = {
     NETWORK: 'Sunucuya ulaşılamadı. Bağlantı gelince tekrar dene.',
     WRONG_LOGIN: 'E-posta ya da şifre yanlış.',
     TOO_MANY_ATTEMPTS: 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.',
+    TOO_MANY_ACCOUNTS:
+      'Bu bağlantıdan kısa sürede çok fazla yeni hesap açıldı. Bir saat sonra tekrar dene.',
+    BANNED: 'Bu hesap kapatılmış.',
+    MAINTENANCE: 'Oyun şu anda bakımda.',
     EMAIL_TAKEN: 'Bu e-posta başka bir hesaba bağlı.',
     EMAIL_ALREADY_LINKED: 'Bu hesaba zaten bir e-posta bağlı.',
     BAD_EMAIL: 'Geçerli bir e-posta adresi yaz.',

@@ -6,6 +6,7 @@
 import type { Redis } from 'ioredis';
 import type { MarketAsset, StockPrices } from '@tycoon/economy';
 import type { MarketView, NewsItem } from './market';
+import type { Announcement } from './notices';
 
 export const MARKET_CHANNEL = 'tycoon:market';
 
@@ -14,7 +15,9 @@ export type LiveMessage =
   | { type: 'trade'; atMs: number; asset: MarketAsset; price: bigint }
   | { type: 'news'; item: NewsItem }
   | { type: 'stocks'; atMs: number; prices: StockPrices }
-  | { type: 'tenders'; atMs: number };
+  | { type: 'tenders'; atMs: number }
+  /** The owner changed maintenance, announcements or gifts; the running announcements. */
+  | { type: 'notices'; announcements: Announcement[] };
 
 /** JSON with bigints as decimal strings. */
 export function liveJson(value: unknown): string {
@@ -36,11 +39,17 @@ const OPEN = 1;
 export class LiveHub {
   private readonly clients = new Set<LiveSocket>();
 
-  constructor(private readonly subscriber: Redis) {}
+  /** `onMessage` hears the type of every message, for what the server itself must do. */
+  constructor(
+    private readonly subscriber: Redis,
+    private readonly onMessage: (type: LiveMessage['type']) => void = () => undefined,
+  ) {}
 
   async start(): Promise<void> {
     this.subscriber.on('message', (channel: string, payload: string) => {
-      if (channel === MARKET_CHANNEL) this.broadcast(payload);
+      if (channel !== MARKET_CHANNEL) return;
+      this.onMessage((JSON.parse(payload) as LiveMessage).type);
+      this.broadcast(payload);
     });
     await this.subscriber.subscribe(MARKET_CHANNEL);
   }

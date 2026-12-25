@@ -76,6 +76,9 @@ export const KIND_ICON: Record<InboxKind, IconName> = {
   waste_ended: 'title',
   waste_fine: 'alert',
   waste_complaint: 'people',
+  gift: 'star',
+  support: 'heart',
+  renamed: 'company',
 };
 
 /** Docked side panel with every notification, newest first. Never covers the screen. */

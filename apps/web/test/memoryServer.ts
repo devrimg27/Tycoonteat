@@ -125,6 +125,8 @@ export interface MemoryServer extends GameServer {
   calls: string[];
   /** Fails the next `n` calls with a network error. */
   failNext: (n: number) => void;
+  /** While set, every call is refused with it (maintenance, a closed account). */
+  refuse: ApiError | null;
 }
 
 /**
@@ -179,6 +181,7 @@ export function memoryServer(
       failures -= 1;
       throw new TypeError('Failed to fetch');
     }
+    if (server.refuse !== null) throw server.refuse;
   };
   const gameOf = (token: string): [string, Stored] => {
     const id = tokens.get(token);
@@ -255,7 +258,7 @@ export function memoryServer(
     return { token, account: account(id) };
   };
 
-  return {
+  const server: MemoryServer = {
     clock,
     prices,
     stockPrices,
@@ -269,6 +272,7 @@ export function memoryServer(
     failNext: (n) => {
       failures = n;
     },
+    refuse: null,
     config: async () => ({ googleClientId: null, store: store !== undefined }),
     redeem: async (token, _platform, productId, purchaseToken, target) => {
       enter('redeem');
@@ -779,6 +783,7 @@ export function memoryServer(
       return snapshot(g);
     },
   };
+  return server;
 }
 
 /** Plain in-memory Storage for the import key. */

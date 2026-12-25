@@ -1,4 +1,5 @@
 /** Wires the API to its database, Redis and Google, and starts listening. */
+import { randomUUID } from 'node:crypto';
 import { Redis } from 'ioredis';
 import { buildApp } from './app';
 import { cleanup } from './cleanup';
@@ -10,6 +11,7 @@ import { googlePlay } from './play';
 import { backfillSummaries } from './leaderboards';
 import { publish } from './live';
 import { ensureMarket, runTick } from './market';
+import { removeServer, reportServer } from './presence';
 import { ensureStocks, payDividends, runStockTick } from './stocks';
 import { runTenders } from './tenders';
 import { MARKET } from '@tycoon/economy';
@@ -42,7 +44,10 @@ export async function startServer(
   const adKeys = remoteAdKeys(config.adKeysUrl, fetch, now);
   const app = await buildApp({ db, redis, config, now, google, play, adKeys });
   // Every server ticks; the tick number in the market rows makes each tick apply once.
+  const serverId = randomUUID();
+  await reportServer(redis, serverId, now());
   const ticker = setInterval(() => {
+    reportServer(redis, serverId, now()).catch((e: unknown) => app.log.error(e));
     marketTick(db, redis, now()).catch((e: unknown) => app.log.error(e));
   }, MARKET.tickMs);
   const sweep = setInterval(() => {
@@ -55,6 +60,7 @@ export async function startServer(
       clearInterval(sweep);
       clearInterval(ticker);
       await app.close();
+      await removeServer(redis, serverId);
       await pool.end();
       redis.disconnect();
     },

@@ -54,6 +54,7 @@ export const CASH_FLOWS = [
   'waste_income',
   'waste_cost',
   'waste_build',
+  'gift',
 ] as const;
 
 /**

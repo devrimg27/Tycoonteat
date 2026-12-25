@@ -2,13 +2,15 @@
  * The API for the browser tests (started by apps/web/playwright.config.ts): a fresh database
  * (tycoon_e2e), Redis database 14, the ordinary server on port 3100 and, for the tests only, a
  * clock that can be moved forward from a second port on 127.0.0.1 (POST /clock), so a test can
- * let game time pass without waiting. This file is test tooling; the server itself (src/main.ts)
+ * let game time pass without waiting. The admin panel runs on the third port. This file is test tooling; the server itself (src/main.ts)
  * has no way to move its clock.
  */
 import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 import { and, eq } from 'drizzle-orm';
+import { buildAdminApp } from '../src/admin/app';
 import { loadConfig } from '../src/config';
 import { connectDb } from '../src/db/client';
 import { games, stockCompanies } from '../src/db/schema';
@@ -42,10 +44,26 @@ await startServer(
     REDIS_URL: redisUrl,
     PORT: String(port),
     HOST: '127.0.0.1',
+    // Every test opens accounts from this one address.
+    GUESTS_PER_HOUR: '100000',
   }),
   now,
 );
 const { db } = connectDb(databaseUrl);
+
+/** The admin panel (built by apps/web, build:admin), on the third port. */
+const E2E_ADMIN_PASSWORD = 'e2e-panel-password';
+const panel = await buildAdminApp({
+  db,
+  redis: new Redis(redisUrl),
+  config: {
+    password: E2E_ADMIN_PASSWORD,
+    webDir: fileURLToPath(new URL('../../web/dist-admin', import.meta.url)),
+    backupDir: null,
+  },
+  now,
+});
+await panel.listen({ port: port + 2, host: '127.0.0.1' });
 
 /** Puts every stock back at its fair value, as many quiet market ticks would. */
 async function settleStocks(): Promise<void> {

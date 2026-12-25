@@ -24,6 +24,7 @@ export * from './rivals';
 export * from './stocks';
 export * from './tenders';
 export * from './investments';
+export * from './gifts';
 export * from './store';
 export * from './geo';
 export * from './sites';

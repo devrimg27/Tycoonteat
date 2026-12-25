@@ -4,6 +4,7 @@ import { AwayCard } from './components/AwayCard';
 import { ChallengeBanner } from './components/ChallengeBanner';
 import { CountryBanner } from './components/CountryBanner';
 import { ErrorNotice } from './components/ErrorNotice';
+import { GiftCard } from './components/GiftCard';
 import { InboxPanel } from './components/InboxPanel';
 import { MilestoneCard } from './components/MilestoneCard';
 import { NavBar } from './components/NavBar';
@@ -94,6 +95,7 @@ export function App() {
       <NewsTicker />
       <MilestoneCard />
       <AwayCard />
+      <GiftCard />
     </div>
   );
 }

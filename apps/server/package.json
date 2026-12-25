@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
+    "dev:admin": "tsx watch src/admin/main.ts",
     "start": "node dist/main.js",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json",

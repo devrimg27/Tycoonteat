@@ -22,6 +22,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+    networks: [default, yonetim]
 
   redis:
     <<: *common
@@ -31,6 +32,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+    networks: [default, yonetim]
 
   # Brings the tables up to date once, before the servers start side by side.
   migrate:
@@ -81,6 +83,33 @@ services:
     depends_on:
       server: { condition: service_healthy }
 
+  # The owner's admin panel: on this computer only. It is not on the tunnels' network, so no
+  # tunnel setting can put it on the internet by mistake.
+  panel:
+    <<: *common
+    image: enzenginler-server
+    pull_policy: never
+    command: node dist/admin.js
+    environment:
+      DATABASE_URL: postgres://tycoon:${DB_PASSWORD}@db:5432/tycoon
+      REDIS_URL: redis://redis:6379
+      ADMIN_HOST: 0.0.0.0
+      ADMIN_PORT: '3001'
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?run 1-KUR.bat first}
+      BACKUP_DIR: /backups
+    ports: ['127.0.0.1:${PANEL_PORT:-8091}:3001']
+    volumes: ['./yedekler:/backups:ro']
+    networks: [yonetim]
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3001/health']
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
   # A temporary address (….trycloudflare.com) that changes at every start; needs no account.
   tunel-gecici:
     <<: *common
@@ -115,6 +144,9 @@ services:
     entrypoint: ['sh', '-c', 'while true; do sh /backup.sh; sleep 86400 & wait; done']
     depends_on:
       server: { condition: service_healthy }
+
+networks:
+  yonetim:
 
 volumes:
   db-data:
